@@ -136,10 +136,10 @@ export default async function MarketingHome() {
   const startPrice = plans.map(plan => plan.annualPrice ? Math.min(plan.monthlyPrice ?? Infinity, plan.annualPrice / 12) : plan.monthlyPrice ?? Infinity).reduce((a, b) => Math.min(a, b), Infinity);
   return (
     <>
-      <section className="bg-[#1B1D42] text-white" aria-labelledby="landing-title">
-        <div className="mx-auto max-w-[1600px] px-4 pb-8 pt-4 sm:px-8 sm:pb-12 sm:pt-6">
-          <div className="relative isolate grid overflow-hidden rounded-[1.75rem] bg-[#14152F] lg:min-h-[clamp(35rem,43vw,43rem)] lg:grid-cols-[1fr_.85fr] lg:rounded-[3rem]">
-            <div className="relative z-10 flex flex-col items-start justify-center px-5 pb-8 pt-9 sm:px-10 sm:pt-12 lg:py-14 xl:px-14">
+      <section className="relative isolate overflow-hidden rounded-b-[2rem] bg-[#14152F] text-white sm:rounded-b-[2.5rem]" aria-labelledby="landing-title">
+        <div className="relative mx-auto max-w-[1600px]">
+          <div className="relative grid lg:min-h-[clamp(35rem,43vw,43rem)] lg:grid-cols-[1fr_.85fr]">
+            <div className="relative z-10 flex flex-col items-start justify-center px-5 pb-10 pt-8 sm:px-8 sm:pt-12 lg:py-16 xl:px-14">
               <p className="flex items-center gap-3 text-sm font-semibold text-[#E9B9E0]">
                 <span aria-hidden="true" className="h-px w-8 bg-current" /> Atendimento omnichannel
               </p>
