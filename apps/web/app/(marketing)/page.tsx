@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import {
-  ArrowRight, CheckCircle2, ChevronDown, ReceiptText, Sparkles, Workflow,
+  ArrowRight, CalendarCheck, CheckCircle2, ChevronDown, ReceiptText, Workflow,
 } from 'lucide-react';
 import { siteContent, features, steps, getFaqs } from '@/content/marketing/site';
 import { getTrialDays } from '@/lib/trial-days';
@@ -90,39 +90,42 @@ function BoletoAutomationPreview() {
   );
 }
 
-/** Prova social da hero: um recorte real do Inbox flutuando sobre a foto, como o produto em uso. */
-function HeroConversationFeed() {
-  const messages = [
-    { name: 'Juliana R.', text: 'Perfeito, muito obrigada!', time: '2 min', color: '#CB0A9F' },
-    { name: 'Marcos A.', text: 'Posso remarcar pra amanhã?', time: '5 min', color: '#004751' },
-    { name: 'Camila S.', text: 'Qual o valor da consulta?', time: '8 min', color: '#8C6BC2' },
-  ];
+function HeroProductScene() {
   return (
-    <div className="relative w-full max-w-[18.5rem]">
-      <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-[0_28px_60px_-12px_rgba(16,19,56,.5)] sm:p-4">
-        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-          <p className="text-xs font-bold text-[#25275B]">Caixa de entrada</p>
-          <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700"><span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-500" />Ao vivo</span>
-        </div>
-        <ul className="mt-2.5 space-y-2.5">
-          {messages.map(item => (
-            <li key={item.name} className="flex items-start gap-2.5">
-              <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: item.color }}>{item.name[0]}</span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-xs font-semibold text-[#25275B]">{item.name}</p>
-                  <span className="shrink-0 text-[10px] text-slate-400">{item.time}</span>
-                </div>
-                <p className="truncate text-xs text-slate-500">{item.text}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
+    <figure className="relative isolate min-w-0 pb-4 pr-3 sm:pl-8 sm:pr-0 lg:pl-12">
+      <div className="relative aspect-[5/4] overflow-hidden rounded-[1.75rem] border border-white/15 bg-[#43416A] sm:aspect-[6/5] sm:rounded-[2.75rem] lg:aspect-[5/4]">
+        <Image
+          src="/brand/landing-atendimento.webp"
+          alt=""
+          fill
+          priority
+          sizes="(min-width: 1440px) 620px, (min-width: 1024px) 45vw, (min-width: 640px) 560px, 90vw"
+          className="object-cover object-[74%_38%]"
+        />
+        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#14152F]/65 via-transparent to-transparent" />
       </div>
-      <span aria-hidden="true" className="absolute -right-3 -top-3 flex size-11 items-center justify-center rounded-full bg-[#E9B9E0] text-[#25275B] shadow-[0_10px_24px_-6px_rgba(233,185,224,.7)]">
-        <Sparkles size={18} />
-      </span>
-    </div>
+      <div className="relative -mt-20 ml-3 max-w-[20rem] overflow-hidden rounded-2xl border border-white/60 bg-white text-[#25275B] shadow-[0_24px_70px_-20px_rgba(0,0,0,.65)] sm:-mt-32 sm:ml-0 lg:-ml-12">
+        <div className="flex items-center gap-2 border-b border-[#EDEAF2] px-4 py-3 sm:px-5">
+          <ChannelBadge channel="whatsapp" className="size-6" />
+          <span className="text-sm font-bold">WhatsApp</span>
+          <span className="ml-auto text-xs text-slate-600">Exemplo de atendimento</span>
+        </div>
+        <div className="space-y-2 px-4 py-3 text-sm leading-5 sm:px-5 sm:py-4">
+          <p className="w-fit rounded-lg bg-[#F2EFF7] px-3 py-2">Vocês atendem aos sábados?</p>
+          <p className="ml-auto w-fit rounded-lg bg-[#E6F4EF] px-3 py-2 text-[#174F49]">
+            <span className="mb-0.5 block text-xs font-semibold">Agente de IA</span>
+            Sim! Aos sábados, das 9h às 14h.
+          </p>
+        </div>
+      </div>
+      <figcaption className="relative ml-auto mt-3 flex w-fit max-w-full items-center gap-3 rounded-xl border border-[#C8E0D9] bg-[#E3F3EE] px-3.5 py-3 text-[#174F49] shadow-xl sm:mr-3 xl:-mt-6">
+        <CalendarCheck aria-hidden="true" size={22} className="shrink-0" />
+        <div>
+          <p className="text-sm font-bold">Horário confirmado</p>
+          <p className="mt-0.5 text-xs">Agendar · sábado, 10h</p>
+        </div>
+      </figcaption>
+    </figure>
   );
 }
 
@@ -136,50 +139,36 @@ export default async function MarketingHome() {
   const startPrice = plans.map(plan => plan.annualPrice ? Math.min(plan.monthlyPrice ?? Infinity, plan.annualPrice / 12) : plan.monthlyPrice ?? Infinity).reduce((a, b) => Math.min(a, b), Infinity);
   return (
     <>
-      <section className="relative isolate overflow-hidden rounded-b-[2rem] bg-[#14152F] text-white sm:rounded-b-[2.5rem]" aria-labelledby="landing-title">
-        <div className="relative">
-          <div className="relative grid lg:min-h-[clamp(35rem,43vw,43rem)] lg:grid-cols-[1fr_.85fr]">
-            <div className="relative z-10 flex max-w-[38rem] flex-col items-start justify-center px-5 pb-10 pt-8 sm:px-8 sm:pt-12 lg:py-16 xl:pl-14">
-              <p className="flex items-center gap-3 text-sm font-semibold text-[#E9B9E0]">
-                <span aria-hidden="true" className="h-px w-8 bg-current" /> Atendimento omnichannel
-              </p>
-              <h1 id="landing-title" className="mt-4 text-[clamp(2.25rem,5.6vw,5.1rem)] font-extrabold leading-[1.02] tracking-[-.055em]">
-                Da primeira mensagem <span className="block text-[#F3C9E9]">à hora marcada.</span>
-              </h1>
-              <p className="mt-5 max-w-[47ch] text-base leading-7 text-white/90 sm:text-lg">
-                Reúna WhatsApp, Instagram e outros canais numa só caixa de entrada. Seu agente de IA responde dúvidas e, com o Agendar, sua equipe organiza horários e envia lembretes.
-              </p>
-              <p className="mt-3 text-sm font-medium leading-6 text-[#F3C9E9]">
-                Para barbearias, clínicas, salões e outros negócios de serviços.
-              </p>
-              <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-                <Link href="/register" className="inline-flex min-h-12 items-center gap-2 rounded-md bg-[#E9B9E0] px-5 text-sm font-bold text-[#25275B] transition hover:bg-white">
-                  {siteContent.primaryCta}<ArrowRight size={17} aria-hidden="true" />
-                </Link>
-                <a href="#como-funciona" className="py-2 text-sm font-semibold underline decoration-white/50 underline-offset-4 hover:decoration-white">
-                  Veja como funciona
-                </a>
-              </div>
-              <p className="mt-4 text-sm text-white/75">
-                {trialLabel} grátis · sem cartão · a partir de {Number.isFinite(startPrice) ? startPrice.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }) : 'R$ 160'}/mês
-              </p>
+      <section aria-labelledby="landing-title" className="relative isolate overflow-hidden bg-[#15142E] text-white">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_85%_65%,#40345C_0%,transparent_64%)]" />
+        <div className="mx-auto grid max-w-[1440px] items-center gap-10 px-5 pb-8 pt-10 sm:px-10 sm:pb-12 sm:pt-14 lg:grid-cols-[.95fr_1.05fr] lg:gap-14 lg:py-16 xl:px-14">
+          <div className="min-w-0">
+            <p className="flex items-center gap-3 text-sm font-semibold text-[#F0BCD9]">
+              <span aria-hidden="true" className="h-px w-7 bg-current" /> Atendimento omnichannel
+            </p>
+            <h1 id="landing-title" className="mt-4 max-w-[14ch] text-balance text-[clamp(2.6rem,5.2vw,5rem)] font-bold leading-[1.02] tracking-[-.06em]">
+              Da primeira mensagem <span className="text-[#F0BCD9]">à hora marcada.</span>
+            </h1>
+            <p className="mt-5 max-w-[44ch] text-base leading-relaxed text-[#E0DCEA] sm:text-lg">
+              Reúna WhatsApp, Instagram e chat numa só caixa de entrada. O agente de IA responde às dúvidas, e sua equipe marca horários e envia lembretes com o Agendar.
+            </p>
+            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
+              <Link href="/register" className="inline-flex min-h-12 items-center gap-3 rounded-lg bg-[#F0BCD9] px-4 py-2 text-sm font-bold text-[#252046] transition-colors hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+                {siteContent.primaryCta}
+                <span className="rounded-md bg-[#252046]/10 p-1.5"><ArrowRight size={17} aria-hidden="true" /></span>
+              </Link>
+              <a href="#como-funciona" className="py-2 text-sm font-semibold underline decoration-white/45 underline-offset-4 hover:decoration-white">
+                Veja como funciona
+              </a>
             </div>
-
-            <div className="relative min-h-[clamp(16rem,57vw,26rem)] lg:absolute lg:inset-y-0 lg:left-[36%] lg:right-0">
-              <Image
-                src="/brand/landing-atendimento.webp"
-                alt=""
-                fill
-                priority
-                sizes="(min-width: 1024px) 64vw, 100vw"
-                className="object-cover object-[64%_37%] lg:object-[70%_center]"
-              />
-              <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#14152F] via-transparent to-transparent lg:bg-gradient-to-r lg:from-[#14152F] lg:from-[3%] lg:via-[#14152F]/15 lg:via-[40%] lg:to-transparent" />
-              <div className="absolute inset-x-4 bottom-4 sm:inset-x-8 sm:bottom-6 lg:inset-x-auto lg:bottom-10 lg:-left-12">
-                <HeroConversationFeed />
-              </div>
-            </div>
+            <p className="mt-4 text-sm text-[#D8D2E4]">
+              {trialLabel} grátis · sem cartão · a partir de {Number.isFinite(startPrice) ? startPrice.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }) : 'R$ 160'}/mês
+            </p>
+            <p className="mt-6 max-w-md border-t border-white/15 pt-4 text-sm text-[#D8D2E4]">
+              Para barbearias, clínicas, salões e outros negócios de serviços.
+            </p>
           </div>
+          <HeroProductScene />
         </div>
       </section>
 
