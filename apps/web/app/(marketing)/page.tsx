@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { HomepageOffers } from '@/components/marketing/offer-popup';
 import {
   ArrowRight, CalendarCheck, CheckCircle2, ChevronDown, ReceiptText, Workflow,
 } from 'lucide-react';
@@ -140,6 +141,7 @@ export default async function MarketingHome() {
   const startPrice = plans.map(plan => plan.annualPrice ? Math.min(plan.monthlyPrice ?? Infinity, plan.annualPrice / 12) : plan.monthlyPrice ?? Infinity).reduce((a, b) => Math.min(a, b), Infinity);
   return (
     <>
+      <HomepageOffers />
       <section aria-labelledby="landing-title" className="relative isolate overflow-hidden bg-[#15142E] text-white">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_83%_54%,#3E2B59_0%,transparent_58%)]" />
         <div className="mx-auto grid max-w-[1440px] items-center gap-10 px-5 pb-8 pt-10 sm:px-10 sm:pb-12 sm:pt-14 lg:grid-cols-[.95fr_1.05fr] lg:gap-14 lg:py-12 xl:px-14">
