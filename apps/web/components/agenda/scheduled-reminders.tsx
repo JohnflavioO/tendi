@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { BellPlus, Calendar, Check, History, Loader2, Pencil, Search, Sparkles, Trash2, X } from 'lucide-react';
+import { BellPlus, Calendar, Check, History, Loader2, Pencil, Search, Tag, Trash2, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
 type Recipient = 'me' | 'client' | 'team';
@@ -251,7 +251,7 @@ export function ScheduledRemindersCard({ organizationId }: { organizationId: str
           <div>
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="scheduled-reminder-message" className={fieldLabel}>Mensagem</label>
-              {recipient === 'client' && <button type="button" onClick={insertNameToken} className="inline-flex items-center gap-1 text-xs font-semibold text-tendi-indigo hover:underline"><Sparkles size={12}/>Inserir {'{nome}'}</button>}
+              {recipient === 'client' && <button type="button" onClick={insertNameToken} className="inline-flex items-center gap-1 text-xs font-semibold text-tendi-indigo hover:underline"><Tag size={12}/>Inserir {'{nome}'}</button>}
             </div>
             <textarea id="scheduled-reminder-message" required maxLength={2000} rows={3} className="td-input mt-1 w-full text-base sm:text-sm" value={message} onChange={event => setMessage(event.target.value)} placeholder="O que precisa ser lembrado?"/>
             {recipient === 'client' && <p className="mt-1 text-[11px] text-slate-400">Use {'{nome}'} no título ou na mensagem: cada cliente selecionado recebe com o próprio primeiro nome no lugar.</p>}
