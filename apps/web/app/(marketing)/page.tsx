@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import {
-  ArrowRight, CheckCircle2, ChevronDown, ReceiptText, Sparkles, Workflow,
+  ArrowRight, CalendarCheck, CheckCircle2, ChevronDown, CornerDownRight, MessageCircle, ReceiptText, Workflow,
 } from 'lucide-react';
 import { siteContent, features, steps, getFaqs } from '@/content/marketing/site';
 import { getTrialDays } from '@/lib/trial-days';
@@ -90,39 +90,28 @@ function BoletoAutomationPreview() {
   );
 }
 
-/** Prova social da hero: um recorte real do Inbox flutuando sobre a foto, como o produto em uso. */
-function HeroConversationFeed() {
-  const messages = [
-    { name: 'Juliana R.', text: 'Perfeito, muito obrigada!', time: '2 min', color: '#CB0A9F' },
-    { name: 'Marcos A.', text: 'Posso remarcar pra amanhã?', time: '5 min', color: '#004751' },
-    { name: 'Camila S.', text: 'Qual o valor da consulta?', time: '8 min', color: '#8C6BC2' },
+function HeroConversationExample() {
+  const steps = [
+    { icon: MessageCircle, label: 'WhatsApp', text: 'Vocês atendem aos sábados?' },
+    { icon: CornerDownRight, label: 'Agente de IA', text: 'Sim! Aos sábados, das 9h às 14h.' },
+    { icon: CalendarCheck, label: 'Agendar', text: 'Horário confirmado · sábado, 10h' },
   ];
+
   return (
-    <div className="relative w-full max-w-[18.5rem]">
-      <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-[0_28px_60px_-12px_rgba(16,19,56,.5)] sm:p-4">
-        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-          <p className="text-xs font-bold text-[#25275B]">Caixa de entrada</p>
-          <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700"><span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-500" />Ao vivo</span>
-        </div>
-        <ul className="mt-2.5 space-y-2.5">
-          {messages.map(item => (
-            <li key={item.name} className="flex items-start gap-2.5">
-              <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: item.color }}>{item.name[0]}</span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-xs font-semibold text-[#25275B]">{item.name}</p>
-                  <span className="shrink-0 text-[10px] text-slate-400">{item.time}</span>
-                </div>
-                <p className="truncate text-xs text-slate-500">{item.text}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <span aria-hidden="true" className="absolute -right-3 -top-3 flex size-11 items-center justify-center rounded-full bg-[#E9B9E0] text-[#25275B] shadow-[0_10px_24px_-6px_rgba(233,185,224,.7)]">
-        <Sparkles size={18} />
-      </span>
-    </div>
+    <figure className="max-w-[21rem] rounded-xl border border-white/20 bg-[#F8F7F1] px-4 py-3 text-[#25275B] shadow-xl sm:px-5 sm:py-4">
+      <figcaption className="text-xs font-semibold text-slate-600">Exemplo de atendimento</figcaption>
+      <ol className="mt-3 divide-y divide-[#25275B]/10">
+        {steps.map(({ icon: Icon, label, text }) => (
+          <li key={label} className="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
+            <Icon aria-hidden="true" size={17} className="shrink-0 text-[#004751]" />
+            <div>
+              <p className="text-xs font-semibold text-[#004751]">{label}</p>
+              <p className="text-sm font-medium leading-snug">{text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </figure>
   );
 }
 
@@ -138,8 +127,8 @@ export default async function MarketingHome() {
     <>
       <section className="relative isolate overflow-hidden rounded-b-[2rem] bg-[#14152F] text-white sm:rounded-b-[2.5rem]" aria-labelledby="landing-title">
         <div className="relative">
-          <div className="relative grid lg:min-h-[clamp(35rem,43vw,43rem)] lg:grid-cols-[1fr_.85fr]">
-            <div className="relative z-10 flex max-w-[38rem] flex-col items-start justify-center px-5 pb-10 pt-8 sm:px-8 sm:pt-12 lg:py-16 xl:pl-14">
+          <div className="relative mx-auto grid max-w-[1600px] lg:min-h-[clamp(35rem,43vw,43rem)] lg:grid-cols-[1fr_.85fr]">
+            <div className="relative z-10 flex max-w-[38rem] flex-col items-start justify-center px-4 pb-8 pt-9 sm:px-8 sm:pt-12 lg:py-16">
               <p className="flex items-center gap-3 text-sm font-semibold text-[#E9B9E0]">
                 <span aria-hidden="true" className="h-px w-8 bg-current" /> Atendimento omnichannel
               </p>
@@ -147,7 +136,7 @@ export default async function MarketingHome() {
                 Da primeira mensagem <span className="block text-[#F3C9E9]">à hora marcada.</span>
               </h1>
               <p className="mt-5 max-w-[47ch] text-base leading-7 text-white/90 sm:text-lg">
-                Reúna WhatsApp, Instagram e outros canais numa só caixa de entrada. Seu agente de IA responde dúvidas e, com o Agendar, sua equipe organiza horários e envia lembretes.
+                Atenda WhatsApp, Instagram e mais canais na mesma caixa de entrada. O agente de IA responde às dúvidas, e sua equipe usa o Agendar para marcar horários e enviar lembretes.
               </p>
               <p className="mt-3 text-sm font-medium leading-6 text-[#F3C9E9]">
                 Para barbearias, clínicas, salões e outros negócios de serviços.
@@ -165,18 +154,18 @@ export default async function MarketingHome() {
               </p>
             </div>
 
-            <div className="relative min-h-[clamp(16rem,57vw,26rem)] lg:absolute lg:inset-y-0 lg:left-[36%] lg:right-0">
+            <div className="relative min-h-[clamp(20rem,62vw,28rem)] lg:absolute lg:inset-y-0 lg:left-[36%] lg:right-0">
               <Image
                 src="/brand/landing-atendimento.webp"
                 alt=""
                 fill
                 priority
                 sizes="(min-width: 1024px) 64vw, 100vw"
-                className="object-cover object-[64%_37%] lg:object-[70%_center]"
+                className="object-cover object-[64%_30%] lg:object-[70%_center]"
               />
               <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#14152F] via-transparent to-transparent lg:bg-gradient-to-r lg:from-[#14152F] lg:from-[3%] lg:via-[#14152F]/15 lg:via-[40%] lg:to-transparent" />
-              <div className="absolute inset-x-4 bottom-4 sm:inset-x-8 sm:bottom-6 lg:inset-x-auto lg:bottom-10 lg:-left-12">
-                <HeroConversationFeed />
+              <div className="absolute inset-x-4 bottom-4 sm:inset-x-8 sm:bottom-6 lg:left-auto lg:right-8 lg:bottom-8">
+                <HeroConversationExample />
               </div>
             </div>
           </div>
