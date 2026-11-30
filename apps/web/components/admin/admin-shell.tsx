@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import {
   Activity, ArrowRight, Bot, Building2, ChevronRight, CreditCard, ExternalLink, LayoutDashboard, LogOut,
-  Menu, MessageSquare, Plug, Plus, Search, X, Zap,
+  Menu, MessageSquare, Plug, Plus, Search, Tag, X, Zap,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
@@ -21,6 +21,9 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
   { group: 'Receita', items: [
     { label: 'Pagamentos e assinaturas', href: '/admin/pagamentos', icon: CreditCard, hint: 'Pagar.me, webhook e assinantes' },
     { label: 'Planos e recursos', href: '/admin/plans', icon: Zap, hint: 'O que cada plano libera' },
+  ] },
+  { group: 'Marketing', items: [
+    { label: 'Ofertas no site', href: '/admin/ofertas', icon: Tag, hint: 'Popups e campanhas da página inicial' },
   ] },
   { group: 'Produto', items: [
     { label: 'Agentes de IA', href: '/admin/ia', icon: Bot, hint: 'Chave, modelo e treinamento por empresa' },
