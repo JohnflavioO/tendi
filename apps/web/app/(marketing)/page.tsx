@@ -92,19 +92,20 @@ function BoletoAutomationPreview() {
 
 function HeroProductScene() {
   return (
-    <figure className="relative isolate min-w-0 pb-4 pr-3 sm:pl-8 sm:pr-0 lg:pl-12">
-      <div className="relative aspect-[5/4] overflow-hidden rounded-[1.75rem] border border-white/15 bg-[#43416A] sm:aspect-[6/5] sm:rounded-[2.75rem] lg:aspect-[5/4]">
+    <figure className="relative isolate min-w-0 pt-[clamp(13.5rem,66vw,22rem)] sm:mx-auto sm:w-full sm:max-w-[38rem] lg:pt-[clamp(17rem,27vw,23rem)]">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-[6%] top-[7%] aspect-square rounded-full border border-[#D5BBF0]/20" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-[13%] top-[14%] aspect-square rounded-full border border-[#D5BBF0]/15 bg-[radial-gradient(circle_at_50%_42%,#8C6BAC_0%,#4F386E_44%,transparent_72%)]" />
+      <div className="pointer-events-none absolute inset-x-[7%] -top-2 h-[94%] sm:inset-x-[10%] sm:-top-5 [mask-image:linear-gradient(to_bottom,black_78%,transparent)]">
         <Image
-          src="/brand/landing-atendimento.webp"
+          src="/brand/landing-hero-retrato.webp"
           alt=""
           fill
           priority
-          sizes="(min-width: 1440px) 620px, (min-width: 1024px) 45vw, (min-width: 640px) 560px, 90vw"
-          className="object-cover object-[74%_38%]"
+          sizes="(min-width: 1440px) 490px, (min-width: 1024px) 38vw, (min-width: 640px) 490px, 85vw"
+          className="object-contain object-top"
         />
-        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#14152F]/65 via-transparent to-transparent" />
       </div>
-      <div className="relative -mt-20 ml-3 max-w-[20rem] overflow-hidden rounded-2xl border border-white/60 bg-white text-[#25275B] shadow-[0_24px_70px_-20px_rgba(0,0,0,.65)] sm:-mt-32 sm:ml-0 lg:-ml-12">
+      <div className="relative max-w-[20rem] overflow-hidden rounded-2xl border border-[#F0DFEF] bg-[#FFFCFE] text-[#25275B] shadow-[0_24px_70px_-20px_rgba(0,0,0,.65)] sm:ml-1 lg:-ml-3">
         <div className="flex items-center gap-2 border-b border-[#EDEAF2] px-4 py-3 sm:px-5">
           <ChannelBadge channel="whatsapp" className="size-6" />
           <span className="text-sm font-bold">WhatsApp</span>
@@ -118,7 +119,7 @@ function HeroProductScene() {
           </p>
         </div>
       </div>
-      <figcaption className="relative ml-auto mt-3 flex w-fit max-w-full items-center gap-3 rounded-xl border border-[#C8E0D9] bg-[#E3F3EE] px-3.5 py-3 text-[#174F49] shadow-xl sm:mr-3 xl:-mt-6">
+      <figcaption className="relative ml-auto mt-3 flex w-fit max-w-full items-center gap-3 rounded-xl border border-[#C8E0D9] bg-[#E3F3EE] px-3.5 py-3 text-[#174F49] shadow-xl sm:mr-1 sm:-mt-4">
         <CalendarCheck aria-hidden="true" size={22} className="shrink-0" />
         <div>
           <p className="text-sm font-bold">Horário confirmado</p>
@@ -140,8 +141,8 @@ export default async function MarketingHome() {
   return (
     <>
       <section aria-labelledby="landing-title" className="relative isolate overflow-hidden bg-[#15142E] text-white">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_85%_65%,#40345C_0%,transparent_64%)]" />
-        <div className="mx-auto grid max-w-[1440px] items-center gap-10 px-5 pb-8 pt-10 sm:px-10 sm:pb-12 sm:pt-14 lg:grid-cols-[.95fr_1.05fr] lg:gap-14 lg:py-16 xl:px-14">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_83%_54%,#3E2B59_0%,transparent_58%)]" />
+        <div className="mx-auto grid max-w-[1440px] items-center gap-10 px-5 pb-8 pt-10 sm:px-10 sm:pb-12 sm:pt-14 lg:grid-cols-[.95fr_1.05fr] lg:gap-14 lg:py-12 xl:px-14">
           <div className="min-w-0">
             <p className="flex items-center gap-3 text-sm font-semibold text-[#F0BCD9]">
               <span aria-hidden="true" className="h-px w-7 bg-current" /> Atendimento omnichannel
