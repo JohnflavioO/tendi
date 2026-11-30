@@ -32,6 +32,19 @@ const SEGMENT_ACCENT: Record<string, { bg: string; fg: string }> = {
 
 const mapsUrl = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 
+/** Máscara simples de telefone BR enquanto digita: (11) 99999-0000. */
+function formatPhoneInput(value: string): string {
+  const digits = value.replace(/\D/g, '').slice(0, 11);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+  if (digits.length <= 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+}
+/** Exige DDD + número (10 ou 11 dígitos, celular ou fixo) antes de tentar confirmar. */
+function isValidBrPhone(value: string): boolean {
+  return /^\d{10,11}$/.test(value.replace(/\D/g, ''));
+}
+
 async function readJson(response: Response) {
   const body = await response.json().catch(() => ({}));
   return { ok: response.ok, body: body as Record<string, unknown> };
@@ -46,7 +59,8 @@ export default function PublicAgendaPage() {
   const [step, setStep] = useState<Step>('intro');
   const [serviceId, setServiceId] = useState('');
   const [professionalId, setProfessionalId] = useState('');
-  const [day, setDay] = useState(() => localParts(new Date()).day);
+  const today = useMemo(() => localParts(new Date()).day, []);
+  const [day, setDay] = useState(today);
   const [slots, setSlots] = useState<number[] | null>(null);
   const [startMinutes, setStartMinutes] = useState<number | null>(null);
   const [name, setName] = useState('');
@@ -91,6 +105,7 @@ export default function PublicAgendaPage() {
   async function submit() {
     setFormError('');
     if (startMinutes === null) return;
+    if (!isValidBrPhone(phone)) { setFormError('Informe um WhatsApp válido, com DDD.'); return; }
     setSubmitting(true);
     const { ok, body } = await readJson(await fetch(`/api/agenda-public/${slug}/book`, {
       method: 'POST',
@@ -112,7 +127,7 @@ export default function PublicAgendaPage() {
   }
 
   const formatTime = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-  const goBack = () => setStep(step === 'professional' ? 'service' : step === 'time' ? 'professional' : step === 'contact' ? 'time' : 'service');
+  const goBack = () => setStep(step === 'professional' ? 'service' : step === 'time' ? (agenda.professionals.length === 1 ? 'service' : 'professional') : step === 'contact' ? 'time' : 'service');
 
   return (
     <div className="min-h-screen bg-tendi-haze/40 pb-16">
@@ -181,10 +196,16 @@ export default function PublicAgendaPage() {
           <section className="td-card p-5">
             <p className="text-[11px] font-bold uppercase tracking-[.1em] text-tendi-teal">Passo {stepNumber} de {STEP_ORDER.length}</p>
             <h2 className="td-title mt-1 text-base">Escolha o serviço</h2>
+            {!agenda.services.length && <p className="mt-4 rounded-xl bg-tendi-haze/70 px-4 py-3 text-sm text-slate-500">Nenhum serviço disponível para agendamento online no momento. Fale com a equipe por WhatsApp para marcar.</p>}
             <ul className="mt-4 space-y-2">
               {agenda.services.map(item => (
                 <li key={item.id}>
-                  <button type="button" onClick={() => { setServiceId(item.id); setStep('professional'); }} className="group flex w-full items-center gap-3 rounded-xl border border-tendi-line px-4 py-3.5 text-left transition hover:border-tendi-teal hover:bg-tendi-tealsoft/40">
+                  <button type="button" onClick={() => {
+                    setServiceId(item.id);
+                    // Só um profissional cadastrado: nada pra decidir aqui, pula direto pro horário.
+                    if (agenda.professionals.length === 1) { setProfessionalId(agenda.professionals[0]!.id); setStep('time'); }
+                    else setStep('professional');
+                  }} className="group flex w-full items-center gap-3 rounded-xl border border-tendi-line px-4 py-3.5 text-left transition hover:border-tendi-teal hover:bg-tendi-tealsoft/40">
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-tendi-tealsoft text-tendi-teal"><SegmentIcon size={16} /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold text-tendi-navy">{item.name}</span>
@@ -222,7 +243,7 @@ export default function PublicAgendaPage() {
             <p className="text-[11px] font-bold uppercase tracking-[.1em] text-tendi-teal">Passo {stepNumber} de {STEP_ORDER.length}</p>
             <h2 className="td-title mt-1 text-base">Escolha o dia e o horário</h2>
             <div className="mt-4 flex items-center justify-between rounded-xl bg-tendi-haze/70 px-2 py-2">
-              <button type="button" onClick={() => setDay(current => shiftDay(current, -1))} className="td-btn td-btn-secondary td-btn-sm !bg-white"><ChevronLeft size={15} /></button>
+              <button type="button" onClick={() => setDay(current => current > today ? shiftDay(current, -1) : current)} disabled={day <= today} className="td-btn td-btn-secondary td-btn-sm !bg-white disabled:opacity-30"><ChevronLeft size={15} /></button>
               <p className="flex items-center gap-1.5 text-sm font-semibold capitalize text-tendi-navy"><Calendar size={15} />{formatDayLong(day)}</p>
               <button type="button" onClick={() => setDay(current => shiftDay(current, 1))} className="td-btn td-btn-secondary td-btn-sm !bg-white"><ChevronRight size={15} /></button>
             </div>
@@ -259,7 +280,7 @@ export default function PublicAgendaPage() {
               </div>
               <div>
                 <label htmlFor="public-phone" className="mb-1.5 block text-xs font-semibold text-slate-600">WhatsApp</label>
-                <input id="public-phone" value={phone} onChange={event => setPhone(event.target.value)} inputMode="tel" required className="td-input" placeholder="(11) 99999-0000" />
+                <input id="public-phone" value={phone} onChange={event => setPhone(formatPhoneInput(event.target.value))} inputMode="tel" required className="td-input" placeholder="(11) 99999-0000" />
                 <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-400"><MessageCircle size={12} />Enviamos a confirmação por aqui.</p>
               </div>
               {formError && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{formError}</p>}

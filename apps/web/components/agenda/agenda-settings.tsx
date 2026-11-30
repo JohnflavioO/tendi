@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Briefcase, Flower2, Loader2, Lock, Pencil, Plus, Scissors, Stethoscope, Trash2, X } from 'lucide-react';
+import { Briefcase, EyeOff, Flower2, Loader2, Lock, Pencil, Plus, Scissors, Stethoscope, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import {
   DEFAULT_WEEK_HOURS, PROFESSIONAL_COLORS, SEGMENTS, SEGMENT_INFO, WEEKDAY_LABELS, formatDuration, formatPrice, isSegment,
@@ -311,7 +311,7 @@ export function AgendaSettings({ organization, professionals, services, hours, c
                 <p className="text-[11px] text-slate-400">{formatDuration(service.duration_minutes)} · {service.price_cents !== null ? formatPrice(service.price_cents) : <span className="italic">Sob consulta</span>}</p>
               </div>
               <button type="button" disabled={!canManage} onClick={() => openServiceEdit(service)} className={smallButton}><Pencil size={12} />Editar</button>
-              <button type="button" disabled={!canManage || busy === `s-${service.id}`} onClick={() => void toggleService(service)} className={smallButton}>{service.is_active ? <span className="flex items-center gap-1"><Trash2 size={12} />Desativar</span> : 'Reativar'}</button>
+              <button type="button" disabled={!canManage || busy === `s-${service.id}`} onClick={() => void toggleService(service)} className={smallButton}>{service.is_active ? <span className="flex items-center gap-1"><EyeOff size={12} />Desativar</span> : 'Reativar'}</button>
             </li>
           ))}
           {!services.length && <li className="py-3 text-sm text-slate-400">Nenhum serviço cadastrado ainda.</li>}
@@ -340,6 +340,9 @@ export function AgendaSettings({ organization, professionals, services, hours, c
         </form>
       </section>
 
+      {/* 1-2-3 acima são os passos de configuração inicial; daqui pra baixo são ajustes
+          independentes (sem ordem obrigatória), por isso não seguem a mesma numeração. */}
+      <p className="pt-1 text-[11px] font-bold uppercase tracking-[.1em] text-slate-400">Configurações adicionais</p>
       <PublicBookingSettingsCard key={`public-${JSON.stringify(organization.agenda_settings ?? null)}`} organization={organization} canManage={canManageOrganization} customerLabel={customerLabel} onChanged={onChanged} />
       <ReminderSettingsCard key={JSON.stringify(organization.agenda_settings ?? null)} organization={organization} canManage={canManageOrganization} professionalLabel={professionalLabel} onChanged={onChanged} />
       <LoyaltySettingsCard key={`loyalty-${JSON.stringify(organization.agenda_settings ?? null)}`} organization={organization} canManage={canManageOrganization} customerLabel={customerLabel} onChanged={onChanged} />

@@ -98,7 +98,7 @@ export default function AgendaPage() {
   useEffect(() => {
     if (!organization || !day) return;
     let active = true;
-    loadDay(organization.id, day, timeZone).catch(err => { if (active) setError(agendaError(err)); });
+    loadDay(organization.id, day, timeZone).then(() => { if (active) setError(''); }).catch(err => { if (active) setError(agendaError(err)); });
     return () => { active = false; };
   }, [organization, day, timeZone, loadDay]);
 
@@ -150,7 +150,9 @@ export default function AgendaPage() {
   const hasPrices = dayAppointments.some(item => item.price_cents !== null);
   const rescheduleRequests = dayAppointments.filter(item => item.reminder_reply === 'reschedule' && item.status === 'scheduled').length;
   const setupMissing = !activeProfessionals.length || !services.some(service => service.is_active);
-  const firstOpen = shown.find(item => shiftsFor(hours, item.id, day ? weekdayOf(day) : 0).length) ?? shown[0];
+  // Só pré-seleciona quem realmente tem expediente hoje; se ninguém tem, o diálogo abre sem
+  // ninguém marcado em vez de empurrar pra quem está de folga.
+  const firstOpen = shown.find(item => shiftsFor(hours, item.id, day ? weekdayOf(day) : 0).length);
 
   const actions = organization && tab === 'day' && activeProfessionals.length > 0
     ? <button type="button" onClick={() => setDraft({ day, professionalId: firstOpen?.id })} className="td-btn td-btn-teal min-h-11 w-full justify-center sm:w-auto"><Plus size={15} />Novo agendamento</button>
@@ -263,7 +265,7 @@ function Stat({ label, value, tone, detail, icon: Icon, iconClass, active, onCli
   /** Quando clicável, filtra a lista de agendamentos abaixo por esse status (dá destaque quando ativo). */
   active?: boolean; onClick?: () => void;
 }) {
-  const className = `min-w-0 rounded-card px-3 py-3.5 text-left transition sm:px-4 ${active ? 'bg-tendi-navy shadow-pop' : 'td-card hover:-translate-y-0.5'}`;
+  const className = `min-w-0 rounded-card px-3 py-3.5 text-left transition sm:px-4 ${active ? 'bg-tendi-navy shadow-pop' : onClick ? 'td-card hover:-translate-y-0.5' : 'td-card'}`;
   const content = (
     <>
       <div className="flex items-center gap-2">
