@@ -146,11 +146,11 @@ export default async function MarketingHome() {
             <p className="flex items-center gap-3 text-sm font-semibold text-[#F0BCD9]">
               <span aria-hidden="true" className="h-px w-7 bg-current" /> Atendimento omnichannel
             </p>
-            <h1 id="landing-title" className="mt-4 max-w-[14ch] text-balance text-[clamp(2.6rem,5.2vw,5rem)] font-bold leading-[1.02] tracking-[-.06em]">
-              Da primeira mensagem <span className="text-[#F0BCD9]">à hora marcada.</span>
+            <h1 id="landing-title" className="mt-4 max-w-[17ch] text-[clamp(2.6rem,5.2vw,5rem)] font-bold leading-[1.02] tracking-[-.06em]">
+              Da primeira mensagem <span className="block text-[#F0BCD9]">à hora marcada.</span>
             </h1>
             <p className="mt-5 max-w-[44ch] text-base leading-relaxed text-[#E0DCEA] sm:text-lg">
-              Reúna WhatsApp, Instagram e chat numa só caixa de entrada. O agente de IA responde às dúvidas, e sua equipe marca horários e envia lembretes com o Agendar.
+              WhatsApp, Instagram e chat numa caixa de entrada. A IA responde às dúvidas, e sua equipe marca horários e envia lembretes com o Agendar.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
               <Link href="/register" className="inline-flex min-h-12 items-center gap-3 rounded-lg bg-[#F0BCD9] px-4 py-2 text-sm font-bold text-[#252046] transition-colors hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
