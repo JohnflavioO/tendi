@@ -173,16 +173,24 @@ export default async function MarketingHome() {
         </div>
       </section>
 
-      <div className="border-b border-[#DADBCF] bg-[#F8F7F1]">
-        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-8 gap-y-3 px-5 py-5 sm:px-8">
-          <span className="w-full text-sm font-semibold text-[#25275B] sm:w-auto">Canais de atendimento</span>
-          {CHANNEL_ORDER.map(key => (
-            <span key={key} className="flex items-center gap-2 text-sm text-slate-700">
-              <ChannelBadge channel={key} className="size-6" />{CHANNEL_INFO[key].label}
-            </span>
-          ))}
+      <section aria-labelledby="landing-channels" className="border-b border-[#DADBCF] bg-[#F8F7F1]">
+        <div className="mx-auto grid max-w-[1440px] items-center gap-5 px-5 py-7 sm:px-10 sm:py-9 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8 xl:px-14">
+          <div>
+            <h2 id="landing-channels" className="text-lg font-bold tracking-tight text-[#25275B]">Canais de atendimento</h2>
+            <p className="mt-1 text-sm leading-5 text-[#5D586B]">Todos na mesma caixa de entrada.</p>
+          </div>
+          <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+            {CHANNEL_ORDER.map(channel => (
+              <li key={channel} className="flex min-w-0 items-center gap-2 rounded-xl border border-[#E3DFE9] bg-white px-2.5 py-3 text-sm font-semibold text-[#25275B] shadow-[0_2px_4px_rgba(37,39,91,.04)] sm:gap-3 sm:px-3 xl:px-4">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#F4F1F8] sm:size-10">
+                  <ChannelBadge channel={channel} className="size-6" />
+                </span>
+                <span className="min-w-0 leading-tight">{CHANNEL_INFO[channel].label}</span>
+              </li>
+            ))}
+          </ul>
         </div>
-      </div>
+      </section>
 
       <section id="recursos" className="scroll-mt-24 bg-[#F8F7F1] py-16 md:py-24">
         <div className="mx-auto grid max-w-[1280px] items-start gap-8 px-5 sm:px-8 lg:grid-cols-[.75fr_1.25fr] lg:gap-20">
