@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import {
-  ArrowRight, CheckCircle2, ChevronDown, ReceiptText, Workflow,
+  ArrowRight, CheckCircle2, ChevronDown, ReceiptText, Sparkles, Workflow,
 } from 'lucide-react';
 import { siteContent, features, steps, getFaqs } from '@/content/marketing/site';
 import { getTrialDays } from '@/lib/trial-days';
@@ -90,25 +90,39 @@ function BoletoAutomationPreview() {
   );
 }
 
-function HeroBadge() {
+/** Prova social da hero: um recorte real do Inbox flutuando sobre a foto, como o produto em uso. */
+function HeroConversationFeed() {
+  const messages = [
+    { name: 'Juliana R.', text: 'Perfeito, muito obrigada!', time: '2 min', color: '#CB0A9F' },
+    { name: 'Marcos A.', text: 'Posso remarcar pra amanhã?', time: '5 min', color: '#004751' },
+    { name: 'Camila S.', text: 'Qual o valor da consulta?', time: '8 min', color: '#8C6BC2' },
+  ];
   return (
-    <a
-      href="#recursos"
-      aria-label="Conheça os recursos do TendiDesk"
-      className="group absolute right-4 top-4 z-10 flex size-28 items-center justify-center rounded-full bg-[#1B1D42] text-[#F3C9E9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:size-32 lg:right-6 lg:top-6 lg:size-40 xl:size-44"
-    >
-      <svg aria-hidden="true" viewBox="0 0 100 100" className="absolute inset-0 size-full motion-safe:animate-[spin_12s_linear_infinite] group-hover:[animation-play-state:paused] group-focus-visible:[animation-play-state:paused]">
-        <defs>
-          <path id="heroBadgePath" fill="none" d="M 50,50 m -38,0 a 38,38 0 1,1 76,0 a 38,38 0 1,1 -76,0" />
-        </defs>
-        <text fontSize="7.6" fontWeight="700" fill="currentColor">
-          <textPath href="#heroBadgePath" textLength="232" lengthAdjust="spacing">TENDIDESK · OMNICHANNEL · IA · AGENDAR · </textPath>
-        </text>
-      </svg>
-      <span className="flex size-11 items-center justify-center rounded-full bg-[#E9B9E0] text-[#25275B] transition-colors group-hover:bg-white lg:size-16">
-        <ArrowRight size={23} aria-hidden="true" />
+    <div className="relative w-full max-w-[18.5rem]">
+      <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-[0_28px_60px_-12px_rgba(16,19,56,.5)] sm:p-4">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+          <p className="text-xs font-bold text-[#25275B]">Caixa de entrada</p>
+          <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700"><span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-500" />Ao vivo</span>
+        </div>
+        <ul className="mt-2.5 space-y-2.5">
+          {messages.map(item => (
+            <li key={item.name} className="flex items-start gap-2.5">
+              <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: item.color }}>{item.name[0]}</span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate text-xs font-semibold text-[#25275B]">{item.name}</p>
+                  <span className="shrink-0 text-[10px] text-slate-400">{item.time}</span>
+                </div>
+                <p className="truncate text-xs text-slate-500">{item.text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <span aria-hidden="true" className="absolute -right-3 -top-3 flex size-11 items-center justify-center rounded-full bg-[#E9B9E0] text-[#25275B] shadow-[0_10px_24px_-6px_rgba(233,185,224,.7)]">
+        <Sparkles size={18} />
       </span>
-    </a>
+    </div>
   );
 }
 
@@ -122,10 +136,10 @@ export default async function MarketingHome() {
   const startPrice = plans.map(plan => plan.annualPrice ? Math.min(plan.monthlyPrice ?? Infinity, plan.annualPrice / 12) : plan.monthlyPrice ?? Infinity).reduce((a, b) => Math.min(a, b), Infinity);
   return (
     <>
-      <section className="bg-[#1B1D42] text-white" aria-labelledby="landing-title">
-        <div className="mx-auto max-w-[1600px] px-4 pb-8 pt-4 sm:px-8 sm:pb-12 sm:pt-6">
-          <div className="relative isolate grid overflow-hidden rounded-[1.75rem] bg-[#14152F] lg:min-h-[clamp(35rem,43vw,43rem)] lg:grid-cols-[1fr_.85fr] lg:rounded-[3rem]">
-            <div className="relative z-10 flex flex-col items-start justify-center px-5 pb-8 pt-9 sm:px-10 sm:pt-12 lg:py-14 xl:px-14">
+      <section className="relative isolate overflow-hidden rounded-b-[2rem] bg-[#14152F] text-white sm:rounded-b-[2.5rem]" aria-labelledby="landing-title">
+        <div className="relative mx-auto max-w-[1600px]">
+          <div className="relative grid lg:min-h-[clamp(35rem,43vw,43rem)] lg:grid-cols-[1fr_.85fr]">
+            <div className="relative z-10 flex flex-col items-start justify-center px-5 pb-10 pt-8 sm:px-8 sm:pt-12 lg:py-16 xl:px-14">
               <p className="flex items-center gap-3 text-sm font-semibold text-[#E9B9E0]">
                 <span aria-hidden="true" className="h-px w-8 bg-current" /> Atendimento omnichannel
               </p>
@@ -161,7 +175,9 @@ export default async function MarketingHome() {
                 className="object-cover object-[64%_37%] lg:object-[70%_center]"
               />
               <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#14152F] via-transparent to-transparent lg:bg-gradient-to-r lg:from-[#14152F] lg:from-[3%] lg:via-[#14152F]/15 lg:via-[40%] lg:to-transparent" />
-              <HeroBadge />
+              <div className="absolute inset-x-4 bottom-4 sm:inset-x-8 sm:bottom-6 lg:inset-x-auto lg:bottom-10 lg:-left-12">
+                <HeroConversationFeed />
+              </div>
             </div>
           </div>
         </div>
