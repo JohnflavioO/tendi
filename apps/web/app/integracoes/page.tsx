@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CheckCircle2, ExternalLink, FileText, KeyRound, Loader2, Lock, MessageCircle, Search, ShieldCheck, Sparkles, TriangleAlert, Unplug } from 'lucide-react';
+import { CheckCircle2, Crown, ExternalLink, FileText, KeyRound, Loader2, Lock, MessageCircle, Search, ShieldCheck, TriangleAlert, Unplug } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { requestedOrganizationId, resolveCurrentOrganization } from '@/lib/current-organization';
 import { WorkspaceShell } from '@/components/workspace-shell';
@@ -142,7 +142,7 @@ export default function IntegrationsPage() {
         title="2ª via de boleto automática"
         description="Seu cliente pede o boleto pelo chat e recebe a linha digitável e o PDF em segundos."
         actions={state && (!state.planAllowed
-          ? <Badge tone="magenta"><Sparkles size={12} />Plano Pro</Badge>
+          ? <Badge tone="magenta"><Crown size={12} />Plano Pro</Badge>
           : integration
             ? integration.status === 'connected'
               ? <Badge tone={integration.is_enabled ? 'success' : 'neutral'} dot>{integration.is_enabled ? 'Ativa' : 'Pausada'}</Badge>
