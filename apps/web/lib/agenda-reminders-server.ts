@@ -177,13 +177,18 @@ export async function handleReminderReply(db: Db, input: { organizationId: strin
   if (!reply) return { handled: false };
   const now = deps.now ?? (() => new Date());
 
+  // Se o cliente tiver mais de um agendamento pendente, a resposta deve valer pro que o lembrete
+  // mais recente se referia — não necessariamente pro mais próximo no tempo.
   const found = await db.from('appointments')
-    .select('id,customer_phone,starts_at')
+    .select('id,customer_phone,starts_at,reminder_sent_at')
     .eq('organization_id', input.organizationId).eq('contact_id', input.contactId)
     .in('status', ['scheduled', 'confirmed']).is('reminder_reply', null)
     .gt('starts_at', now().toISOString())
-    .order('starts_at').limit(1).maybeSingle();
-  const appointment = found.data as { id: string; customer_phone: string | null; starts_at: string } | null;
+    .order('starts_at').limit(5);
+  const candidates = (found.data ?? []) as Array<{ id: string; customer_phone: string | null; starts_at: string; reminder_sent_at: string | null }>;
+  const appointment = candidates
+    .filter(item => item.reminder_sent_at)
+    .sort((a, b) => (b.reminder_sent_at ?? '').localeCompare(a.reminder_sent_at ?? ''))[0] ?? candidates[0] ?? null;
   if (found.error || !appointment) return { handled: false };
 
   const { data: org } = await db.from('organizations').select('timezone').eq('id', input.organizationId).maybeSingle();

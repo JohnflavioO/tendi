@@ -41,13 +41,16 @@ export function DayGrid({ day, timeZone, professionals, hours, appointments, onC
             const end = localParts(appointment.ends_at, timeZone);
             return { appointment, start: start.minutes, end: end.day === start.day ? end.minutes : 24 * 60 };
           });
-        const blocking = mine.filter(item => item.appointment.status === 'scheduled' || item.appointment.status === 'confirmed' || item.appointment.status === 'completed');
+        // "Atendimentos" do resumo: só o que de fato ocupa a agenda (cancelado/faltou não conta).
+        const attendCount = mine.filter(item => item.appointment.status !== 'cancelled' && item.appointment.status !== 'no_show').length;
 
-        // Dentro de cada turno, preenche com agendamentos ativos e marca o que sobra como "livre".
+        // Dentro de cada turno, marca o que sobra como "livre" — todo agendamento (mesmo cancelado
+        // ou faltou) ainda ocupa a linha do horário como card próprio, então nunca vira "Livre até"
+        // ao mesmo tempo que um card aparece no mesmo intervalo.
         const gaps: Array<{ start: number; end: number }> = [];
         for (const shift of [...shifts].sort((a, b) => a.start - b.start)) {
           let cursor = shift.start;
-          const within = blocking.filter(item => item.start < shift.end && item.end > shift.start).sort((a, b) => a.start - b.start);
+          const within = mine.filter(item => item.start < shift.end && item.end > shift.start).sort((a, b) => a.start - b.start);
           for (const item of within) {
             if (item.start - cursor >= MIN_GAP_MINUTES) gaps.push({ start: cursor, end: item.start });
             cursor = Math.max(cursor, item.end);
@@ -60,8 +63,10 @@ export function DayGrid({ day, timeZone, professionals, hours, appointments, onC
           ...gaps.map((gap): Entry => ({ kind: 'gap', start: gap.start, end: gap.end })),
         ].sort((a, b) => a.start - b.start);
 
+        // Mais de um turno (ex.: manhã e tarde) é intervalo de almoço — mostra os dois, pra não
+        // parecer que o profissional atende sem pausa das 8h às 18h.
         const hoursLabel = shifts.length
-          ? `${formatMinutes(Math.min(...shifts.map(s => s.start)))} às ${formatMinutes(Math.max(...shifts.map(s => s.end)))}`
+          ? shifts.map(shift => `${formatMinutes(shift.start)}–${formatMinutes(shift.end)}`).join(', ')
           : null;
 
         return (
@@ -70,7 +75,7 @@ export function DayGrid({ day, timeZone, professionals, hours, appointments, onC
               <span className="flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: professional.color }}>{professional.name.charAt(0).toUpperCase()}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-tendi-navy">{professional.name}</p>
-                <p className="truncate text-[11px] text-slate-400">{hoursLabel ? `${hoursLabel} · ${mine.length} atendimento${mine.length === 1 ? '' : 's'}` : 'Sem horário hoje'}</p>
+                <p className="truncate text-[11px] text-slate-400">{hoursLabel ? `${hoursLabel} · ${attendCount} atendimento${attendCount === 1 ? '' : 's'}` : 'Sem horário hoje'}</p>
               </div>
               {!shifts.length && <span className="flex shrink-0 items-center gap-1 text-[10px] font-semibold text-slate-400"><CalendarOff size={12} />Folga</span>}
             </div>

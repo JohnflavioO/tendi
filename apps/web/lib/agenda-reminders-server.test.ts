@@ -246,6 +246,17 @@ describe('resposta do cliente ao lembrete', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('com dois agendamentos pendentes, "1" confirma o que recebeu o lembrete, não o mais próximo', async () => {
+    const db = reminded();
+    // Mais cedo no calendário, mas sem lembrete enviado ainda — não é esse que o "1" responde.
+    db.t.appointments.push(appointment({ id: 'appt-2', starts_at: '2026-11-14T11:00:00Z', reminder_sent_at: null, reminder_status: null }));
+    const send = vi.fn().mockResolvedValue({});
+    const outcome = await handleReminderReply(db as any, input('1'), { send, now: () => NOW });
+    expect(outcome).toEqual({ handled: true, action: 'confirmed', appointmentId: 'appt-1' });
+    expect(db.t.appointments.find(item => item.id === 'appt-1')).toMatchObject({ status: 'confirmed', reminder_reply: 'confirmed' });
+    expect(db.t.appointments.find(item => item.id === 'appt-2')).toMatchObject({ status: 'scheduled', reminder_reply: null });
+  });
+
   it('vale só a primeira resposta', async () => {
     const db = reminded();
     const send = vi.fn().mockResolvedValue({});
