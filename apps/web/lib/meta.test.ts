@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   instagramDialogUrl, metaAccessTokenParams, metaChannelFromObject,
-  metaGraphUrl, metaLongLivedTokenParams, messengerDialogUrl, parseMetaWebhookBody, verifyMetaSignature,
+  metaGraphUrl, metaLongLivedTokenParams, messengerDialogUrl, parseMetaCommentEvents, parseMetaWebhookBody, verifyMetaSignature,
 } from './meta';
 
 describe('assinatura do webhook', () => {
@@ -116,5 +116,40 @@ describe('leitura do corpo do webhook', () => {
   it('lê várias mensagens de várias páginas', () => {
     const body = { object: 'page', entry: [mk().entry[0], { id: 'page-2', messaging: [{ sender: { id: 'user-2' }, timestamp: 1700000001000, message: { mid: 'm3', text: 'Olá' } }] }] };
     expect(parseMetaWebhookBody(body)).toHaveLength(2);
+  });
+});
+
+describe('leitura de comentários (automação "comente X e receba no direct")', () => {
+  const mkComment = (value: Record<string, unknown> = {}) => ({
+    object: 'instagram',
+    entry: [{ id: 'ig-1', changes: [{ field: 'comments', value: {
+      id: 'comment-1', text: 'QUERO', from: { id: 'visitor-1', username: 'fulano' }, media: { id: 'media-1' }, ...value,
+    } }] }],
+  });
+
+  it('lê um comentário', () => {
+    expect(parseMetaCommentEvents(mkComment())).toEqual([
+      { pageId: 'ig-1', commentId: 'comment-1', commenterId: 'visitor-1', text: 'QUERO', mediaId: 'media-1' },
+    ]);
+  });
+
+  it('ignora o comentário feito pela própria conta (resposta da equipe ou eco da automação)', () => {
+    expect(parseMetaCommentEvents(mkComment({ from: { id: 'ig-1' } }))).toEqual([]);
+  });
+
+  it('ignora mudanças que não são de comentário, sem texto, ou sem os ids necessários', () => {
+    expect(parseMetaCommentEvents({ object: 'instagram', entry: [{ id: 'ig-1', changes: [{ field: 'messages', value: {} }] }] })).toEqual([]);
+    expect(parseMetaCommentEvents(mkComment({ text: '' }))).toEqual([]);
+    expect(parseMetaCommentEvents(mkComment({ id: undefined }))).toEqual([]);
+    expect(parseMetaCommentEvents(mkComment({ from: {} }))).toEqual([]);
+  });
+
+  it('ignora corpo sem entry', () => {
+    expect(parseMetaCommentEvents(null)).toEqual([]);
+    expect(parseMetaCommentEvents({})).toEqual([]);
+  });
+
+  it('mediaId fica null quando o comentário não traz a publicação', () => {
+    expect(parseMetaCommentEvents(mkComment({ media: undefined }))[0]).toMatchObject({ mediaId: null });
   });
 });

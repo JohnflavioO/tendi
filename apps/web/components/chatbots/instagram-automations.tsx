@@ -1,0 +1,127 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { Loader2, MessageSquareText, Plus, Trash2 } from 'lucide-react';
+import { createClient } from '@/lib/supabase/client';
+import { MAX_KEYWORD_LENGTH, MAX_REPLY_LENGTH } from '@/lib/instagram-automations';
+
+const fieldClass = 'min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 sm:text-sm outline-none focus:border-[#7C7EC0] disabled:bg-slate-50 disabled:text-slate-400';
+const labelClass = 'mb-1.5 block text-sm font-semibold text-slate-700';
+
+type Automation = { id: string; keyword: string; reply_text: string; is_active: boolean };
+
+/**
+ * Automação "comente X e receba no direct", estilo ManyChat: quem comenta a palavra-chave numa
+ * publicação do Instagram recebe a resposta automaticamente no direct, sem precisar de equipe.
+ * Só aparece com o Instagram conectado — a automação depende do webhook de comentários dele.
+ */
+export function InstagramAutomationsCard({ organizationId, canManage }: { organizationId: string; canManage: boolean }) {
+  const supabase = useMemo(() => createClient() as any, []);
+  const [items, setItems] = useState<Automation[] | null>(null);
+  const [keyword, setKeyword] = useState('');
+  const [replyText, setReplyText] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState('');
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function load() {
+    const { data } = await supabase.from('instagram_comment_automations')
+      .select('id,keyword,reply_text,is_active').eq('organization_id', organizationId).order('created_at', { ascending: false });
+    setItems((data ?? []) as Automation[]);
+  }
+
+  useEffect(() => { void load(); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [organizationId]);
+
+  async function create() {
+    const cleanKeyword = keyword.trim();
+    const cleanReply = replyText.trim();
+    if (!cleanKeyword || !cleanReply) return;
+    setSaving(true);
+    setMessage(null);
+    const { error } = await supabase.from('instagram_comment_automations')
+      .insert({ organization_id: organizationId, keyword: cleanKeyword, reply_text: cleanReply });
+    setSaving(false);
+    if (error) { setMessage({ ok: false, text: `Não foi possível criar: ${error.message}` }); return; }
+    setKeyword('');
+    setReplyText('');
+    await load();
+    setMessage({ ok: true, text: 'Automação criada. Já vale para comentários novos.' });
+  }
+
+  async function toggle(item: Automation) {
+    setBusyId(item.id);
+    await supabase.from('instagram_comment_automations').update({ is_active: !item.is_active }).eq('id', item.id);
+    setBusyId('');
+    await load();
+  }
+
+  async function remove(item: Automation) {
+    if (!window.confirm(`Apagar a automação da palavra "${item.keyword}"?`)) return;
+    setBusyId(item.id);
+    await supabase.from('instagram_comment_automations').delete().eq('id', item.id);
+    setBusyId('');
+    await load();
+  }
+
+  return (
+    <section className="td-card min-w-0 p-4 sm:p-5">
+      <div className="flex items-start gap-3">
+        <span className="td-icon td-icon-magenta"><MessageSquareText size={18} /></span>
+        <div>
+          <h2 className="td-title text-base">Automação de comentários</h2>
+          <p className="mt-1 max-w-xl text-sm leading-6 text-slate-600">Quando alguém comenta a palavra-chave numa publicação do Instagram, recebe a resposta sozinho no direct — sem precisar de equipe.</p>
+        </div>
+      </div>
+
+      {message && <p role={message.ok ? 'status' : 'alert'} className={`mt-4 rounded-xl px-4 py-3 text-sm ${message.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`}>{message.text}</p>}
+
+      {items === null ? (
+        <p className="mt-4 flex items-center gap-2 text-xs text-slate-400"><Loader2 size={14} className="animate-spin" />Carregando…</p>
+      ) : (
+        <ul className="mt-4 space-y-2">
+          {items.map(item => (
+            <li key={item.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-tendi-line bg-white p-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-tendi-navy">Comentar &quot;{item.keyword}&quot;</p>
+                <p className="mt-0.5 truncate text-xs text-slate-500">{item.reply_text}</p>
+              </div>
+              {canManage && (
+                <div className="flex shrink-0 items-center gap-3">
+                  <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-xs font-semibold text-slate-600">
+                    <input type="checkbox" role="switch" aria-label={`Ativar automação "${item.keyword}"`} checked={item.is_active} disabled={busyId === item.id} onChange={() => void toggle(item)} className="size-4 accent-tendi-teal" />
+                    {item.is_active ? 'Ativa' : 'Pausada'}
+                  </label>
+                  <button type="button" onClick={() => void remove(item)} disabled={busyId === item.id} aria-label={`Apagar automação "${item.keyword}"`} className="text-rose-600 hover:text-rose-700 disabled:opacity-40">
+                    {busyId === item.id ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
+          {items.length === 0 && <li className="rounded-xl border border-dashed border-tendi-line p-3 text-xs text-slate-400">Nenhuma automação criada ainda.</li>}
+        </ul>
+      )}
+
+      {canManage && (
+        <div className="mt-5 grid gap-3 rounded-xl border border-tendi-line bg-[#FBFCFE] p-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="ig-automation-keyword" className={labelClass}>Palavra-chave</label>
+            <input id="ig-automation-keyword" value={keyword} maxLength={MAX_KEYWORD_LENGTH} disabled={saving} onChange={event => setKeyword(event.target.value)} placeholder="QUERO" className={fieldClass} />
+            <p className="mt-1.5 text-xs leading-5 text-slate-500">Precisa aparecer como palavra inteira no comentário (maiúscula/minúscula e acento não importam).</p>
+          </div>
+          <div>
+            <label htmlFor="ig-automation-reply" className={labelClass}>Mensagem no direct</label>
+            <textarea id="ig-automation-reply" value={replyText} maxLength={MAX_REPLY_LENGTH} rows={3} disabled={saving} onChange={event => setReplyText(event.target.value)} placeholder="Oi! Aqui está o link que você pediu: ..." className={`${fieldClass} resize-y leading-6`} />
+          </div>
+          <div className="sm:col-span-2">
+            <button type="button" disabled={saving || !keyword.trim() || !replyText.trim()} onClick={() => void create()} className="td-btn td-btn-teal min-h-11 justify-center disabled:opacity-40">
+              {saving ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />}Criar automação
+            </button>
+          </div>
+        </div>
+      )}
+      {!canManage && <p className="mt-4 text-xs text-slate-400">Somente dono ou administrador cria ou altera automações.</p>}
+    </section>
+  );
+}

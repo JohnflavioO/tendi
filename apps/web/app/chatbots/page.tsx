@@ -10,6 +10,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useWorkspaceRole } from '@/lib/use-workspace-role';
 import { WebchatSettingsCard } from '@/components/chatbots/webchat-settings';
 import { MetaConnectionCard } from '@/components/chatbots/meta-settings';
+import { InstagramAutomationsCard } from '@/components/chatbots/instagram-automations';
 
 type Connection={id:string;channel:string;display_name:string;status:string;phone_number_id:string|null;provider_account_id:string|null;updated_at:string;settings?:Record<string,unknown>|null};
 type QrPayload={status:string;official?:boolean;waiting?:boolean;qrCode?:string|null;qrCodeImage?:string|null;qrCodeUpdatedAt?:string|null;displayName?:string;diagnostic?:{providerStatus?:string;qrCodePresent?:boolean;qrCodeImagePresent?:boolean;responseWrapped?:boolean;responseKeys?:string[];resourceKeys?:string[];providerError?:string|null;providerCode?:string|null}};
@@ -262,7 +263,8 @@ export default function ChatbotsPage(){
    </section>
    <div className="mb-3"><h2 className="td-title">Outros canais</h2><p className="mt-1 text-xs text-slate-400">Expanda sua operação para novos pontos de contato.</p></div>
    <div className="mb-6">{organizationId&&<WebchatSettingsCard organizationId={organizationId} canManage={canManageChannels}/>}</div>
-   <div>{organizationId&&<MetaConnectionCard organizationId={organizationId} connections={rows.filter(r=>r.channel==='instagram'||r.channel==='messenger')} canManage={canManageChannels} onChanged={load}/>}</div>
+   <div className="mb-6">{organizationId&&<MetaConnectionCard organizationId={organizationId} connections={rows.filter(r=>r.channel==='instagram'||r.channel==='messenger')} canManage={canManageChannels} onChanged={load}/>}</div>
+   <div>{organizationId&&rows.some(r=>r.channel==='instagram'&&r.status==='connected')&&<InstagramAutomationsCard organizationId={organizationId} canManage={canManageChannels}/>}</div>
    <div className="mt-6 flex items-start gap-3 rounded-2xl border border-tendi-line bg-white p-4"><ShieldCheck className="mt-0.5 shrink-0 text-tendi-teal" size={18}/><p className="text-[11px] leading-5 text-slate-500">As credenciais da conexão ficam exclusivamente no servidor. Cada workspace possui uma sessão independente e só pode consultar ou desconectar a própria conexão. As mensagens e atualizações de entrega são sincronizadas com o Inbox.</p></div>
   </>}
  </WorkspaceShell>;

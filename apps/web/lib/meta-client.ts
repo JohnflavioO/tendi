@@ -227,6 +227,15 @@ export async function sendInstagramText(pageAccessToken: string, instagramAccoun
   return metaPost(`/${instagramAccountId}/messages`, { access_token: pageAccessToken, recipient: JSON.stringify({ id: recipientId }), message: JSON.stringify({ text }) });
 }
 
+/**
+ * Responde no direct de quem comentou (private reply), a base da automação "comente X e receba no
+ * direct". Só funciona até 7 dias depois do comentário e só uma vez por comentário — por isso
+ * quem chama confere antes se já respondeu (instagram_automation_replies).
+ */
+export async function sendInstagramPrivateReply(pageAccessToken: string, commentId: string, text: string): Promise<unknown> {
+  return metaPost(`/${commentId}/private_replies`, { access_token: pageAccessToken, message: text });
+}
+
 /** Mensagem amigável para quem está respondendo pelo Inbox. */
 export function friendlyMetaSendError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);

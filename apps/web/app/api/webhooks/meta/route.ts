@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { metaChannelFromObject, parseMetaWebhookBody, verifyMetaSignature } from '@/lib/meta';
-import { getMetaAppSecret, getMetaWebhookVerifyToken } from '@/lib/meta-client';
+import { metaChannelFromObject, parseMetaCommentEvents, parseMetaWebhookBody, verifyMetaSignature } from '@/lib/meta';
+import { getMetaAppSecret, getMetaWebhookVerifyToken, sendInstagramPrivateReply } from '@/lib/meta-client';
 import { createMetaSender } from '@/lib/meta-send';
 import { processMetaEvent } from '@/lib/meta-webhook';
+import { runCommentAutomation } from '@/lib/instagram-automations-server';
 import { runAiAutoReply, type AiTrigger } from '@/lib/ai-reply';
 import { generateReply } from '@/lib/ai-llm';
 import { resolveProviderKey } from '@/lib/ai-keys';
@@ -107,11 +108,25 @@ export async function POST(request: Request) {
       console.error('[Meta webhook failed]', { channel, pageId: event.pageId, mid: event.mid, message: error instanceof Error ? error.message : String(error) });
     }
   }
+  // Comentário em publicação (só existe no Instagram): automação "comente X e receba no direct".
+  let commentsHandled = 0;
+  if (channel === 'instagram') {
+    for (const event of parseMetaCommentEvents(body)) {
+      try {
+        const result = await runCommentAutomation(admin as any, event, { sendPrivateReply: sendInstagramPrivateReply });
+        if (result.handled) commentsHandled += 1;
+        console.info('[Meta webhook][comentário]', { pageId: event.pageId, commentId: event.commentId, handled: result.handled, reason: result.reason });
+      } catch (error) {
+        console.error('[Meta webhook][comentário] falhou', { pageId: event.pageId, commentId: event.commentId, message: error instanceof Error ? error.message : String(error) });
+      }
+    }
+  }
+
   await recordWebhook(admin, { signature_ok: true, ...webhookSummary(body), events: events.length, results: reasons.slice(0, 5), matched: !reasons.includes('connection_not_found') });
   // A IA responde depois do 200 (a Meta reentrega se demorarmos), igual ao webhook do WhatsApp.
   if (aiTriggers.length) {
     const { waitUntil } = await import('@vercel/functions');
     for (const trigger of aiTriggers) waitUntil(replyWithAi(admin, trigger));
   }
-  return NextResponse.json({ success: true, handled: events.length > 0 });
+  return NextResponse.json({ success: true, handled: events.length > 0 || commentsHandled > 0 });
 }
