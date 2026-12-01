@@ -129,8 +129,12 @@ describe('leitura de comentários (automação "comente X e receba no direct")',
 
   it('lê um comentário', () => {
     expect(parseMetaCommentEvents(mkComment())).toEqual([
-      { pageId: 'ig-1', commentId: 'comment-1', commenterId: 'visitor-1', text: 'QUERO', mediaId: 'media-1' },
+      { pageId: 'ig-1', commentId: 'comment-1', commenterId: 'visitor-1', commenterUsername: 'fulano', text: 'QUERO', mediaId: 'media-1' },
     ]);
+  });
+
+  it('commenterUsername fica null quando a Meta não manda o username', () => {
+    expect(parseMetaCommentEvents(mkComment({ from: { id: 'visitor-1' } }))[0]).toMatchObject({ commenterUsername: null });
   });
 
   it('ignora o comentário feito pela própria conta (resposta da equipe ou eco da automação)', () => {

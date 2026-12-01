@@ -156,13 +156,14 @@ export function InstagramAutomationsCard({ organizationId, canManage }: { organi
           </div>
           <div>
             <label htmlFor="ig-automation-reply" className={labelClass}>Mensagem no direct</label>
-            <textarea id="ig-automation-reply" value={replyText} maxLength={MAX_REPLY_LENGTH} rows={3} disabled={saving} onChange={event => setReplyText(event.target.value)} placeholder="Oi! Aqui está o link que você pediu: ..." className={`${fieldClass} resize-y leading-6`} />
+            <textarea id="ig-automation-reply" value={replyText} maxLength={MAX_REPLY_LENGTH} rows={3} disabled={saving} onChange={event => setReplyText(event.target.value)} placeholder="Oi {nome}! Aqui está o link que você pediu: ..." className={`${fieldClass} resize-y leading-6`} />
+            <p className="mt-1.5 text-xs leading-5 text-slate-500">Use <code className="rounded bg-slate-100 px-1">{'{nome}'}</code> pra chamar quem comentou pelo usuário do Instagram (ex.: &quot;Oi {'{nome}'}!&quot; vira &quot;Oi joaosilva!&quot;). Emoji pode colar direto no texto.</p>
           </div>
 
           <div className="sm:col-span-2">
             <label htmlFor="ig-automation-comment-reply" className={labelClass}>Resposta pública no comentário (opcional)</label>
-            <input id="ig-automation-comment-reply" value={commentReplyText} maxLength={MAX_COMMENT_REPLY_LENGTH} disabled={saving} onChange={event => setCommentReplyText(event.target.value)} placeholder="Enviei no seu direct! 📩" className={fieldClass} />
-            <p className="mt-1.5 text-xs leading-5 text-slate-500">Some junto com o direct, visível pra qualquer um na publicação — pra quem comentou não achar que foi ignorado. Deixe em branco pra responder só no direct.</p>
+            <input id="ig-automation-comment-reply" value={commentReplyText} maxLength={MAX_COMMENT_REPLY_LENGTH} disabled={saving} onChange={event => setCommentReplyText(event.target.value)} placeholder="Enviei no seu direct, {nome}! 📩" className={fieldClass} />
+            <p className="mt-1.5 text-xs leading-5 text-slate-500">Some junto com o direct, visível pra qualquer um na publicação — pra quem comentou não achar que foi ignorado. Também aceita <code className="rounded bg-slate-100 px-1">{'{nome}'}</code>. Deixe em branco pra responder só no direct.</p>
           </div>
 
           <div className="sm:col-span-2">

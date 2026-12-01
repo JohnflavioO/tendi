@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keywordMatches, matchAutomation } from './instagram-automations';
+import { keywordMatches, matchAutomation, renderAutomationText } from './instagram-automations';
 
 describe('keywordMatches', () => {
   it.each([
@@ -45,5 +45,23 @@ describe('matchAutomation', () => {
     expect(matchAutomation(scoped, 'quero isso', 'media-1')?.id).toBe('a3');
     expect(matchAutomation(scoped, 'quero isso', 'media-2')).toBeNull();
     expect(matchAutomation(scoped, 'quero isso', null)).toBeNull();
+  });
+});
+
+describe('renderAutomationText', () => {
+  it('troca {nome} pelo usuário de quem comentou', () => {
+    expect(renderAutomationText('Oi {nome}! Te mandei o link.', { nome: 'joaosilva' })).toBe('Oi joaosilva! Te mandei o link.');
+  });
+
+  it('troca todas as ocorrências de {nome}', () => {
+    expect(renderAutomationText('{nome}, {nome} mesmo!', { nome: 'maria' })).toBe('maria, maria mesmo!');
+  });
+
+  it('deixa chaves desconhecidas como estão', () => {
+    expect(renderAutomationText('Oi {sobrenome}!', { nome: 'joaosilva' })).toBe('Oi {sobrenome}!');
+  });
+
+  it('sem {nome} no texto, devolve o texto igual', () => {
+    expect(renderAutomationText('Oi! Tudo bem?', { nome: 'joaosilva' })).toBe('Oi! Tudo bem?');
   });
 });

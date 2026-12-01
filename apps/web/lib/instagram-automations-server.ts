@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { MetaCommentEvent } from './meta';
-import { matchAutomation, type CommentAutomation } from './instagram-automations';
+import { matchAutomation, renderAutomationText, type CommentAutomation } from './instagram-automations';
 import { ensureMetaContact, ensureMetaConversation, findMetaConnection } from './meta-webhook';
 
 /**
@@ -57,14 +57,18 @@ export async function runCommentAutomation(db: Db, event: MetaCommentEvent, deps
   const pageId = await resolveFacebookPageId(db, connection.organization_id, connection.settings);
   if (!pageId) throw new Error('Página do Facebook da conexão do Instagram não identificada. Reconecte em Conexões.');
 
-  await deps.sendPrivateReply(token, pageId, event.commentId, automation.reply_text);
+  // {nome} vira o usuário do Instagram de quem comentou — é o único dado de identificação que o
+  // webhook de comentário traz (a Meta não entrega o primeiro nome de verdade por privacidade).
+  const vars = { nome: event.commenterUsername ?? '' };
+  const directText = renderAutomationText(automation.reply_text, vars);
+  await deps.sendPrivateReply(token, pageId, event.commentId, directText);
 
   // Resposta pública opcional no próprio comentário, pra o lead não achar que foi ignorado
   // enquanto a resposta de verdade (com link, etc.) vai só no direct. Nunca desfaz o direct, já
   // enviado, se só esta parte falhar (comentário de resposta, por exemplo, não pode ser respondido).
   if (automation.comment_reply_text && deps.replyToComment) {
     try {
-      await deps.replyToComment(token, event.commentId, automation.comment_reply_text);
+      await deps.replyToComment(token, event.commentId, renderAutomationText(automation.comment_reply_text, vars));
     } catch (error) {
       console.warn('[Instagram] falha ao responder publicamente o comentário', { commentId: event.commentId, message: error instanceof Error ? error.message : String(error) });
     }
@@ -78,7 +82,7 @@ export async function runCommentAutomation(db: Db, event: MetaCommentEvent, deps
     const conversation = await ensureMetaConversation(db, connection.organization_id, contactId, 'instagram', now().toISOString());
     await db.from('messages').insert({
       organization_id: connection.organization_id, conversation_id: conversation.id, direction: 'outbound', message_type: 'text',
-      body: automation.reply_text, delivery_status: 'sent', provider: 'instagram', sent_at: now().toISOString(),
+      body: directText, delivery_status: 'sent', provider: 'instagram', sent_at: now().toISOString(),
       payload: { source: 'instagram_comment_automation', automation_id: automation.id, comment_id: event.commentId, sender: { type: 'system', name: 'Automação de comentário' } },
     });
     await db.from('conversations').update({ last_message_at: now().toISOString() }).eq('id', conversation.id);
