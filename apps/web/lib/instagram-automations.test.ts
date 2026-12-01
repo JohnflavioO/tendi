@@ -23,19 +23,27 @@ describe('keywordMatches', () => {
 
 describe('matchAutomation', () => {
   const automations = [
-    { id: 'a1', keyword: 'quero', reply_text: 'x', is_active: true },
-    { id: 'a2', keyword: 'preço', reply_text: 'y', is_active: false },
+    { id: 'a1', keyword: 'quero', reply_text: 'x', is_active: true, media_id: null },
+    { id: 'a2', keyword: 'preço', reply_text: 'y', is_active: false, media_id: null },
   ];
 
-  it('acha a primeira automação ativa cuja palavra bate', () => {
-    expect(matchAutomation(automations, 'QUERO sim!')?.id).toBe('a1');
+  it('acha a primeira automação ativa cuja palavra bate (vale pra qualquer publicação)', () => {
+    expect(matchAutomation(automations, 'QUERO sim!', 'media-1')?.id).toBe('a1');
+    expect(matchAutomation(automations, 'QUERO sim!', null)?.id).toBe('a1');
   });
 
   it('ignora automações pausadas', () => {
-    expect(matchAutomation(automations, 'qual o preço?')).toBeNull();
+    expect(matchAutomation(automations, 'qual o preço?', 'media-1')).toBeNull();
   });
 
   it('retorna null sem nenhuma automação batendo', () => {
-    expect(matchAutomation(automations, 'oi, bom dia')).toBeNull();
+    expect(matchAutomation(automations, 'oi, bom dia', 'media-1')).toBeNull();
+  });
+
+  it('automação presa a uma publicação só vale pra comentário feito nela', () => {
+    const scoped = [{ id: 'a3', keyword: 'quero', reply_text: 'z', is_active: true, media_id: 'media-1' }];
+    expect(matchAutomation(scoped, 'quero isso', 'media-1')?.id).toBe('a3');
+    expect(matchAutomation(scoped, 'quero isso', 'media-2')).toBeNull();
+    expect(matchAutomation(scoped, 'quero isso', null)).toBeNull();
   });
 });

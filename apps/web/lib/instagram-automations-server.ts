@@ -21,9 +21,9 @@ export async function runCommentAutomation(db: Db, event: MetaCommentEvent, deps
   if (!connection) return { handled: false, reason: 'connection_not_found' };
 
   const automations = await db.from('instagram_comment_automations')
-    .select('id,keyword,reply_text,is_active').eq('organization_id', connection.organization_id).eq('is_active', true);
+    .select('id,keyword,reply_text,is_active,media_id').eq('organization_id', connection.organization_id).eq('is_active', true);
   if (automations.error) throw new Error(`instagram_comment_automations.select: ${automations.error.message}`);
-  const automation = matchAutomation((automations.data ?? []) as CommentAutomation[], event.text);
+  const automation = matchAutomation((automations.data ?? []) as CommentAutomation[], event.text, event.mediaId);
   if (!automation) return { handled: false, reason: 'no_match' };
 
   // Trava o comentário antes de responder: se a Meta reentregar o mesmo evento (ela faz isso

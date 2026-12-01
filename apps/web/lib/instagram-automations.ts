@@ -16,7 +16,8 @@ const normalize = (value: string) => value
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-export type CommentAutomation = { id: string; keyword: string; reply_text: string; is_active: boolean };
+/** media_id nulo = vale para qualquer publicação da empresa; preenchido = só nessa publicação. */
+export type CommentAutomation = { id: string; keyword: string; reply_text: string; is_active: boolean; media_id: string | null };
 
 /** O comentário contém a palavra-chave como palavra inteira (não só como pedaço de outra palavra)? */
 export function keywordMatches(commentText: string, keyword: string): boolean {
@@ -26,7 +27,14 @@ export function keywordMatches(commentText: string, keyword: string): boolean {
   return new RegExp(`\\b${escapeRegExp(normalizedKeyword)}\\b`).test(normalizedComment);
 }
 
-/** Primeira automação ativa cuja palavra-chave bate com o comentário (ordem = prioridade). */
-export function matchAutomation(automations: CommentAutomation[], commentText: string): CommentAutomation | null {
-  return automations.find(item => item.is_active && keywordMatches(commentText, item.keyword)) ?? null;
+/**
+ * Primeira automação ativa cuja palavra-chave bate com o comentário (ordem = prioridade). Uma
+ * automação presa a uma publicação (media_id) só vale pra comentário feito justo nela.
+ */
+export function matchAutomation(automations: CommentAutomation[], commentText: string, mediaId: string | null): CommentAutomation | null {
+  return automations.find(item =>
+    item.is_active
+    && (item.media_id === null || item.media_id === mediaId)
+    && keywordMatches(commentText, item.keyword)
+  ) ?? null;
 }
