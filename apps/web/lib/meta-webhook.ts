@@ -26,12 +26,12 @@ type MetaConversation = { id: string; unread_count: number; ai_mode: string | nu
 /** O que fica no lugar de uma mensagem que o cliente apagou. */
 export const DELETED_MESSAGE_TEXT = '[Mensagem apagada pelo cliente]';
 
-async function findMetaConnection(db: Db, channel: MetaChannel, pageId: string) {
+export async function findMetaConnection(db: Db, channel: MetaChannel, pageId: string) {
   const { data } = await db.from('channel_connections').select('id,organization_id,display_name').eq('channel', channel).eq('provider_account_id', pageId).eq('status', 'connected').order('created_at', { ascending: false }).limit(1).maybeSingle();
   return data as { id: string; organization_id: string; display_name: string } | null;
 }
 
-async function ensureMetaContact(db: Db, organizationId: string, channel: MetaChannel, senderId: string): Promise<string> {
+export async function ensureMetaContact(db: Db, organizationId: string, channel: MetaChannel, senderId: string): Promise<string> {
   const externalId = `${channel}:${senderId}`;
   const existing = await db.from('contacts').select('id').eq('organization_id', organizationId).eq('external_id', externalId).maybeSingle();
   if (existing.data) return (existing.data as { id: string }).id;
@@ -47,7 +47,7 @@ async function ensureMetaContact(db: Db, organizationId: string, channel: MetaCh
   return (inserted.data as { id: string }).id;
 }
 
-async function ensureMetaConversation(db: Db, organizationId: string, contactId: string, channel: MetaChannel, nowIso: string): Promise<MetaConversation> {
+export async function ensureMetaConversation(db: Db, organizationId: string, contactId: string, channel: MetaChannel, nowIso: string): Promise<MetaConversation> {
   const lookup = () => db.from('conversations').select('id,unread_count,ai_mode').eq('organization_id', organizationId).eq('contact_id', contactId).eq('channel', channel).neq('status', 'closed').order('last_message_at', { ascending: false }).limit(1).maybeSingle();
   const existing = await lookup();
   if (existing.data) return existing.data as MetaConversation;

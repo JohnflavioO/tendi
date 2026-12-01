@@ -56,7 +56,7 @@ export function messengerDialogUrl(input: { appId: string; redirectUri: string; 
  * A "Configuração de login" do Instagram (config_id) só entrega permissões de Instagram, sem as
  * de Página; sem elas não há como achar a Página ligada à conta, cujo token envia as mensagens.
  */
-export const INSTAGRAM_OAUTH_SCOPES = [...MESSENGER_OAUTH_SCOPES, 'instagram_basic', 'instagram_manage_messages', 'business_management'];
+export const INSTAGRAM_OAUTH_SCOPES = [...MESSENGER_OAUTH_SCOPES, 'instagram_basic', 'instagram_manage_messages', 'instagram_manage_comments', 'business_management'];
 
 /** Login do Instagram: mesma tela do Facebook, pedindo Página + conta do Instagram. */
 export function instagramDialogUrl(input: { appId: string; redirectUri: string; state: string }): string {
@@ -129,6 +129,37 @@ export function parseMetaWebhookBody(body: unknown): MetaMessageEvent[] {
         kind: text ? 'text' : firstAttachmentType || 'unknown',
         text: text ?? (firstAttachmentType ? `[${MEDIA_LABEL[firstAttachmentType] ?? 'Anexo'}]` : null),
       });
+    }
+  }
+  return events;
+}
+
+export type MetaCommentEvent = { pageId: string; commentId: string; mediaId: string | null; commenterId: string; text: string };
+
+/**
+ * Comentários em publicações do Instagram (changes[] com field "comments"), para a automação
+ * "comente X e receba no direct". Ignora o próprio comentário da empresa (a resposta da equipe ou
+ * da automação também dispara este webhook) e comentários sem texto.
+ */
+export function parseMetaCommentEvents(body: unknown): MetaCommentEvent[] {
+  if (!isRecord(body) || !Array.isArray(body.entry)) return [];
+  const events: MetaCommentEvent[] = [];
+  for (const entry of body.entry) {
+    if (!isRecord(entry)) continue;
+    const pageId = typeof entry.id === 'string' ? entry.id : '';
+    const changes = Array.isArray(entry.changes) ? entry.changes : [];
+    for (const change of changes) {
+      if (!isRecord(change) || change.field !== 'comments' || !isRecord(change.value)) continue;
+      const value = change.value;
+      const commentId = typeof value.id === 'string' ? value.id : '';
+      const from = isRecord(value.from) ? value.from : {};
+      const commenterId = typeof from.id === 'string' ? from.id : '';
+      const text = typeof value.text === 'string' ? value.text.trim() : '';
+      if (!pageId || !commentId || !commenterId || !text) continue;
+      // A própria empresa comentou (resposta pública da equipe ou eco da automação): nunca responde a si mesma.
+      if (commenterId === pageId) continue;
+      const media = isRecord(value.media) ? value.media : {};
+      events.push({ pageId, commentId, commenterId, text, mediaId: typeof media.id === 'string' ? media.id : null });
     }
   }
   return events;
