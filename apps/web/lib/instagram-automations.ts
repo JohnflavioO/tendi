@@ -42,3 +42,15 @@ export function matchAutomation(automations: CommentAutomation[], commentText: s
     && keywordMatches(commentText, item.keyword)
   ) ?? null;
 }
+
+export type AutomationVars = { nome: string };
+
+/**
+ * Troca {nome} pelo usuário do Instagram de quem comentou, no direct e na resposta pública. Não dá
+ * pra pegar o primeiro nome de verdade de quem comentou (a Meta não entrega isso por privacidade);
+ * o usuário (@arroba) é o único dado de identificação que o webhook de comentário traz.
+ * Chaves desconhecidas ficam como estão, mesmo padrão de renderReminder (agenda-reminders.ts).
+ */
+export function renderAutomationText(template: string, vars: AutomationVars): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) => (key in vars ? vars[key as keyof AutomationVars] : match)).trim();
+}

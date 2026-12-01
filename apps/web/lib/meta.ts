@@ -134,7 +134,7 @@ export function parseMetaWebhookBody(body: unknown): MetaMessageEvent[] {
   return events;
 }
 
-export type MetaCommentEvent = { pageId: string; commentId: string; mediaId: string | null; commenterId: string; text: string };
+export type MetaCommentEvent = { pageId: string; commentId: string; mediaId: string | null; commenterId: string; commenterUsername: string | null; text: string };
 
 /**
  * Comentários em publicações do Instagram (changes[] com field "comments"), para a automação
@@ -154,12 +154,13 @@ export function parseMetaCommentEvents(body: unknown): MetaCommentEvent[] {
       const commentId = typeof value.id === 'string' ? value.id : '';
       const from = isRecord(value.from) ? value.from : {};
       const commenterId = typeof from.id === 'string' ? from.id : '';
+      const commenterUsername = typeof from.username === 'string' ? from.username : null;
       const text = typeof value.text === 'string' ? value.text.trim() : '';
       if (!pageId || !commentId || !commenterId || !text) continue;
       // A própria empresa comentou (resposta pública da equipe ou eco da automação): nunca responde a si mesma.
       if (commenterId === pageId) continue;
       const media = isRecord(value.media) ? value.media : {};
-      events.push({ pageId, commentId, commenterId, text, mediaId: typeof media.id === 'string' ? media.id : null });
+      events.push({ pageId, commentId, commenterId, commenterUsername, text, mediaId: typeof media.id === 'string' ? media.id : null });
     }
   }
   return events;

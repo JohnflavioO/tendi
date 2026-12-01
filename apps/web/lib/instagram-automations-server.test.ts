@@ -55,8 +55,8 @@ function seed() {
   db.t.instagram_comment_automations.push({ id: 'auto-1', organization_id: 'org-1', keyword: 'quero', reply_text: 'Aqui está o link!', is_active: true, media_id: null });
   return db;
 }
-const event = (overrides: Partial<{ pageId: string; commentId: string; commenterId: string; text: string; mediaId: string | null }> = {}) => ({
-  pageId: 'ig-1', commentId: 'comment-1', commenterId: 'visitor-1', text: 'QUERO saber mais', mediaId: 'media-1', ...overrides,
+const event = (overrides: Partial<{ pageId: string; commentId: string; commenterId: string; commenterUsername: string | null; text: string; mediaId: string | null }> = {}) => ({
+  pageId: 'ig-1', commentId: 'comment-1', commenterId: 'visitor-1', commenterUsername: 'joaosilva', text: 'QUERO saber mais', mediaId: 'media-1', ...overrides,
 });
 
 describe('runCommentAutomation', () => {
@@ -162,5 +162,25 @@ describe('runCommentAutomation', () => {
     const result = await runCommentAutomation(db as any, event(), { sendPrivateReply, replyToComment });
     expect(result).toEqual({ handled: true, automationId: 'auto-1' });
     expect(sendPrivateReply).toHaveBeenCalledTimes(1);
+  });
+
+  it('{nome} no direct e na resposta pública vira o usuário de quem comentou', async () => {
+    const db = seed();
+    db.t.instagram_comment_automations[0]!.reply_text = 'Oi {nome}! Aqui está o link!';
+    db.t.instagram_comment_automations[0]!.comment_reply_text = 'Enviei no seu direct, {nome}!';
+    const sendPrivateReply = vi.fn().mockResolvedValue({});
+    const replyToComment = vi.fn().mockResolvedValue({});
+    await runCommentAutomation(db as any, event({ commenterUsername: 'joaosilva' }), { sendPrivateReply, replyToComment });
+    expect(sendPrivateReply).toHaveBeenCalledWith('page-token-123', 'fb-page-1', 'comment-1', 'Oi joaosilva! Aqui está o link!');
+    expect(replyToComment).toHaveBeenCalledWith('page-token-123', 'comment-1', 'Enviei no seu direct, joaosilva!');
+    expect(db.t.messages[0]).toMatchObject({ body: 'Oi joaosilva! Aqui está o link!' });
+  });
+
+  it('sem o usuário de quem comentou, {nome} vira vazio em vez de quebrar', async () => {
+    const db = seed();
+    db.t.instagram_comment_automations[0]!.reply_text = 'Oi {nome}!';
+    const sendPrivateReply = vi.fn().mockResolvedValue({});
+    await runCommentAutomation(db as any, event({ commenterUsername: null }), { sendPrivateReply });
+    expect(sendPrivateReply).toHaveBeenCalledWith('page-token-123', 'fb-page-1', 'comment-1', 'Oi !');
   });
 });
