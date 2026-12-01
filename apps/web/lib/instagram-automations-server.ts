@@ -30,9 +30,24 @@ async function resolveFacebookPageId(db: Db, organizationId: string, settings: R
   return (data as { provider_account_id?: string | null } | null)?.provider_account_id ?? '';
 }
 
+/**
+ * O plano da empresa inclui a automação de comentários? (coluna subscription_plans.instagram_automation_enabled,
+ * mesmo padrão da 2ª via de boleto em boleto-server.ts). Conferido aqui, na hora de disparar — não
+ * só na tela — pra uma empresa que fez downgrade depois de criar automações não continuar usando.
+ */
+export async function organizationHasInstagramAutomationPlan(db: Db, organizationId: string): Promise<boolean> {
+  const { data: org } = await db.from('organizations').select('plan_code').eq('id', organizationId).maybeSingle();
+  const planCode = (org as { plan_code?: string | null } | null)?.plan_code;
+  if (!planCode) return false;
+  const { data: plan } = await db.from('subscription_plans').select('instagram_automation_enabled').eq('code', planCode).maybeSingle();
+  return (plan as { instagram_automation_enabled?: boolean } | null)?.instagram_automation_enabled === true;
+}
+
 export async function runCommentAutomation(db: Db, event: MetaCommentEvent, deps: { sendPrivateReply: SendPrivateReplyFn; replyToComment?: ReplyToCommentFn; now?: () => Date }): Promise<AutomationOutcome> {
   const connection = await findMetaConnection(db, 'instagram', event.pageId);
   if (!connection) return { handled: false, reason: 'connection_not_found' };
+
+  if (!(await organizationHasInstagramAutomationPlan(db, connection.organization_id))) return { handled: false, reason: 'plan_not_allowed' };
 
   const automations = await db.from('instagram_comment_automations')
     .select('id,keyword,reply_text,is_active,media_id,comment_reply_text').eq('organization_id', connection.organization_id).eq('is_active', true);

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Images, Loader2, MessageSquareText, Plus, Trash2 } from 'lucide-react';
+import { Images, Loader2, Lock, MessageSquareText, Plus, Trash2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { MAX_COMMENT_REPLY_LENGTH, MAX_KEYWORD_LENGTH, MAX_REPLY_LENGTH } from '@/lib/instagram-automations';
 
@@ -25,6 +25,7 @@ const mediaLabel = (item: Pick<MediaItem, 'caption'>) => item.caption?.trim().sl
  */
 export function InstagramAutomationsCard({ organizationId, canManage }: { organizationId: string; canManage: boolean }) {
   const supabase = useMemo(() => createClient() as any, []);
+  const [planAllowed, setPlanAllowed] = useState<boolean | null>(null);
   const [items, setItems] = useState<Automation[] | null>(null);
   const [keyword, setKeyword] = useState('');
   const [replyText, setReplyText] = useState('');
@@ -46,6 +47,17 @@ export function InstagramAutomationsCard({ organizationId, canManage }: { organi
   }
 
   useEffect(() => { void load(); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [organizationId]);
+
+  useEffect(() => {
+    (async () => {
+      const { data: org } = await supabase.from('organizations').select('plan_code').eq('id', organizationId).maybeSingle();
+      const planCode = (org as { plan_code?: string | null } | null)?.plan_code;
+      if (!planCode) { setPlanAllowed(false); return; }
+      const { data: plan } = await supabase.from('subscription_plans').select('instagram_automation_enabled').eq('code', planCode).maybeSingle();
+      setPlanAllowed((plan as { instagram_automation_enabled?: boolean } | null)?.instagram_automation_enabled === true);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [organizationId]);
 
   async function choosePost() {
@@ -113,6 +125,20 @@ export function InstagramAutomationsCard({ organizationId, canManage }: { organi
 
       {message && <p role={message.ok ? 'status' : 'alert'} className={`mt-4 rounded-xl px-4 py-3 text-sm ${message.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`}>{message.text}</p>}
 
+      {planAllowed === false && (
+        <div className="mt-4 flex flex-col items-start gap-4 rounded-2xl border border-tendi-magenta/20 bg-gradient-to-br from-tendi-magenta/5 to-tendi-lilac/10 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="td-icon td-icon-magenta !size-9 shrink-0"><Lock size={16} /></span>
+            <div>
+              <p className="text-sm font-semibold text-tendi-navy">Disponível no TendiDesk Pro</p>
+              <p className="mt-0.5 text-xs leading-5 text-slate-500">Comente e receba no direct, automático — sem precisar de equipe. Faça o upgrade pra ativar.</p>
+            </div>
+          </div>
+          <a href={`/assinatura?organization=${organizationId}`} className="td-btn td-btn-accent shrink-0">Conhecer o plano Pro</a>
+        </div>
+      )}
+
+      {planAllowed !== false && (<>
       {items === null ? (
         <p className="mt-4 flex items-center gap-2 text-xs text-slate-400"><Loader2 size={14} className="animate-spin" />Carregando…</p>
       ) : (
@@ -204,6 +230,7 @@ export function InstagramAutomationsCard({ organizationId, canManage }: { organi
         </div>
       )}
       {!canManage && <p className="mt-4 text-xs text-slate-400">Somente dono ou administrador cria ou altera automações.</p>}
+      </>)}
     </section>
   );
 }
