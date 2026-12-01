@@ -2,7 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { HomepageOffers } from '@/components/marketing/offer-popup';
 import {
-  ArrowRight, CalendarCheck, CheckCircle2, ChevronDown, ReceiptText, Workflow,
+  ArrowRight, CalendarCheck, CheckCircle2, ChevronDown, Instagram, MessageCircle, ReceiptText, Send, Workflow,
 } from 'lucide-react';
 import { siteContent, features, steps, getFaqs } from '@/content/marketing/site';
 import { getTrialDays } from '@/lib/trial-days';
@@ -257,6 +257,41 @@ export default async function MarketingHome() {
               <Link href="/register?plano=tendi_pro" className="mt-7 inline-flex items-center gap-2 text-sm font-bold text-[#004751]">Conhecer o plano Pro<ArrowRight size={16} /></Link>
             </Reveal>
             <Reveal delayMs={150} className="min-w-0 rounded-xl bg-[#F7F8FC] p-3 sm:p-7"><BoletoAutomationPreview /></Reveal>
+          </div>
+        </div>
+      </section>
+
+      <section id="instagram" aria-labelledby="instagram-title" className="scroll-mt-24 border-t border-[#E8E5F0] bg-[#F8F6FC] px-5 py-16 sm:px-8 md:py-24">
+        <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-2 lg:gap-16">
+          <div>
+            <p className="flex items-center gap-2 text-sm font-bold text-[#A50076]"><Instagram size={19} aria-hidden="true" /> Automação do Instagram · A partir do Pro</p>
+            <h2 id="instagram-title" className="mt-4 max-w-lg text-3xl font-extrabold leading-tight tracking-tight text-[#25275B] sm:text-4xl">Do comentário ao Direct, automaticamente</h2>
+            <p className="mt-4 max-w-lg text-base leading-7 text-slate-700">Escolha uma palavra-chave para o post. Quando alguém comenta essa palavra, o TendiDesk pode responder publicamente e enviar uma mensagem privada com os detalhes.</p>
+            <ul className="mt-6 space-y-3 text-sm leading-6 text-slate-700">
+              <li className="flex gap-3"><CheckCircle2 size={18} className="mt-1 shrink-0 text-[#004751]" aria-hidden="true" /> Envie catálogos, links e ofertas assim que alguém demonstrar interesse.</li>
+              <li className="flex gap-3"><CheckCircle2 size={18} className="mt-1 shrink-0 text-[#004751]" aria-hidden="true" /> Personalize as mensagens por publicação e poupe a equipe de responder repetidamente.</li>
+            </ul>
+            <a href="#planos" className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#25275B] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#181A43] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#25275B]">
+              Conhecer o plano Pro <ArrowRight size={16} aria-hidden="true" />
+            </a>
+          </div>
+          <div className="rounded-3xl border border-[#E8DFF0] bg-[#EEE8F6] p-4 sm:p-7">
+            <p className="mb-4 text-sm font-bold text-[#25275B]">Exemplo em um post</p>
+            <ol className="space-y-3 border-l-2 border-[#C5AECF] pl-3 sm:pl-5">
+              {[
+                { icon: MessageCircle, title: 'Comentário no post', message: 'QUERO', style: 'bg-[#F5E9F5] text-[#93236F]' },
+                { icon: Instagram, title: 'Resposta pública', message: 'Te mandei o catálogo no Direct!', style: 'bg-[#F5E9F5] text-[#93236F]' },
+                { icon: Send, title: 'Mensagem no Direct', message: 'Oi! Aqui está o catálogo que você pediu.', style: 'bg-[#E6F1EF] text-[#004751]' },
+              ].map(({ icon: Icon, title, message, style }) => (
+                <li key={title} className="flex min-w-0 items-start gap-3 rounded-2xl border border-white bg-white p-4 shadow-sm">
+                  <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${style}`}><Icon size={18} aria-hidden="true" /></span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-[#25275B]">{title}</p>
+                    <p className="mt-1 break-words text-sm leading-5 text-slate-700">{message}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       </section>
