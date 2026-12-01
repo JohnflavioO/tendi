@@ -42,7 +42,7 @@ export async function loadPublicAgenda(admin: Db, slug: string): Promise<PublicA
   const settings = normalizePublicBookingSettings(org.agenda_settings);
   if (!settings.enabled) return null;
 
-  const professionalQuery = (columns: string) => admin.from('agenda_professionals').select(columns)
+  const professionalQuery = (columns: 'id,name,color,avatar_url' | 'id,name,color') => admin.from('agenda_professionals').select(columns)
     .eq('organization_id', org.id).eq('is_active', true).order('position').order('created_at');
   const [professionalRows, serviceRows] = await Promise.all([
     (async () => {
