@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, Instagram, Link2, Loader2, MapPin, Megaphone, QrCode } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { createClient } from '@/lib/supabase/client';
-import { PUBLIC_BOOKING_NOTICE_OPTIONS, PUBLIC_BOOKING_WINDOW_OPTIONS, normalizePublicBookingSettings } from '@/lib/agenda-public';
+import { bookingButtonTextColor, DEFAULT_BOOKING_COLORS, normalizeBookingColors, PUBLIC_BOOKING_NOTICE_OPTIONS, PUBLIC_BOOKING_WINDOW_OPTIONS, normalizePublicBookingSettings } from '@/lib/agenda-public';
 import { fieldClass, labelClass, type AgendaOrganization } from '@/components/agenda/types';
 
 const noticeLabel = (minutes: number) => (minutes === 0 ? 'Sem antecedência mínima' : minutes < 60 ? `${minutes} minutos` : `${minutes / 60} h`);
@@ -18,6 +18,11 @@ export function PublicBookingSettingsCard({ organization, canManage, customerLab
 }) {
   const supabase = useMemo(() => createClient() as any, []);
   const saved = normalizePublicBookingSettings(organization.agenda_settings);
+  const current = organization.agenda_settings && typeof organization.agenda_settings === 'object' && !Array.isArray(organization.agenda_settings)
+    ? (organization.agenda_settings as Record<string, unknown>)
+    : {};
+  const savedColors = normalizeBookingColors(current.bookingColors);
+  const [colors, setColors] = useState(savedColors);
   const [enabled, setEnabled] = useState(saved.enabled);
   const [windowDays, setWindowDays] = useState(saved.windowDays);
   const [minNoticeMinutes, setMinNoticeMinutes] = useState(saved.minNoticeMinutes);
@@ -28,16 +33,13 @@ export function PublicBookingSettingsCard({ organization, canManage, customerLab
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const qrRef = useRef<HTMLCanvasElement>(null);
 
-  const dirty = enabled !== saved.enabled || windowDays !== saved.windowDays || minNoticeMinutes !== saved.minNoticeMinutes || address.trim() !== (organization.address ?? '');
+  const dirty = colors.primary !== savedColors.primary || colors.accent !== savedColors.accent || enabled !== saved.enabled || windowDays !== saved.windowDays || minNoticeMinutes !== saved.minNoticeMinutes || address.trim() !== (organization.address ?? '');
   const link = `${typeof window !== 'undefined' ? window.location.origin : ''}/agendar/${organization.slug}`;
 
   async function save() {
     setSaving(true);
     setMessage(null);
-    const current = organization.agenda_settings && typeof organization.agenda_settings === 'object' && !Array.isArray(organization.agenda_settings)
-      ? (organization.agenda_settings as Record<string, unknown>)
-      : {};
-    const next = { ...current, publicBooking: { enabled, windowDays, minNoticeMinutes } };
+    const next = { ...current, bookingColors: colors, publicBooking: { enabled, windowDays, minNoticeMinutes } };
     const { data, error } = await supabase.from('organizations').update({ agenda_settings: next, address: address.trim() || null }).eq('id', organization.id).select('id');
     setSaving(false);
     if (error) { setMessage({ ok: false, text: `Não foi possível salvar: ${error.message}` }); return; }
@@ -120,6 +122,25 @@ export function PublicBookingSettingsCard({ organization, canManage, customerLab
           <select id="public-booking-notice" value={minNoticeMinutes} disabled={!canManage || saving} onChange={event => setMinNoticeMinutes(Number(event.target.value))} className={fieldClass}>
             {PUBLIC_BOOKING_NOTICE_OPTIONS.map(minutes => <option key={minutes} value={minutes}>{noticeLabel(minutes)}</option>)}
           </select>
+        </div>
+      </div>
+
+      <div className="mt-5 rounded-xl border border-slate-200 p-4">
+        <h3 className="text-sm font-semibold text-tendi-navy">Cores do estabelecimento</h3>
+        <p className="mt-1 text-sm text-slate-600">Escolha a cor dos botões e a cor de destaque do link público.</p>
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+            <input type="color" value={colors.primary} disabled={!canManage || saving} className="size-11 rounded border border-slate-200 bg-white p-1"
+              onChange={event => setColors({ ...colors, primary: event.target.value })} />Cor dos botões
+          </label>
+          <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+            <input type="color" value={colors.accent} disabled={!canManage || saving} className="size-11 rounded border border-slate-200 bg-white p-1"
+              onChange={event => setColors({ ...colors, accent: event.target.value })} />Cor de destaque
+          </label>
+          <button type="button" disabled={!canManage || saving} onClick={() => setColors(DEFAULT_BOOKING_COLORS)} className="td-btn td-btn-secondary min-h-11">Usar cores padrão</button>
+        </div>
+        <div className="mt-3 rounded-lg p-3" style={{ backgroundColor: `color-mix(in srgb, ${colors.accent} 24%, white)` }}>
+          <span className="inline-flex rounded-md px-3 py-2 text-sm font-semibold" style={{ backgroundColor: colors.primary, color: bookingButtonTextColor(colors.primary) }}>Prévia do botão</span>
         </div>
       </div>
 

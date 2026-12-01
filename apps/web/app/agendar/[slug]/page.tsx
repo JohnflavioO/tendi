@@ -1,20 +1,21 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useParams } from 'next/navigation';
 import {
-  ArrowLeft, ArrowRight, Briefcase, Calendar, Check, CheckCircle2, ChevronLeft, ChevronRight,
+  ArrowLeft, Briefcase, Calendar, Check, CheckCircle2, ChevronLeft, ChevronRight,
   Flower2, Loader2, MapPin, MessageCircle, Scissors, Stethoscope,
 } from 'lucide-react';
+import { bookingButtonTextColor, normalizeBookingColors } from '@/lib/agenda-public';
 import { BrandLoader } from '@/components/brand-loader';
 import { SEGMENT_INFO, formatDayLong, formatDuration, formatPrice, isSegment, localParts, shiftDay } from '@/lib/agenda';
 
-type Organization = { name: string; segment: string; logoUrl: string | null; address: string | null };
+type Organization = { name: string; segment: string; logoUrl: string | null; address: string | null; colors?: unknown };
 type Professional = { id: string; name: string; color: string; avatarUrl?: string | null };
 type Service = { id: string; name: string; durationMinutes: number; priceCents: number | null };
 type Agenda = { organization: Organization; professionals: Professional[]; services: Service[] };
 
-type Step = 'intro' | 'service' | 'professional' | 'time' | 'contact' | 'done';
+type Step = 'service' | 'professional' | 'time' | 'contact' | 'done';
 
 const STEP_ORDER: Step[] = ['service', 'professional', 'time', 'contact'];
 
@@ -24,7 +25,7 @@ const SEGMENT_ICON: Record<string, typeof Scissors> = {
 };
 const STEP_LABELS = ['Serviço', 'Profissional', 'Horário', 'Dados'];
 const cardClass = 'rounded-3xl border border-tendi-line bg-white p-4 shadow-card sm:p-7';
-const optionClass = 'flex min-h-16 w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-left transition-colors hover:border-tendi-teal hover:bg-tendi-tealsoft/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tendi-teal';
+const optionClass = 'flex min-h-16 w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-left transition-colors hover:border-[var(--booking-primary)] hover:bg-[var(--booking-tint)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--booking-primary)]';
 
 function ProfessionalAvatar({ professional }: { professional: Professional }) {
   const [failed, setFailed] = useState(false);
@@ -65,7 +66,7 @@ export default function PublicAgendaPage() {
   const [loading, setLoading] = useState(true);
 
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const [step, setStep] = useState<Step>('intro');
+  const [step, setStep] = useState<Step>('service');
   const [serviceId, setServiceId] = useState('');
   const [professionalId, setProfessionalId] = useState('');
   const today = useMemo(() => localParts(new Date()).day, []);
@@ -104,7 +105,6 @@ export default function PublicAgendaPage() {
   }, [step, slug, serviceId, professionalId, day]);
 
   useEffect(() => {
-    if (step === 'intro') return;
     window.scrollTo(0, 0);
     headingRef.current?.focus({ preventScroll: true });
   }, [step]);
@@ -141,83 +141,59 @@ export default function PublicAgendaPage() {
     );
   }
 
+  const colors = normalizeBookingColors(agenda.organization.colors);
+  const theme = {
+    '--booking-primary': colors.primary,
+    '--booking-on-primary': bookingButtonTextColor(colors.primary),
+    '--booking-tint': `color-mix(in srgb, ${colors.accent} 24%, white)`,
+  } as CSSProperties;
+
   const formatTime = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-  const goBack = () => setStep(step === 'professional' ? 'service' : step === 'time' ? (agenda.professionals.length === 1 ? 'service' : 'professional') : step === 'contact' ? 'time' : 'intro');
+  const goBack = () => setStep(step === 'professional' ? 'service' : step === 'time' ? (agenda.professionals.length === 1 ? 'service' : 'professional') : step === 'contact' ? 'time' : 'service');
 
   return (
-    <div className="min-h-dvh bg-[#f5f6fa] pb-[max(2rem,env(safe-area-inset-bottom))]">
-      {step === 'intro' ? (
-        <header className="px-4 pt-5 sm:pt-12">
-          <div className="mx-auto w-full max-w-xl rounded-[2rem] border border-white bg-white px-5 py-7 text-center shadow-card sm:p-10">
-            {agenda.organization.logoUrl
-              ? <img src={agenda.organization.logoUrl} alt="" className="mx-auto h-16 w-auto max-w-[75%] object-contain sm:h-20" />
-              : <span className={`mx-auto flex size-14 items-center justify-center rounded-2xl bg-tendi-tealsoft text-tendi-teal`}><SegmentIcon size={24} /></span>}
-            <p className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-tendi-line bg-tendi-haze px-3 py-1 text-[10px] font-bold uppercase tracking-[.12em] text-slate-500">Agendamento online</p>
-            <h1 className="mt-3 break-words text-3xl font-extrabold sm:text-4xl leading-tight tracking-tight text-tendi-navy">{agenda.organization.name}</h1>
-            <p className="mt-2 text-sm text-slate-500">Escolha um serviço e reserve seu horário online.</p>
-            {agenda.organization.address && (
-              <a href={mapsUrl(agenda.organization.address)} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium leading-5 text-tendi-teal underline decoration-tendi-teal/30 underline-offset-2 hover:text-tendi-navy">
-                <MapPin size={15} className="shrink-0" />{agenda.organization.address}
-              </a>
-            )}
-            <button type="button" onClick={() => setStep('service')} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-tendi-navy px-6 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-[#13153a]">
-              Agendar horário<ArrowRight size={16} />
-            </button>
-            <p className="mt-3 flex items-center justify-center gap-2 text-xs font-medium text-slate-600">
-              <MessageCircle size={15} className="text-tendi-teal" />Confirmação pelo WhatsApp
-            </p>
-
-            {agenda.services.length > 0 && (
-              <div className="mt-8 rounded-2xl border border-tendi-line bg-tendi-haze/50 p-4 text-left">
-                <p className="text-[11px] font-bold uppercase tracking-[.1em] text-slate-600">Serviços disponíveis</p>
-                <ul className="mt-2.5 divide-y divide-tendi-line/70">
-                  {agenda.services.slice(0, 3).map(item => (
-                    <li key={item.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                      <span className="min-w-0 truncate font-medium text-tendi-navy">{item.name}</span>
-                      <span className="shrink-0 text-xs text-slate-600">{formatDuration(item.durationMinutes)}{item.priceCents !== null ? ` · ${formatPrice(item.priceCents)}` : ''}</span>
-                    </li>
-                  ))}
-                </ul>
-                {agenda.services.length > 3 && <p className="mt-2 text-xs text-slate-600">+{agenda.services.length - 3} outro{agenda.services.length - 3 > 1 ? 's' : ''} serviço{agenda.services.length - 3 > 1 ? 's' : ''}</p>}
-              </div>
-            )}
-          </div>
-        </header>
-      ) : (
-        <header className="border-b border-tendi-line bg-white px-4 py-3">
-          <div className="mx-auto flex max-w-xl items-center gap-3">
+    <div className="min-h-dvh bg-[#f6f7fa] pb-[max(2rem,env(safe-area-inset-bottom))]" style={theme}>
+      <header className="border-t-4 border-t-[var(--booking-primary)] bg-white shadow-card">
+        <div className="mx-auto flex max-w-xl items-center gap-4 px-4 py-5 sm:py-7">
           {agenda.organization.logoUrl
-            ? <img src={agenda.organization.logoUrl} alt="" className="h-10 w-auto max-w-[35%] shrink-0 object-contain" />
-            : null}
+            ? <img src={agenda.organization.logoUrl} alt="" className="h-14 w-auto max-w-[32%] shrink-0 object-contain" />
+            : <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--booking-primary)] text-[var(--booking-on-primary)]" aria-hidden="true"><SegmentIcon size={22} /></span>}
           <div className="min-w-0">
-            <p className="break-words font-semibold text-tendi-navy">{agenda.organization.name}</p>
-            <p className="text-xs text-slate-600">Agendamento online</p>
+            <h1 className="break-words text-xl font-bold leading-tight tracking-tight text-tendi-navy sm:text-2xl">{agenda.organization.name}</h1>
+            <p className="mt-1 text-sm text-slate-600">Agendamento online</p>
           </div>
+        </div>
+        {step === 'service' && agenda.organization.address && (
+          <div className="mx-auto max-w-xl px-4 pb-4">
+            <a href={mapsUrl(agenda.organization.address)} target="_blank" rel="noopener noreferrer"
+              className="flex min-h-11 items-center gap-2 rounded-xl bg-[var(--booking-tint)] px-3 py-2 text-sm font-medium text-slate-800 underline underline-offset-2">
+              <MapPin size={16} className="shrink-0" /><span className="break-words">{agenda.organization.address}</span>
+            </a>
           </div>
-        </header>
-      )}
+        )}
+      </header>
 
-      {step !== 'intro' && step !== 'done' && (
+      {step !== 'done' && (
         <ol aria-label="Etapas do agendamento" className="mx-auto mt-4 grid max-w-xl grid-cols-4 gap-1.5 px-4">
           {STEP_ORDER.map((item, index) => (
             <li key={item} aria-current={step === item ? 'step' : undefined}
-              className={`min-w-0 border-t-2 pt-2 text-center text-[11px] font-semibold sm:text-sm ${index < stepNumber ? 'border-tendi-teal text-tendi-teal' : 'border-slate-200 text-slate-600'}`}>
+              className={`min-w-0 border-t-2 pt-2 text-center text-[11px] font-semibold sm:text-sm ${index < stepNumber ? 'border-[var(--booking-primary)] font-bold text-slate-900' : 'border-slate-200 text-slate-600'}`}>
               {STEP_LABELS[index]}
             </li>
           ))}
         </ol>
       )}
 
-      <main className={step === 'intro' ? '' : 'mx-auto mt-4 max-w-xl px-4'}>
-        {step !== 'intro' && step !== 'done' && (
+      <main className="mx-auto mt-4 max-w-xl px-4">
+        {step !== 'service' && step !== 'done' && (
           <button type="button" onClick={goBack} className="mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-tendi-navy">
             <ArrowLeft size={15} />Voltar
           </button>
         )}
 
         {step === 'service' && (
-          <section className={cardClass}>
-            <h2 ref={headingRef} tabIndex={-1} className="td-title mt-1 text-xl focus:outline-none">Escolha o serviço</h2>
+          <section>
+            <h2 ref={headingRef} tabIndex={-1} className="td-title text-xl focus:outline-none">Serviços</h2>
             {!agenda.services.length && <p className="mt-4 rounded-xl bg-tendi-haze/70 px-4 py-3 text-sm text-slate-500">Nenhum serviço disponível para agendamento online no momento. Fale com a equipe por WhatsApp para marcar.</p>}
             <ul className="mt-4 space-y-2">
               {agenda.services.map(item => (
@@ -228,14 +204,15 @@ export default function PublicAgendaPage() {
                     if (agenda.professionals.length === 1) { setProfessionalId(agenda.professionals[0]!.id); setStep('time'); }
                     else setStep('professional');
                   }} className={optionClass}>
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-tendi-tealsoft text-tendi-teal"><SegmentIcon size={16} /></span>
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--booking-tint)] text-slate-800"><SegmentIcon size={16} /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block break-words text-sm font-semibold text-tendi-navy">{item.name}</span>
                       <span className="block text-xs text-slate-600">{formatDuration(item.durationMinutes)}</span>
                     </span>
                     {item.priceCents !== null
                       ? <span className="shrink-0 text-sm font-bold text-tendi-navy">{formatPrice(item.priceCents)}</span>
-                      : <span className="shrink-0 text-xs font-medium italic text-slate-600">Sob consulta</span>}
+                      : <span className="shrink-0 text-xs font-medium text-slate-600">Sob consulta</span>}
+                    <ChevronRight size={16} className="shrink-0 text-slate-500" />
                   </button>
                 </li>
               ))}
@@ -263,6 +240,15 @@ export default function PublicAgendaPage() {
         {step === 'time' && (
           <section className={cardClass}>
             <h2 ref={headingRef} tabIndex={-1} className="td-title mt-1 text-xl focus:outline-none">Escolha o dia e o horário</h2>
+            {service && professional && (
+              <div className="mt-3 flex items-center gap-3 rounded-xl bg-[var(--booking-tint)] p-3">
+                <ProfessionalAvatar key={professional.avatarUrl} professional={professional} />
+                <div className="min-w-0 break-words">
+                  <p className="font-semibold text-tendi-navy">{service.name}</p>
+                  <p className="text-sm text-slate-700">{professional.name} · {formatDuration(service.durationMinutes)}</p>
+                </div>
+              </div>
+            )}
             <div className="mt-4 flex items-center justify-between rounded-xl bg-tendi-haze/70 px-2 py-2">
               <button type="button" onClick={() => setDay(current => current > today ? shiftDay(current, -1) : current)} disabled={day <= today} aria-label="Dia anterior" className="td-btn td-btn-secondary min-h-11 min-w-11 shrink-0 justify-center !bg-white disabled:opacity-30"><ChevronLeft size={15} /></button>
               <p aria-live="polite" className="flex min-w-0 items-center justify-center gap-1.5 px-1 text-center text-sm font-semibold text-tendi-navy"><Calendar size={15} className="hidden shrink-0 sm:block" /><span className="first-letter:uppercase">{formatDayLong(day)}</span></p>
@@ -274,7 +260,7 @@ export default function PublicAgendaPage() {
             {slots !== null && slots.length > 0 && (
               <div className="mt-4 grid grid-cols-3 gap-2">
                 {slots.map(minutes => (
-                  <button key={minutes} type="button" onClick={() => { setStartMinutes(minutes); setStep('contact'); }} className="min-h-11 rounded-xl border border-slate-300 px-1 py-2 text-sm font-semibold text-tendi-navy hover:border-tendi-teal hover:bg-tendi-tealsoft/40">
+                  <button key={minutes} type="button" onClick={() => { setStartMinutes(minutes); setStep('contact'); }} className="min-h-11 rounded-xl border border-slate-300 px-1 py-2 text-sm font-semibold text-tendi-navy hover:border-[var(--booking-primary)] hover:bg-[var(--booking-tint)]">
                     {formatTime(minutes)}
                   </button>
                 ))}
@@ -304,14 +290,14 @@ export default function PublicAgendaPage() {
                 <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-600"><MessageCircle size={12} />Enviamos a confirmação por aqui.</p>
               </div>
               {formError && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{formError}</p>}
-              <button type="submit" disabled={submitting} className="td-btn td-btn-teal min-h-12 w-full justify-center">{submitting && <Loader2 size={15} className="animate-spin" />}Confirmar {customerLabel === 'Paciente' ? 'consulta' : 'agendamento'}</button>
+              <button type="submit" disabled={submitting} className="td-btn min-h-12 w-full justify-center !bg-[var(--booking-primary)] !text-[var(--booking-on-primary)]">{submitting && <Loader2 size={15} className="animate-spin" />}Confirmar {customerLabel === 'Paciente' ? 'consulta' : 'agendamento'}</button>
             </form>
           </section>
         )}
 
         {step === 'done' && service && professional && startMinutes !== null && (
           <section className={`${cardClass} text-center`}>
-            <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-tendi-tealsoft text-tendi-teal"><CheckCircle2 size={26} /></span>
+            <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-[var(--booking-tint)] text-slate-800"><CheckCircle2 size={26} /></span>
             <h2 ref={headingRef} tabIndex={-1} className="td-title mt-4 text-xl focus:outline-none">Agendamento confirmado!</h2>
             <div className="mt-5 flex items-center gap-3 rounded-2xl bg-tendi-haze/70 p-4 text-left">
               <ProfessionalAvatar key={professional.avatarUrl} professional={professional} />
@@ -331,7 +317,7 @@ export default function PublicAgendaPage() {
           </section>
         )}
 
-        {step !== 'intro' && step !== 'done' && (
+        {step !== 'done' && (
           <p className="mt-5 flex items-center justify-center gap-1.5 text-[11px] text-slate-600"><Check size={12} />Agendamento online do TendiDesk</p>
         )}
       </main>

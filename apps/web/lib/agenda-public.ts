@@ -22,3 +22,25 @@ export function normalizePublicBookingSettings(raw: unknown): PublicBookingSetti
     minNoticeMinutes: Number.isFinite(minNotice) && minNotice >= 0 && minNotice <= 1440 ? Math.round(minNotice) : DEFAULT_PUBLIC_BOOKING_SETTINGS.minNoticeMinutes,
   };
 }
+
+export const DEFAULT_BOOKING_COLORS = { primary: '#004751', accent: '#d9eeea' };
+
+export function normalizeBookingColors(raw: unknown) {
+  const value = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+  const color = (input: unknown, fallback: string) =>
+    typeof input === 'string' && /^#[0-9a-f]{6}$/i.test(input) ? input.toLowerCase() : fallback;
+  return {
+    primary: color(value.primary, DEFAULT_BOOKING_COLORS.primary),
+    accent: color(value.accent, DEFAULT_BOOKING_COLORS.accent),
+  };
+}
+
+/** Compara contraste com preto e branco para manter os botões legíveis em qualquer paleta. */
+export function bookingButtonTextColor(hex: string) {
+  const channels = [1, 3, 5].map(index => {
+    const channel = parseInt(hex.slice(index, index + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = channels[0]! * 0.2126 + channels[1]! * 0.7152 + channels[2]! * 0.0722;
+  return luminance > 0.179 ? '#000000' : '#ffffff';
+}
