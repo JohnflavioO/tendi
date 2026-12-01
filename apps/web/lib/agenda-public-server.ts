@@ -26,7 +26,7 @@ type OrgRow = TrialOrganization & {
 export type PublicAgendaOrganization = {
   id: string; name: string; timezone: string; segment: string; logoUrl: string | null; address: string | null; settings: PublicBookingSettings;
 };
-export type PublicProfessional = { id: string; name: string; color: string };
+export type PublicProfessional = { id: string; name: string; color: string; avatarUrl: string | null };
 export type PublicService = { id: string; name: string; durationMinutes: number; priceCents: number | null };
 
 export type PublicAgenda = { organization: PublicAgendaOrganization; professionals: PublicProfessional[]; services: PublicService[] };
@@ -42,12 +42,17 @@ export async function loadPublicAgenda(admin: Db, slug: string): Promise<PublicA
   const settings = normalizePublicBookingSettings(org.agenda_settings);
   if (!settings.enabled) return null;
 
+  const professionalQuery = (columns: string) => admin.from('agenda_professionals').select(columns)
+    .eq('organization_id', org.id).eq('is_active', true).order('position').order('created_at');
   const [professionalRows, serviceRows] = await Promise.all([
-    admin.from('agenda_professionals').select('id,name,color').eq('organization_id', org.id).eq('is_active', true).order('position').order('created_at'),
+    (async () => {
+      const result = await professionalQuery('id,name,color,avatar_url');
+      return result.error?.code === '42703' ? professionalQuery('id,name,color') : result;
+    })(),
     admin.from('agenda_services').select('id,name,duration_minutes,price_cents').eq('organization_id', org.id).eq('is_active', true).order('name'),
   ]);
-  const professionals = ((professionalRows.data ?? []) as Array<{ id: string; name: string; color: string }>)
-    .map(row => ({ id: row.id, name: row.name, color: row.color }));
+  const professionals = ((professionalRows.data ?? []) as Array<{ id: string; name: string; color: string; avatar_url?: string | null }>)
+    .map(row => ({ id: row.id, name: row.name, color: row.color, avatarUrl: row.avatar_url ?? null }));
   const services = ((serviceRows.data ?? []) as Array<{ id: string; name: string; duration_minutes: number; price_cents: number | null }>)
     .map(row => ({ id: row.id, name: row.name, durationMinutes: row.duration_minutes, priceCents: row.price_cents }));
   if (!professionals.length || !services.length) return null;

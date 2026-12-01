@@ -52,8 +52,14 @@ export default function AgendaPage() {
   const SegmentIcon = SEGMENT_ICON[segment] ?? Briefcase;
 
   const loadSetup = useCallback(async (organizationId: string) => {
+    const professionalQuery = (columns: string) => supabase.from('agenda_professionals').select(columns)
+      .eq('organization_id', organizationId).order('position').order('created_at');
+    const columns = 'id,name,color,is_active,position';
     const [professionalRows, serviceRows, hourRows] = await Promise.all([
-      supabase.from('agenda_professionals').select('id,name,color,is_active,position').eq('organization_id', organizationId).order('position').order('created_at'),
+      (async () => {
+        const result = await professionalQuery(`${columns},avatar_url`);
+        return result.error?.code === '42703' ? professionalQuery(columns) : result;
+      })(),
       supabase.from('agenda_services').select('id,name,duration_minutes,price_cents,is_active').eq('organization_id', organizationId).order('name'),
       supabase.from('agenda_hours').select('id,professional_id,weekday,starts,ends').eq('organization_id', organizationId),
     ]);

@@ -96,7 +96,7 @@ describe('loadPublicAgenda', () => {
     const agenda = await loadPublicAgenda(db as any, SLUG);
     expect(agenda?.organization.name).toBe('Barbearia Central');
     expect(agenda?.organization.address).toBe('Rua das Palmeiras, 123 - Centro');
-    expect(agenda?.professionals).toEqual([{ id: 'prof-1', name: 'Rafael', color: '#004751' }]);
+    expect(agenda?.professionals).toEqual([{ id: 'prof-1', name: 'Rafael', color: '#004751', avatarUrl: null }]);
     expect(agenda?.services).toEqual([{ id: 'serv-1', name: 'Corte', durationMinutes: 30, priceCents: 4000 }]);
   });
 
@@ -108,6 +108,9 @@ describe('loadPublicAgenda', () => {
 
   it('retorna null sem profissional ou serviço ativo', async () => {
     const db = seed();
+    db.t.agenda_professionals[0]!.avatar_url = 'https://example.com/avatar.png';
+    const withPhoto = await loadPublicAgenda(db as any, SLUG);
+    expect(withPhoto?.professionals[0]?.avatarUrl).toBe('https://example.com/avatar.png');
     db.t.agenda_professionals[0]!.is_active = false;
     expect(await loadPublicAgenda(db as any, SLUG)).toBeNull();
   });
