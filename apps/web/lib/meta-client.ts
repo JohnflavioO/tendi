@@ -231,9 +231,13 @@ export async function sendInstagramText(pageAccessToken: string, instagramAccoun
  * Responde no direct de quem comentou (private reply), a base da automação "comente X e receba no
  * direct". Só funciona até 7 dias depois do comentário e só uma vez por comentário — por isso
  * quem chama confere antes se já respondeu (instagram_automation_replies).
+ *
+ * O destinatário é o `comment_id` dentro de `recipient` (não existe nó `/{comment-id}/private_replies`
+ * na Graph API) e quem recebe o POST é a Página do Facebook ligada à conta do Instagram, não a
+ * conta do Instagram em si. https://developers.facebook.com/docs/messenger-platform/instagram/features/private-replies
  */
-export async function sendInstagramPrivateReply(pageAccessToken: string, commentId: string, text: string): Promise<unknown> {
-  return metaPost(`/${commentId}/private_replies`, { access_token: pageAccessToken, message: text });
+export async function sendInstagramPrivateReply(pageAccessToken: string, pageId: string, commentId: string, text: string): Promise<unknown> {
+  return metaPost(`/${pageId}/messages`, { access_token: pageAccessToken, recipient: JSON.stringify({ comment_id: commentId }), message: JSON.stringify({ text }) });
 }
 
 export type InstagramMediaItem = {

@@ -12,9 +12,22 @@ import { ensureMetaContact, ensureMetaConversation, findMetaConnection } from '.
 
 type Db = SupabaseClient<any, any, any>;
 
-export type SendPrivateReplyFn = (pageAccessToken: string, commentId: string, text: string) => Promise<unknown>;
+export type SendPrivateReplyFn = (pageAccessToken: string, pageId: string, commentId: string, text: string) => Promise<unknown>;
 
 export type AutomationOutcome = { handled: boolean; reason?: string; automationId?: string };
+
+/**
+ * Id da Página do Facebook ligada à conta do Instagram: quem recebe o POST da resposta privada
+ * (não é a conta do Instagram). Vem do que foi guardado ao conectar; em conexões antigas, sem essa
+ * informação, usa o Messenger da mesma empresa (mesma Página), como em /api/meta/instagram/check.
+ */
+async function resolveFacebookPageId(db: Db, organizationId: string, settings: Record<string, unknown> | null): Promise<string> {
+  const stored = settings && typeof settings.page_id === 'string' ? settings.page_id : '';
+  if (stored) return stored;
+  const { data } = await db.from('channel_connections').select('provider_account_id')
+    .eq('organization_id', organizationId).eq('channel', 'messenger').eq('status', 'connected').order('created_at', { ascending: false }).limit(1).maybeSingle();
+  return (data as { provider_account_id?: string | null } | null)?.provider_account_id ?? '';
+}
 
 export async function runCommentAutomation(db: Db, event: MetaCommentEvent, deps: { sendPrivateReply: SendPrivateReplyFn; now?: () => Date }): Promise<AutomationOutcome> {
   const connection = await findMetaConnection(db, 'instagram', event.pageId);
@@ -40,7 +53,10 @@ export async function runCommentAutomation(db: Db, event: MetaCommentEvent, deps
   const { data: token, error: tokenError } = await db.rpc('get_channel_secret', { p_connection_id: connection.id });
   if (tokenError || typeof token !== 'string' || !token) throw new Error('Token da conexão do Instagram não encontrado (access token). Reconecte em Conexões.');
 
-  await deps.sendPrivateReply(token, event.commentId, automation.reply_text);
+  const pageId = await resolveFacebookPageId(db, connection.organization_id, connection.settings);
+  if (!pageId) throw new Error('Página do Facebook da conexão do Instagram não identificada. Reconecte em Conexões.');
+
+  await deps.sendPrivateReply(token, pageId, event.commentId, automation.reply_text);
 
   // Deixa rastro no Inbox para a equipe ver que a automação respondeu; nunca desfaz o envio (já
   // feito pela Graph API) se só esta parte falhar.

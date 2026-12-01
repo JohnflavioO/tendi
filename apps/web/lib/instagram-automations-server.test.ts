@@ -51,7 +51,7 @@ class Query {
 
 function seed() {
   const db = new FakeDb();
-  db.t.channel_connections.push({ id: 'conn-1', organization_id: 'org-1', channel: 'instagram', provider_account_id: 'ig-1', status: 'connected' });
+  db.t.channel_connections.push({ id: 'conn-1', organization_id: 'org-1', channel: 'instagram', provider_account_id: 'ig-1', status: 'connected', settings: { page_id: 'fb-page-1' } });
   db.t.instagram_comment_automations.push({ id: 'auto-1', organization_id: 'org-1', keyword: 'quero', reply_text: 'Aqui está o link!', is_active: true, media_id: null });
   return db;
 }
@@ -65,7 +65,7 @@ describe('runCommentAutomation', () => {
     const sendPrivateReply = vi.fn().mockResolvedValue({ ok: true });
     const result = await runCommentAutomation(db as any, event(), { sendPrivateReply });
     expect(result).toEqual({ handled: true, automationId: 'auto-1' });
-    expect(sendPrivateReply).toHaveBeenCalledWith('page-token-123', 'comment-1', 'Aqui está o link!');
+    expect(sendPrivateReply).toHaveBeenCalledWith('page-token-123', 'fb-page-1', 'comment-1', 'Aqui está o link!');
     expect(db.t.instagram_automation_replies[0]).toMatchObject({ comment_id: 'comment-1', commenter_id: 'visitor-1', automation_id: 'auto-1' });
   });
 
@@ -127,5 +127,14 @@ describe('runCommentAutomation', () => {
     const result = await runCommentAutomation(db as any, event({ mediaId: 'media-1' }), { sendPrivateReply });
     expect(result).toEqual({ handled: true, automationId: 'auto-1' });
     expect(sendPrivateReply).toHaveBeenCalledTimes(1);
+  });
+
+  it('sem o id da Página guardado (conexão antiga), usa a Página do Messenger da mesma empresa', async () => {
+    const db = seed();
+    db.t.channel_connections[0]!.settings = {};
+    db.t.channel_connections.push({ id: 'conn-2', organization_id: 'org-1', channel: 'messenger', provider_account_id: 'fb-page-old', status: 'connected' });
+    const sendPrivateReply = vi.fn().mockResolvedValue({});
+    await runCommentAutomation(db as any, event(), { sendPrivateReply });
+    expect(sendPrivateReply).toHaveBeenCalledWith('page-token-123', 'fb-page-old', 'comment-1', 'Aqui está o link!');
   });
 });

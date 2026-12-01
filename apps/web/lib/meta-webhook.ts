@@ -27,8 +27,8 @@ type MetaConversation = { id: string; unread_count: number; ai_mode: string | nu
 export const DELETED_MESSAGE_TEXT = '[Mensagem apagada pelo cliente]';
 
 export async function findMetaConnection(db: Db, channel: MetaChannel, pageId: string) {
-  const { data } = await db.from('channel_connections').select('id,organization_id,display_name').eq('channel', channel).eq('provider_account_id', pageId).eq('status', 'connected').order('created_at', { ascending: false }).limit(1).maybeSingle();
-  return data as { id: string; organization_id: string; display_name: string } | null;
+  const { data } = await db.from('channel_connections').select('id,organization_id,display_name,settings').eq('channel', channel).eq('provider_account_id', pageId).eq('status', 'connected').order('created_at', { ascending: false }).limit(1).maybeSingle();
+  return data as { id: string; organization_id: string; display_name: string; settings: Record<string, unknown> | null } | null;
 }
 
 export async function ensureMetaContact(db: Db, organizationId: string, channel: MetaChannel, senderId: string): Promise<string> {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  MetaApiError, getInstagramAccount, listMetaPages, sendInstagramText,
+  MetaApiError, getInstagramAccount, listMetaPages, sendInstagramPrivateReply, sendInstagramText,
   sendMessengerText,
 } from './meta-client';
 
@@ -91,5 +91,16 @@ describe('Instagram (Unified login — mesma Graph API do Messenger)', () => {
     expect(String(url)).toBe('https://graph.facebook.com/v21.0/456/messages');
     expect(init.body).toContain('access_token=page-token');
     expect(decodeURIComponent(init.body)).toContain('"id":"igsid-1"');
+  });
+
+  it('responde no direct de quem comentou via /{PAGE_ID}/messages com recipient.comment_id (não existe nó /private_replies)', async () => {
+    const fetchMock = vi.fn().mockReturnValue(jsonResponse({ message_id: 'm3' }));
+    vi.stubGlobal('fetch', fetchMock);
+    await sendInstagramPrivateReply('page-token', 'fb-page-1', 'comment-9', 'Aqui está o link!');
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(String(url)).toBe('https://graph.facebook.com/v21.0/fb-page-1/messages');
+    expect(init.body).toContain('access_token=page-token');
+    expect(decodeURIComponent(init.body)).toContain('"comment_id":"comment-9"');
+    expect(decodeURIComponent(init.body).replace(/\+/g, ' ')).toContain('"text":"Aqui está o link!"');
   });
 });
