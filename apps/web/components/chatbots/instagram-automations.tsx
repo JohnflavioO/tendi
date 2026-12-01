@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Images, Loader2, MessageSquareText, Plus, Trash2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { MAX_KEYWORD_LENGTH, MAX_REPLY_LENGTH } from '@/lib/instagram-automations';
+import { MAX_COMMENT_REPLY_LENGTH, MAX_KEYWORD_LENGTH, MAX_REPLY_LENGTH } from '@/lib/instagram-automations';
 
 const fieldClass = 'min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 sm:text-sm outline-none focus:border-[#7C7EC0] disabled:bg-slate-50 disabled:text-slate-400';
 const labelClass = 'mb-1.5 block text-sm font-semibold text-slate-700';
@@ -11,6 +11,7 @@ const labelClass = 'mb-1.5 block text-sm font-semibold text-slate-700';
 type Automation = {
   id: string; keyword: string; reply_text: string; is_active: boolean;
   media_id: string | null; media_caption: string | null; media_thumbnail_url: string | null; media_permalink: string | null;
+  comment_reply_text: string | null;
 };
 type MediaItem = { id: string; caption: string | null; mediaType: string; thumbnailUrl: string | null; permalink: string | null; timestamp: string | null };
 
@@ -27,6 +28,7 @@ export function InstagramAutomationsCard({ organizationId, canManage }: { organi
   const [items, setItems] = useState<Automation[] | null>(null);
   const [keyword, setKeyword] = useState('');
   const [replyText, setReplyText] = useState('');
+  const [commentReplyText, setCommentReplyText] = useState('');
   const [scope, setScope] = useState<'all' | 'post'>('all');
   const [media, setMedia] = useState<MediaItem[] | null>(null);
   const [loadingMedia, setLoadingMedia] = useState(false);
@@ -38,7 +40,7 @@ export function InstagramAutomationsCard({ organizationId, canManage }: { organi
 
   async function load() {
     const { data } = await supabase.from('instagram_comment_automations')
-      .select('id,keyword,reply_text,is_active,media_id,media_caption,media_thumbnail_url,media_permalink')
+      .select('id,keyword,reply_text,is_active,media_id,media_caption,media_thumbnail_url,media_permalink,comment_reply_text')
       .eq('organization_id', organizationId).order('created_at', { ascending: false });
     setItems((data ?? []) as Automation[]);
   }
@@ -67,6 +69,7 @@ export function InstagramAutomationsCard({ organizationId, canManage }: { organi
     setMessage(null);
     const { error } = await supabase.from('instagram_comment_automations').insert({
       organization_id: organizationId, keyword: cleanKeyword, reply_text: cleanReply,
+      comment_reply_text: commentReplyText.trim() || null,
       media_id: scope === 'post' ? selectedMedia!.id : null,
       media_caption: scope === 'post' ? selectedMedia!.caption : null,
       media_thumbnail_url: scope === 'post' ? selectedMedia!.thumbnailUrl : null,
@@ -76,6 +79,7 @@ export function InstagramAutomationsCard({ organizationId, canManage }: { organi
     if (error) { setMessage({ ok: false, text: `Não foi possível criar: ${error.message}` }); return; }
     setKeyword('');
     setReplyText('');
+    setCommentReplyText('');
     setScope('all');
     setSelectedMedia(null);
     await load();
@@ -122,6 +126,7 @@ export function InstagramAutomationsCard({ organizationId, canManage }: { organi
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-tendi-navy">Comentar &quot;{item.keyword}&quot;</p>
                   <p className="mt-0.5 truncate text-xs text-slate-500">{item.reply_text}</p>
+                  {item.comment_reply_text && <p className="mt-0.5 truncate text-xs text-slate-400">Comentário público: &quot;{item.comment_reply_text}&quot;</p>}
                   <p className="mt-1 text-[11px] font-medium text-slate-400">{item.media_id ? `Só nesta publicação${item.media_caption ? `: ${item.media_caption.slice(0, 40)}` : ''}` : 'Em qualquer publicação'}</p>
                 </div>
               </div>
@@ -152,6 +157,12 @@ export function InstagramAutomationsCard({ organizationId, canManage }: { organi
           <div>
             <label htmlFor="ig-automation-reply" className={labelClass}>Mensagem no direct</label>
             <textarea id="ig-automation-reply" value={replyText} maxLength={MAX_REPLY_LENGTH} rows={3} disabled={saving} onChange={event => setReplyText(event.target.value)} placeholder="Oi! Aqui está o link que você pediu: ..." className={`${fieldClass} resize-y leading-6`} />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label htmlFor="ig-automation-comment-reply" className={labelClass}>Resposta pública no comentário (opcional)</label>
+            <input id="ig-automation-comment-reply" value={commentReplyText} maxLength={MAX_COMMENT_REPLY_LENGTH} disabled={saving} onChange={event => setCommentReplyText(event.target.value)} placeholder="Enviei no seu direct! 📩" className={fieldClass} />
+            <p className="mt-1.5 text-xs leading-5 text-slate-500">Some junto com o direct, visível pra qualquer um na publicação — pra quem comentou não achar que foi ignorado. Deixe em branco pra responder só no direct.</p>
           </div>
 
           <div className="sm:col-span-2">

@@ -13,6 +13,7 @@ import { ensureMetaContact, ensureMetaConversation, findMetaConnection } from '.
 type Db = SupabaseClient<any, any, any>;
 
 export type SendPrivateReplyFn = (pageAccessToken: string, pageId: string, commentId: string, text: string) => Promise<unknown>;
+export type ReplyToCommentFn = (pageAccessToken: string, commentId: string, text: string) => Promise<unknown>;
 
 export type AutomationOutcome = { handled: boolean; reason?: string; automationId?: string };
 
@@ -29,12 +30,12 @@ async function resolveFacebookPageId(db: Db, organizationId: string, settings: R
   return (data as { provider_account_id?: string | null } | null)?.provider_account_id ?? '';
 }
 
-export async function runCommentAutomation(db: Db, event: MetaCommentEvent, deps: { sendPrivateReply: SendPrivateReplyFn; now?: () => Date }): Promise<AutomationOutcome> {
+export async function runCommentAutomation(db: Db, event: MetaCommentEvent, deps: { sendPrivateReply: SendPrivateReplyFn; replyToComment?: ReplyToCommentFn; now?: () => Date }): Promise<AutomationOutcome> {
   const connection = await findMetaConnection(db, 'instagram', event.pageId);
   if (!connection) return { handled: false, reason: 'connection_not_found' };
 
   const automations = await db.from('instagram_comment_automations')
-    .select('id,keyword,reply_text,is_active,media_id').eq('organization_id', connection.organization_id).eq('is_active', true);
+    .select('id,keyword,reply_text,is_active,media_id,comment_reply_text').eq('organization_id', connection.organization_id).eq('is_active', true);
   if (automations.error) throw new Error(`instagram_comment_automations.select: ${automations.error.message}`);
   const automation = matchAutomation((automations.data ?? []) as CommentAutomation[], event.text, event.mediaId);
   if (!automation) return { handled: false, reason: 'no_match' };
@@ -57,6 +58,17 @@ export async function runCommentAutomation(db: Db, event: MetaCommentEvent, deps
   if (!pageId) throw new Error('Página do Facebook da conexão do Instagram não identificada. Reconecte em Conexões.');
 
   await deps.sendPrivateReply(token, pageId, event.commentId, automation.reply_text);
+
+  // Resposta pública opcional no próprio comentário, pra o lead não achar que foi ignorado
+  // enquanto a resposta de verdade (com link, etc.) vai só no direct. Nunca desfaz o direct, já
+  // enviado, se só esta parte falhar (comentário de resposta, por exemplo, não pode ser respondido).
+  if (automation.comment_reply_text && deps.replyToComment) {
+    try {
+      await deps.replyToComment(token, event.commentId, automation.comment_reply_text);
+    } catch (error) {
+      console.warn('[Instagram] falha ao responder publicamente o comentário', { commentId: event.commentId, message: error instanceof Error ? error.message : String(error) });
+    }
+  }
 
   // Deixa rastro no Inbox para a equipe ver que a automação respondeu; nunca desfaz o envio (já
   // feito pela Graph API) se só esta parte falhar.

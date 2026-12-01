@@ -23,8 +23,8 @@ describe('keywordMatches', () => {
 
 describe('matchAutomation', () => {
   const automations = [
-    { id: 'a1', keyword: 'quero', reply_text: 'x', is_active: true, media_id: null },
-    { id: 'a2', keyword: 'preço', reply_text: 'y', is_active: false, media_id: null },
+    { id: 'a1', keyword: 'quero', reply_text: 'x', is_active: true, media_id: null, comment_reply_text: null },
+    { id: 'a2', keyword: 'preço', reply_text: 'y', is_active: false, media_id: null, comment_reply_text: null },
   ];
 
   it('acha a primeira automação ativa cuja palavra bate (vale pra qualquer publicação)', () => {
@@ -41,7 +41,7 @@ describe('matchAutomation', () => {
   });
 
   it('automação presa a uma publicação só vale pra comentário feito nela', () => {
-    const scoped = [{ id: 'a3', keyword: 'quero', reply_text: 'z', is_active: true, media_id: 'media-1' }];
+    const scoped = [{ id: 'a3', keyword: 'quero', reply_text: 'z', is_active: true, media_id: 'media-1', comment_reply_text: null }];
     expect(matchAutomation(scoped, 'quero isso', 'media-1')?.id).toBe('a3');
     expect(matchAutomation(scoped, 'quero isso', 'media-2')).toBeNull();
     expect(matchAutomation(scoped, 'quero isso', null)).toBeNull();

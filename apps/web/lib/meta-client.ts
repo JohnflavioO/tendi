@@ -240,6 +240,16 @@ export async function sendInstagramPrivateReply(pageAccessToken: string, pageId:
   return metaPost(`/${pageId}/messages`, { access_token: pageAccessToken, recipient: JSON.stringify({ comment_id: commentId }), message: JSON.stringify({ text }) });
 }
 
+/**
+ * Responde publicamente ao próprio comentário (fica visível pra qualquer um na publicação), pra o
+ * comentário do lead não ficar "no vácuo" enquanto a resposta de verdade vai só no direct.
+ * Só funciona em comentário de nível principal (não em resposta a outro comentário).
+ * https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-comment/replies
+ */
+export async function replyToInstagramComment(pageAccessToken: string, commentId: string, text: string): Promise<unknown> {
+  return metaPost(`/${commentId}/replies`, { access_token: pageAccessToken, message: text });
+}
+
 export type InstagramMediaItem = {
   id: string; caption: string | null; mediaType: string; thumbnailUrl: string | null; permalink: string | null; timestamp: string | null;
 };
