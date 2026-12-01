@@ -7,6 +7,7 @@ import {
   DEFAULT_WEEK_HOURS, PROFESSIONAL_COLORS, SEGMENTS, SEGMENT_INFO, WEEKDAY_LABELS, formatDuration, formatPrice, isSegment,
   minutesOf, parsePrice, type Segment,
 } from '@/lib/agenda';
+import { ImageUpload } from '@/components/settings/image-upload';
 import { ReminderSettingsCard } from '@/components/agenda/reminder-settings';
 import { PublicBookingSettingsCard } from '@/components/agenda/public-booking-settings';
 import { LoyaltySettingsCard } from '@/components/agenda/loyalty-settings';
@@ -52,6 +53,7 @@ export function AgendaSettings({ organization, professionals, services, hours, c
   onChanged: () => Promise<void> | void;
 }) {
   const supabase = useMemo(() => createClient() as any, []);
+  const [editingPhoto, setEditingPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [newProfessional, setNewProfessional] = useState('');
@@ -102,6 +104,13 @@ export function AgendaSettings({ organization, professionals, services, hours, c
 
   const toggleProfessional = (professional: Professional) => run(`p-${professional.id}`, () =>
     supabase.from('agenda_professionals').update({ is_active: !professional.is_active }).eq('id', professional.id).eq('organization_id', organization.id));
+
+  async function savePhoto(professionalId: string, avatarUrl: string | null) {
+    const { data, error } = await supabase.from('agenda_professionals').update({ avatar_url: avatarUrl })
+      .eq('id', professionalId).eq('organization_id', organization.id).select('id').maybeSingle();
+    if (error || !data) throw new Error('Não foi possível salvar a foto.');
+    await onChanged();
+  }
 
   const addService = () => run('service', async () => {
     const name = newService.name.trim();
@@ -261,9 +270,23 @@ export function AgendaSettings({ organization, professionals, services, hours, c
                   <p className="text-sm leading-5 text-slate-600">{days.filter(day => day.open).map(day => day.label.slice(0, 3)).join(' · ') || 'Sem horário de atendimento'}</p>
                 </div>
                 <div className="flex w-full flex-wrap gap-2 border-t border-slate-200 pt-2 sm:w-auto sm:border-0 sm:pt-0">
+                  {canManage && professional.avatar_url !== undefined && (
+                    <button type="button" aria-expanded={editingPhoto === professional.id}
+                      onClick={() => setEditingPhoto(current => current === professional.id ? null : professional.id)}
+                      className={smallButton}>Foto de perfil</button>
+                  )}
                   <button type="button" disabled={!canManage} onClick={() => openHours(professional.id)} className={smallButton}>Horários</button>
                   <button type="button" disabled={!canManage || busy === `p-${professional.id}`} onClick={() => void toggleProfessional(professional)} className={smallButton}>{professional.is_active ? 'Desativar' : 'Reativar'}</button>
                 </div>
+                {canManage && editingPhoto === professional.id && (
+                  <div className="w-full space-y-3 rounded-xl border border-slate-200 bg-tendi-haze/40 p-3">
+                    <p className="text-sm text-slate-700">A foto aparece no link público de agendamento.</p>
+                    <ImageUpload bucket="brand-assets" folder={organization.id} value={professional.avatar_url}
+                      label={professional.avatar_url ? 'Trocar foto' : 'Adicionar foto'}
+                      onSaved={url => savePhoto(professional.id, url)}
+                      onRemoved={() => savePhoto(professional.id, null)} />
+                  </div>
+                )}
               </li>
             );
           })}
