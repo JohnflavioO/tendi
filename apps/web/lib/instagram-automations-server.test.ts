@@ -52,7 +52,7 @@ class Query {
 function seed() {
   const db = new FakeDb();
   db.t.channel_connections.push({ id: 'conn-1', organization_id: 'org-1', channel: 'instagram', provider_account_id: 'ig-1', status: 'connected' });
-  db.t.instagram_comment_automations.push({ id: 'auto-1', organization_id: 'org-1', keyword: 'quero', reply_text: 'Aqui está o link!', is_active: true });
+  db.t.instagram_comment_automations.push({ id: 'auto-1', organization_id: 'org-1', keyword: 'quero', reply_text: 'Aqui está o link!', is_active: true, media_id: null });
   return db;
 }
 const event = (overrides: Partial<{ pageId: string; commentId: string; commenterId: string; text: string; mediaId: string | null }> = {}) => ({
@@ -109,5 +109,23 @@ describe('runCommentAutomation', () => {
     const result = await runCommentAutomation(db as any, event(), { sendPrivateReply });
     expect(result).toEqual({ handled: false, reason: 'no_match' });
     expect(sendPrivateReply).not.toHaveBeenCalled();
+  });
+
+  it('automação presa a uma publicação não responde comentário feito noutra', async () => {
+    const db = seed();
+    db.t.instagram_comment_automations[0]!.media_id = 'media-99';
+    const sendPrivateReply = vi.fn();
+    const result = await runCommentAutomation(db as any, event({ mediaId: 'media-1' }), { sendPrivateReply });
+    expect(result).toEqual({ handled: false, reason: 'no_match' });
+    expect(sendPrivateReply).not.toHaveBeenCalled();
+  });
+
+  it('automação presa a uma publicação responde comentário feito justo nela', async () => {
+    const db = seed();
+    db.t.instagram_comment_automations[0]!.media_id = 'media-1';
+    const sendPrivateReply = vi.fn().mockResolvedValue({});
+    const result = await runCommentAutomation(db as any, event({ mediaId: 'media-1' }), { sendPrivateReply });
+    expect(result).toEqual({ handled: true, automationId: 'auto-1' });
+    expect(sendPrivateReply).toHaveBeenCalledTimes(1);
   });
 });

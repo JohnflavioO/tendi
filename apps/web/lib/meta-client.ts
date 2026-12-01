@@ -236,6 +236,29 @@ export async function sendInstagramPrivateReply(pageAccessToken: string, comment
   return metaPost(`/${commentId}/private_replies`, { access_token: pageAccessToken, message: text });
 }
 
+export type InstagramMediaItem = {
+  id: string; caption: string | null; mediaType: string; thumbnailUrl: string | null; permalink: string | null; timestamp: string | null;
+};
+
+/** Publicações recentes da conta, para a pessoa escolher em qual a automação de comentário vale. */
+export async function listInstagramMedia(pageAccessToken: string, instagramAccountId: string, limit = 25): Promise<InstagramMediaItem[]> {
+  const data = await metaGet(`/${instagramAccountId}/media`, {
+    access_token: pageAccessToken, limit: String(limit),
+    fields: 'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp',
+  });
+  const list = data && typeof data === 'object' && Array.isArray((data as Record<string, unknown>).data) ? (data as { data: unknown[] }).data : [];
+  return list.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object' && typeof (item as Record<string, unknown>).id === 'string'))
+    .map(item => ({
+      id: item.id as string,
+      caption: typeof item.caption === 'string' ? item.caption : null,
+      mediaType: typeof item.media_type === 'string' ? item.media_type : 'IMAGE',
+      // Vídeo/reel não tem media_url utilizável como miniatura; usa thumbnail_url quando vier.
+      thumbnailUrl: typeof item.thumbnail_url === 'string' ? item.thumbnail_url : (typeof item.media_url === 'string' ? item.media_url : null),
+      permalink: typeof item.permalink === 'string' ? item.permalink : null,
+      timestamp: typeof item.timestamp === 'string' ? item.timestamp : null,
+    }));
+}
+
 /** Mensagem amigável para quem está respondendo pelo Inbox. */
 export function friendlyMetaSendError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
