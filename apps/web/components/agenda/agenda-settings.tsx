@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Briefcase, EyeOff, Flower2, Loader2, Lock, Pencil, Plus, Scissors, Stethoscope, X } from 'lucide-react';
+import { Briefcase, EyeOff, Flower2, Loader2, Lock, Pencil, Plus, Scissors, Stethoscope, Users, ListChecks, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import {
   DEFAULT_WEEK_HOURS, PROFESSIONAL_COLORS, SEGMENTS, SEGMENT_INFO, WEEKDAY_LABELS, formatDuration, formatPrice, isSegment,
@@ -13,7 +13,7 @@ import { LoyaltySettingsCard } from '@/components/agenda/loyalty-settings';
 import { ScheduledRemindersCard } from '@/components/agenda/scheduled-reminders';
 import { fieldClass, labelClass, type AgendaOrganization, type HoursRow, type Professional, type Service } from '@/components/agenda/types';
 
-const fieldHint = 'mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-400';
+const fieldHint = 'mb-1 block text-xs font-semibold text-slate-700';
 
 /** Ícone e cor por segmento: reforça visualmente qual tipo de negócio está configurado em cada seção. */
 const SEGMENT_ICON: Record<Segment, { Icon: typeof Scissors; cls: string }> = {
@@ -177,27 +177,53 @@ export function AgendaSettings({ organization, professionals, services, hours, c
   const setDay = (weekday: number, patch: Partial<DayForm>) =>
     setEditingHours(current => current && { ...current, days: current.days.map((form, index) => (index === weekday ? { ...form, ...patch } : form)) });
 
-  const card = 'td-card p-5';
-  const smallButton = 'td-btn td-btn-secondary td-btn-sm';
-  const primaryButton = 'td-btn td-btn-teal';
+  const card = 'td-card min-w-0 scroll-mt-24 p-4 sm:p-5';
+  const smallButton = 'td-btn td-btn-secondary min-h-11 justify-center';
+  const primaryButton = 'td-btn td-btn-teal min-h-11 justify-center';
   const SegmentIcon = segment ? SEGMENT_ICON[segment].Icon : Briefcase;
   const segmentIconCls = segment ? SEGMENT_ICON[segment].cls : '';
 
+  const teamTitle = professionalLabel === 'Barbeiro' ? 'Barbeiros e horários' : 'Equipe e horários';
+  const sections = [
+    { id: 'agenda-business', label: 'Tipo de negócio' },
+    { id: 'agenda-team', label: teamTitle },
+    { id: 'agenda-services', label: 'Serviços' },
+    { id: 'agenda-online', label: 'Agendamento online' },
+    { id: 'agenda-whatsapp', label: 'Lembretes por WhatsApp' },
+    { id: 'agenda-loyalty', label: 'Fidelidade por pontos' },
+    { id: 'agenda-alerts', label: 'Alertas personalizados' },
+  ];
+
   return (
     <div className="space-y-5">
+      {segment && (
+        <nav aria-label="Atalhos das configurações da agenda" className="td-card p-3">
+          <ul className="flex flex-wrap gap-2">
+            {sections.map(({ id, label }) => (
+              <li key={id}>
+                <button type="button" className={smallButton} onClick={() => {
+                  const section = document.getElementById(id);
+                  section?.focus({ preventScroll: true });
+                  section?.scrollIntoView({ block: 'start' });
+                }}>{label}</button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
       {!canManage && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">Somente dono, administrador ou supervisor altera a configuração da agenda.</p>}
       {message && <p role={message.ok ? 'status' : 'alert'} className={`rounded-xl px-4 py-3 text-sm ${message.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`}>{message.text}</p>}
 
-      <section className={card}>
+      <section id="agenda-business" aria-labelledby="agenda-business-title" tabIndex={-1} className={card}>
         <div className="flex items-start gap-3">
           <span className={`td-icon ${segmentIconCls}`}><SegmentIcon size={18} /></span>
           <div>
-            <h2 className="td-title text-base">1. Tipo de negócio</h2>
-            <p className="mt-1 text-sm text-slate-500">Escolha primeiro: ajusta os nomes usados na agenda (ex.: &quot;Barbeiro&quot; em vez de &quot;Profissional&quot;) e oferece uma lista inicial de serviços.</p>
+            <h2 id="agenda-business-title" className="td-title text-base">Tipo de negócio</h2>
+            <p className="mt-1 text-sm text-slate-600">O segmento define os nomes usados na agenda e oferece um modelo de serviços para sua empresa.</p>
           </div>
         </div>
-        <div className="mt-4 flex flex-wrap items-end gap-3">
-          <div className="min-w-[240px] flex-1">
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="min-w-0 flex-1">
             <label htmlFor="agenda-segment" className={labelClass}>Segmento</label>
             <select id="agenda-segment" value={segment} disabled={!canManage || busy === 'segment'} onChange={event => void saveSegment(event.target.value)} className={fieldClass}>
               <option value="">Selecione</option>
@@ -209,50 +235,55 @@ export function AgendaSettings({ organization, professionals, services, hours, c
       </section>
 
       {!segment && (
-        <section className={`${card} flex items-center gap-3 text-sm text-slate-400`}>
+        <section className={`${card} flex items-center gap-3 text-sm text-slate-600`}>
           <span className="td-icon"><Lock size={16} /></span>
           Escolha o tipo de negócio acima para continuar configurando barbeiros ou profissionais, serviços, lembretes e o link de agendamento.
         </section>
       )}
 
       {segment && <>
-      <section className={card}>
+      <section id="agenda-team" aria-labelledby="agenda-team-title" tabIndex={-1} className={card}>
         <div className="flex items-start gap-3">
-          <span className={`td-icon ${segmentIconCls}`}><SegmentIcon size={18} /></span>
+          <span className={`td-icon ${segmentIconCls}`}><Users size={18} /></span>
           <div>
-            <h2 className="td-title text-base">2. {professionalLabel === 'Barbeiro' ? 'Barbeiros' : 'Profissionais'}</h2>
-            <p className="mt-1 text-sm text-slate-500">Cada pessoa tem a sua coluna na agenda e o seu horário de atendimento.</p>
+            <h2 id="agenda-team-title" className="td-title text-base">{teamTitle}</h2>
+            <p className="mt-1 text-sm text-slate-600">Cada pessoa tem a sua coluna na agenda e o seu horário de atendimento.</p>
           </div>
         </div>
         <ul className="mt-4 space-y-2">
           {professionals.map(professional => {
             const days = WEEKDAY_LABELS.map((label, weekday) => ({ label, open: hours.some(row => row.professional_id === professional.id && row.weekday === weekday) }));
             return (
-              <li key={professional.id} className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 ${professional.is_active ? 'border-tendi-line bg-white' : 'border-tendi-line/60 bg-tendi-haze/40'}`}>
+              <li key={professional.id} className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 ${professional.is_active ? 'border-slate-200 bg-white' : 'border-slate-200 bg-tendi-haze/40'}`}>
                 <span className={`flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${professional.is_active ? '' : 'opacity-40 grayscale'}`} style={{ backgroundColor: professional.color }}>{professional.name.charAt(0).toUpperCase()}</span>
                 <div className="min-w-0 flex-1">
-                  <p className={`truncate text-sm font-semibold ${professional.is_active ? 'text-tendi-navy' : 'text-slate-400 line-through'}`}>{professional.name}</p>
-                  <p className="text-[11px] text-slate-400">{days.filter(day => day.open).map(day => day.label.slice(0, 3)).join(' · ') || 'Sem horário de atendimento'}</p>
+                  <p className={`break-words text-sm font-semibold ${professional.is_active ? 'text-tendi-navy' : 'text-slate-400 line-through'}`}>{professional.name}</p>
+                  <p className="text-sm leading-5 text-slate-600">{days.filter(day => day.open).map(day => day.label.slice(0, 3)).join(' · ') || 'Sem horário de atendimento'}</p>
                 </div>
-                <button type="button" disabled={!canManage} onClick={() => openHours(professional.id)} className={smallButton}>Horários</button>
-                <button type="button" disabled={!canManage || busy === `p-${professional.id}`} onClick={() => void toggleProfessional(professional)} className={smallButton}>{professional.is_active ? 'Desativar' : 'Reativar'}</button>
+                <div className="flex w-full flex-wrap gap-2 border-t border-slate-200 pt-2 sm:w-auto sm:border-0 sm:pt-0">
+                  <button type="button" disabled={!canManage} onClick={() => openHours(professional.id)} className={smallButton}>Horários</button>
+                  <button type="button" disabled={!canManage || busy === `p-${professional.id}`} onClick={() => void toggleProfessional(professional)} className={smallButton}>{professional.is_active ? 'Desativar' : 'Reativar'}</button>
+                </div>
               </li>
             );
           })}
           {!professionals.length && <li className="py-3 text-sm text-slate-400">Nenhum cadastrado ainda. Adicione o primeiro abaixo.</li>}
         </ul>
-        <form onSubmit={event => { event.preventDefault(); void addProfessional(); }} className="mt-3 flex flex-wrap gap-2">
-          <input value={newProfessional} onChange={event => setNewProfessional(event.target.value)} disabled={!canManage} maxLength={80} placeholder={`Nome do ${professionalLabel.toLowerCase()}`} aria-label={`Nome do ${professionalLabel.toLowerCase()}`} className={`${fieldClass} min-w-[200px] flex-1`} />
+        <form onSubmit={event => { event.preventDefault(); void addProfessional(); }} className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
+          <label className="min-w-0 flex-1">
+            <span className={labelClass}>{`Nome do ${professionalLabel.toLowerCase()}`}</span>
+            <input value={newProfessional} onChange={event => setNewProfessional(event.target.value)} disabled={!canManage} maxLength={80} placeholder={`Nome do ${professionalLabel.toLowerCase()}`} className={fieldClass} />
+          </label>
           <button disabled={!canManage || busy === 'professional'} className={primaryButton}>{busy === 'professional' ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />}Adicionar</button>
         </form>
 
         {editingHours && (
           <div className="mt-5 rounded-xl border border-tendi-line bg-[#FBFCFE] p-4">
             <p className="td-title">Horário de {professionals.find(item => item.id === editingHours.professionalId)?.name}</p>
-            <p className="mt-0.5 text-xs text-slate-500">Marque os dias de atendimento. O intervalo (almoço) é opcional.</p>
+            <p className="mt-0.5 text-xs text-slate-600">Marque os dias de atendimento. O intervalo (almoço) é opcional.</p>
             <div className="mt-3 space-y-2.5">
               {editingHours.days.map((form, weekday) => (
-                <div key={weekday} className={`rounded-xl border p-3 transition ${form.open ? 'border-tendi-line bg-white' : 'border-tendi-line/60 bg-tendi-haze/40'}`}>
+                <div key={weekday} className={`rounded-xl border p-3 transition ${form.open ? 'border-slate-200 bg-white' : 'border-slate-200 bg-tendi-haze/40'}`}>
                   <label className="flex cursor-pointer items-center justify-between gap-2">
                     <span className={`text-sm font-semibold ${form.open ? 'text-tendi-navy' : 'text-slate-400'}`}>{WEEKDAY_LABELS[weekday]}</span>
                     <span className="flex items-center gap-2">
@@ -261,7 +292,7 @@ export function AgendaSettings({ organization, professionals, services, hours, c
                     </span>
                   </label>
                   {form.open && (
-                    <div className="mt-3 grid grid-cols-2 gap-x-2 gap-y-3">
+                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
                         <label htmlFor={`hour-start-${weekday}`} className={fieldHint}>Início</label>
                         <input id={`hour-start-${weekday}`} type="time" value={form.starts} onChange={event => setDay(weekday, { starts: event.target.value })} className="td-input" />
@@ -270,8 +301,8 @@ export function AgendaSettings({ organization, professionals, services, hours, c
                         <label htmlFor={`hour-end-${weekday}`} className={fieldHint}>Fim</label>
                         <input id={`hour-end-${weekday}`} type="time" value={form.ends} onChange={event => setDay(weekday, { ends: event.target.value })} className="td-input" />
                       </div>
-                      <div className="col-span-2 grid grid-cols-2 gap-x-2 gap-y-3 border-t border-dashed border-tendi-line pt-3">
-                        <div className="col-span-2 -mb-1 text-[10px] font-semibold text-slate-400">Intervalo (opcional)</div>
+                      <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2 border-t border-dashed border-tendi-line pt-3">
+                        <div className="-mb-1 text-xs font-semibold text-slate-700 sm:col-span-2">Intervalo (opcional)</div>
                         <div>
                           <label htmlFor={`break-start-${weekday}`} className={fieldHint}>Início</label>
                           <input id={`break-start-${weekday}`} type="time" value={form.breakStarts} onChange={event => setDay(weekday, { breakStarts: event.target.value })} className="td-input" />
@@ -286,7 +317,7 @@ export function AgendaSettings({ organization, professionals, services, hours, c
                 </div>
               ))}
             </div>
-            <div className="mt-4 flex gap-2">
+            <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" disabled={busy === 'hours'} onClick={() => void saveHours()} className={primaryButton}>{busy === 'hours' && <Loader2 size={15} className="animate-spin" />}Salvar horários</button>
               <button type="button" disabled={busy === 'hours'} onClick={() => setEditingHours(null)} className={smallButton + ' px-4'}>Cancelar</button>
             </div>
@@ -294,24 +325,26 @@ export function AgendaSettings({ organization, professionals, services, hours, c
         )}
       </section>
 
-      <section className={card}>
+      <section id="agenda-services" aria-labelledby="agenda-services-title" tabIndex={-1} className={card}>
         <div className="flex items-start gap-3">
-          <span className={`td-icon ${segmentIconCls}`}><SegmentIcon size={18} /></span>
+          <span className={`td-icon ${segmentIconCls}`}><ListChecks size={18} /></span>
           <div>
-            <h2 className="td-title text-base">3. Serviços</h2>
-            <p className="mt-1 text-sm text-slate-500">A duração define os horários livres oferecidos ao agendar.</p>
+            <h2 id="agenda-services-title" className="td-title text-base">Serviços</h2>
+            <p className="mt-1 text-sm text-slate-600">A duração define os horários livres oferecidos ao agendar.</p>
           </div>
         </div>
         <ul className="mt-4 space-y-2">
           {services.map(service => (
-            <li key={service.id} className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 ${service.is_active ? 'border-tendi-line bg-white' : 'border-tendi-line/60 bg-tendi-haze/40'}`}>
+            <li key={service.id} className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 ${service.is_active ? 'border-slate-200 bg-white' : 'border-slate-200 bg-tendi-haze/40'}`}>
               <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${service.is_active ? segmentIconCls : 'bg-slate-100 text-slate-400'}`}><SegmentIcon size={16} /></span>
               <div className="min-w-0 flex-1">
-                <p className={`truncate text-sm font-semibold ${service.is_active ? 'text-tendi-navy' : 'text-slate-400 line-through'}`}>{service.name}</p>
-                <p className="text-[11px] text-slate-400">{formatDuration(service.duration_minutes)} · {service.price_cents !== null ? formatPrice(service.price_cents) : <span className="italic">Sob consulta</span>}</p>
+                <p className={`break-words text-sm font-semibold ${service.is_active ? 'text-tendi-navy' : 'text-slate-400 line-through'}`}>{service.name}</p>
+                <p className="text-sm leading-5 text-slate-600">{formatDuration(service.duration_minutes)} · {service.price_cents !== null ? formatPrice(service.price_cents) : <span className="italic">Sob consulta</span>}</p>
               </div>
-              <button type="button" disabled={!canManage} onClick={() => openServiceEdit(service)} className={smallButton}><Pencil size={12} />Editar</button>
-              <button type="button" disabled={!canManage || busy === `s-${service.id}`} onClick={() => void toggleService(service)} className={smallButton}>{service.is_active ? <span className="flex items-center gap-1"><EyeOff size={12} />Desativar</span> : 'Reativar'}</button>
+              <div className="flex w-full flex-wrap gap-2 border-t border-slate-200 pt-2 sm:w-auto sm:border-0 sm:pt-0">
+                <button type="button" disabled={!canManage} onClick={() => openServiceEdit(service)} className={smallButton}><Pencil size={12} />Editar</button>
+                <button type="button" disabled={!canManage || busy === `s-${service.id}`} onClick={() => void toggleService(service)} className={smallButton}>{service.is_active ? <span className="flex items-center gap-1"><EyeOff size={12} />Desativar</span> : 'Reativar'}</button>
+              </div>
             </li>
           ))}
           {!services.length && <li className="py-3 text-sm text-slate-400">Nenhum serviço cadastrado ainda.</li>}
@@ -321,28 +354,43 @@ export function AgendaSettings({ organization, professionals, services, hours, c
           <div className="mt-3 rounded-xl border border-tendi-line bg-[#FBFCFE] p-4">
             <div className="flex items-center justify-between">
               <p className="td-title">Editar serviço</p>
-              <button type="button" onClick={() => setEditingService(null)} className="td-icon-btn"><X size={16} /></button>
+              <button type="button" onClick={() => setEditingService(null)} aria-label="Fechar edição do serviço" className="td-icon-btn min-h-11 min-w-11"><X size={16} /></button>
             </div>
-            <form onSubmit={event => { event.preventDefault(); void saveServiceEdit(); }} className="mt-3 grid gap-2 sm:grid-cols-[1fr_130px_130px_auto]">
-              <input value={editingService.name} onChange={event => setEditingService({ ...editingService, name: event.target.value })} maxLength={80} placeholder="Nome do serviço" aria-label="Nome do serviço" className={fieldClass} />
-              <input type="number" min={5} max={480} step={5} value={editingService.duration} onChange={event => setEditingService({ ...editingService, duration: event.target.value })} aria-label="Duração em minutos" title="Duração em minutos" className={fieldClass} />
-              <input value={editingService.price} onChange={event => setEditingService({ ...editingService, price: event.target.value })} inputMode="decimal" placeholder="Valor (R$)" aria-label="Valor em reais" className={fieldClass} />
+            <form onSubmit={event => { event.preventDefault(); void saveServiceEdit(); }} className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_110px_110px_auto] lg:items-end">
+              <label className="min-w-0">
+                <span className={labelClass}>Nome do serviço</span>
+                <input value={editingService.name} onChange={event => setEditingService({ ...editingService, name: event.target.value })} maxLength={80} placeholder="Nome do serviço" className={fieldClass} />
+              </label>
+              <label className="min-w-0">
+                <span className={labelClass}>Duração (min)</span>
+                <input type="number" min={5} max={480} step={5} value={editingService.duration} onChange={event => setEditingService({ ...editingService, duration: event.target.value })} title="Duração em minutos" className={fieldClass} />
+              </label>
+              <label className="min-w-0">
+                <span className={labelClass}>Preço (R$)</span>
+                <input value={editingService.price} onChange={event => setEditingService({ ...editingService, price: event.target.value })} inputMode="decimal" placeholder="Valor (R$)" className={fieldClass} />
+              </label>
               <button disabled={busy === 'service-edit'} className={primaryButton}>{busy === 'service-edit' && <Loader2 size={15} className="animate-spin" />}Salvar</button>
             </form>
           </div>
         )}
 
-        <form onSubmit={event => { event.preventDefault(); void addService(); }} className="mt-3 grid gap-2 sm:grid-cols-[1fr_130px_130px_auto]">
-          <input value={newService.name} onChange={event => setNewService({ ...newService, name: event.target.value })} disabled={!canManage} maxLength={80} placeholder="Nome do serviço" aria-label="Nome do serviço" className={fieldClass} />
-          <input type="number" min={5} max={480} step={5} value={newService.duration} onChange={event => setNewService({ ...newService, duration: event.target.value })} disabled={!canManage} aria-label="Duração em minutos" title="Duração em minutos" className={fieldClass} />
-          <input value={newService.price} onChange={event => setNewService({ ...newService, price: event.target.value })} disabled={!canManage} inputMode="decimal" placeholder="Valor (R$)" aria-label="Valor em reais" className={fieldClass} />
+        <form onSubmit={event => { event.preventDefault(); void addService(); }} className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_110px_110px_auto] lg:items-end">
+          <label className="min-w-0">
+            <span className={labelClass}>Nome do serviço</span>
+            <input value={newService.name} onChange={event => setNewService({ ...newService, name: event.target.value })} disabled={!canManage} maxLength={80} placeholder="Nome do serviço" className={fieldClass} />
+          </label>
+          <label className="min-w-0">
+            <span className={labelClass}>Duração (min)</span>
+            <input type="number" min={5} max={480} step={5} value={newService.duration} onChange={event => setNewService({ ...newService, duration: event.target.value })} disabled={!canManage} title="Duração em minutos" className={fieldClass} />
+          </label>
+          <label className="min-w-0">
+            <span className={labelClass}>Preço (R$)</span>
+            <input value={newService.price} onChange={event => setNewService({ ...newService, price: event.target.value })} disabled={!canManage} inputMode="decimal" placeholder="Valor (R$)" className={fieldClass} />
+          </label>
           <button disabled={!canManage || busy === 'service'} className={primaryButton}>{busy === 'service' ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />}Adicionar</button>
         </form>
       </section>
 
-      {/* 1-2-3 acima são os passos de configuração inicial; daqui pra baixo são ajustes
-          independentes (sem ordem obrigatória), por isso não seguem a mesma numeração. */}
-      <p className="pt-1 text-[11px] font-bold uppercase tracking-[.1em] text-slate-400">Configurações adicionais</p>
       <PublicBookingSettingsCard key={`public-${JSON.stringify(organization.agenda_settings ?? null)}`} organization={organization} canManage={canManageOrganization} customerLabel={customerLabel} onChanged={onChanged} />
       <ReminderSettingsCard key={JSON.stringify(organization.agenda_settings ?? null)} organization={organization} canManage={canManageOrganization} professionalLabel={professionalLabel} onChanged={onChanged} />
       <LoyaltySettingsCard key={`loyalty-${JSON.stringify(organization.agenda_settings ?? null)}`} organization={organization} canManage={canManageOrganization} customerLabel={customerLabel} onChanged={onChanged} />

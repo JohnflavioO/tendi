@@ -38,12 +38,12 @@ export function LoyaltySettingsCard({ organization, canManage, customerLabel, on
   }
 
   return (
-    <section className="td-card p-5">
+    <section id="agenda-loyalty" aria-labelledby="agenda-loyalty-title" tabIndex={-1} className="td-card min-w-0 scroll-mt-24 p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <span className="td-icon td-icon-magenta"><Award size={18} /></span>
           <div>
-            <h2 className="td-title text-base">Fidelidade por pontos</h2>
+            <h2 id="agenda-loyalty-title" className="td-title text-base">Fidelidade por pontos</h2>
             <p className="mt-1 max-w-xl text-sm text-slate-500">Quando a equipe marca um atendimento como &quot;Atendido&quot;, o {customerLabel === 'Paciente' ? 'paciente' : 'cliente'} ganha pontos automaticamente. Nunca credita duas vezes o mesmo atendimento.</p>
           </div>
         </div>

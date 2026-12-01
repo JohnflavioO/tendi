@@ -83,19 +83,21 @@ export function PublicBookingSettingsCard({ organization, canManage, customerLab
   }
 
   return (
-    <section className="td-card p-5">
+    <section id="agenda-online" aria-labelledby="agenda-online-title" tabIndex={-1} className="td-card min-w-0 scroll-mt-24 p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <span className="td-icon td-icon-magenta"><Link2 size={18} /></span>
           <div>
-            <h2 className="td-title text-base">Link público de agendamento</h2>
-            <p className="mt-1 max-w-xl text-sm text-slate-500">{customerLabel === 'Paciente' ? 'Pacientes' : 'Clientes'} marcam o próprio horário por um link, sem precisar chamar no WhatsApp. Só aparecem profissionais e serviços ativos.</p>
+            <h2 id="agenda-online-title" className="td-title text-base">Agendamento online</h2>
+            <p className="mt-1 max-w-xl text-sm leading-6 text-slate-600">{customerLabel === 'Paciente' ? 'Pacientes' : 'Clientes'} marcam o próprio horário por um link, sem precisar chamar no WhatsApp. Só aparecem profissionais e serviços ativos.</p>
+            <div className="mt-2">
+              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-700">
+                <input type="checkbox" role="switch" aria-label="Agendamento online" aria-checked={enabled} checked={enabled} disabled={!canManage || saving} onChange={event => setEnabled(event.target.checked)} className="size-4 accent-tendi-teal" />
+                {enabled ? 'Ativo' : 'Desativado'}
+              </label>
+            </div>
           </div>
         </div>
-        <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700">
-          <input type="checkbox" role="switch" aria-checked={enabled} checked={enabled} disabled={!canManage || saving} onChange={event => setEnabled(event.target.checked)} className="size-4 accent-tendi-teal" />
-          {enabled ? 'Ligado' : 'Desligado'}
-        </label>
       </div>
 
       <div className="mt-5">
@@ -123,28 +125,28 @@ export function PublicBookingSettingsCard({ organization, canManage, customerLab
 
       <div className={`mt-4 rounded-xl border border-tendi-line p-3.5 ${saved.enabled ? 'bg-tendi-haze/60' : 'bg-slate-50'}`}>
         {!saved.enabled && <p className="mb-2.5 text-xs font-medium text-amber-700">Ligue e salve para este link funcionar. Ele já pode ser copiado para deixar tudo pronto.</p>}
-        {copyError && <p className="mb-2.5 text-xs font-medium text-red-700">Não consegui copiar automaticamente. Selecione o link acima e copie manualmente (Ctrl+C).</p>}
+        {copyError && <p className="mb-2.5 text-xs font-medium text-red-700">Não consegui copiar automaticamente. Selecione o link abaixo e copie manualmente (Ctrl+C).</p>}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <code className="min-w-0 flex-1 truncate text-xs text-slate-600">{link}</code>
-            <button type="button" onClick={() => void copyLink()} className="flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-tendi-navy shadow-card hover:bg-slate-50">{copied ? <Check size={13} /> : <Copy size={13} />}{copied ? 'Copiado' : 'Copiar link'}</button>
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-2 sm:flex-row sm:items-center">
+            <code className="min-w-0 flex-1 break-all text-xs leading-5 text-slate-700">{link}</code>
+            <button type="button" onClick={() => void copyLink()} className="td-btn td-btn-secondary min-h-11 justify-center">{copied ? <Check size={13} /> : <Copy size={13} />}{copied ? 'Copiado' : 'Copiar link'}</button>
           </div>
-          <div className="flex shrink-0 items-center gap-2.5 sm:border-l sm:border-tendi-line sm:pl-3">
+          <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-200 pt-3 sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0">
             <div className="rounded-lg bg-white p-1.5 shadow-card"><QRCodeCanvas ref={qrRef} value={link} size={64} level="M" /></div>
-            <button type="button" onClick={downloadQr} className="flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-tendi-navy shadow-card hover:bg-slate-50"><Download size={13} />Baixar QR</button>
+            <button type="button" onClick={downloadQr} className="td-btn td-btn-secondary min-h-11 justify-center"><Download size={13} />Baixar QR</button>
           </div>
         </div>
       </div>
 
-      <ul className="mt-3 space-y-1.5 text-[11px] leading-4 text-slate-500">
+      <ul className="mt-3 space-y-1.5 text-xs leading-5 text-slate-600">
         <li className="flex items-start gap-1.5"><Instagram size={13} className="mt-px shrink-0" />Cole esse link na bio do Instagram ou do WhatsApp Business.</li>
         <li className="flex items-start gap-1.5"><Megaphone size={13} className="mt-px shrink-0" />Use como destino de anúncios (Meta Ads, Google Ads).</li>
         <li className="flex items-start gap-1.5"><QrCode size={13} className="mt-px shrink-0" />Imprima o QR code no balcão, num cartão ou numa plaquinha.</li>
       </ul>
 
       {message && <p role={message.ok ? 'status' : 'alert'} className={`mt-4 rounded-xl px-4 py-3 text-sm ${message.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`}>{message.text}</p>}
-      <div className="mt-4 flex items-center gap-3">
-        <button type="button" disabled={!canManage || saving || !dirty} onClick={() => void save()} className="td-btn td-btn-teal disabled:opacity-40">{saving && <Loader2 size={15} className="animate-spin" />}Salvar agendamento público</button>
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <button type="button" disabled={!canManage || saving || !dirty} onClick={() => void save()} className="td-btn td-btn-teal min-h-11 justify-center disabled:opacity-40">{saving && <Loader2 size={15} className="animate-spin" />}Salvar agendamento público</button>
         {!canManage && <p className="text-xs text-slate-400">Somente dono ou administrador altera o agendamento público.</p>}
       </div>
     </section>

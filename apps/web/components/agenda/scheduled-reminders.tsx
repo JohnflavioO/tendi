@@ -175,10 +175,10 @@ export function ScheduledRemindersCard({ organizationId }: { organizationId: str
   const scheduledList = reminders.filter(item => item.status === 'scheduled' || item.status === 'processing');
   const historyList = reminders.filter(item => item.status !== 'scheduled' && item.status !== 'processing');
 
-  return <section className="td-card min-w-0 p-4 sm:p-5">
+  return <section id="agenda-alerts" aria-labelledby="agenda-alerts-title" tabIndex={-1} className="td-card min-w-0 scroll-mt-24 p-4 sm:p-5">
     <div className="flex items-start gap-3">
       <span className="td-icon td-icon-teal"><BellPlus size={18}/></span>
-      <div><h2 className="td-title text-base">Alertas personalizados</h2>
+      <div><h2 id="agenda-alerts-title" className="td-title text-base">Alertas personalizados</h2>
         <p className="mt-1 text-sm text-slate-500">Notificações no app são processadas pelo agendador (até 10 minutos de intervalo); WhatsApp é processado a cada minuto e exige cliente com número válido, autorização de contato e conexão ativa.</p>
       </div>
     </div>
