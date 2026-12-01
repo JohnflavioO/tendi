@@ -11,7 +11,7 @@ class FakeDb {
   from(table: string) { return new Query(this, table); }
 }
 class Query {
-  mode = 'select'; filters: Array<['eq' | 'neq', string, any]> = []; payload: any; opts: any = {};
+  mode = 'select'; filters: Array<['eq' | 'neq' | 'in', string, any]> = []; payload: any; opts: any = {};
   orders: Array<[string, boolean]> = []; max = Infinity;
   constructor(private db: FakeDb, private table: string) {}
   select(_columns?: string) { return this; }
@@ -20,9 +20,10 @@ class Query {
   upsert(row: Row, opts: any) { this.mode = 'upsert'; this.payload = row; this.opts = opts; return this; }
   eq(c: string, v: any) { this.filters.push(['eq', c, v]); return this; }
   neq(c: string, v: any) { this.filters.push(['neq', c, v]); return this; }
+  in(c: string, values: any[]) { this.filters.push(['in', c, values]); return this; }
   order(c: string, o?: { ascending?: boolean }) { this.orders.push([c, o?.ascending !== false]); return this; }
   limit(n: number) { this.max = n; return this; }
-  private match(r: Row) { return this.filters.every(([op, c, v]) => (op === 'eq' ? r[c] === v : r[c] !== v)); }
+  private match(r: Row) { return this.filters.every(([op, c, v]) => op === 'eq' ? r[c] === v : op === 'neq' ? r[c] !== v : v.includes(r[c])); }
   private duplicate(r: Row) { const keys = UNIQUE[this.table]; return keys ? this.db.t[this.table].find(x => keys.every(k => x[k] === r[k])) : undefined; }
   private run(): { data: any; error: any } {
     if (this.db.failTables.has(this.table)) return { data: null, error: { message: `falha em ${this.table}` } };
@@ -117,6 +118,16 @@ describe('messages.received', () => {
     const { db, run } = setup();
     await run(envelope('messages.received', text('OLD', 'antiga', { timestamp: NOW() - 3_600_000 })));
     expect(db.t.conversations[0].unread_count).toBe(0);
+  });
+
+  it('nono dígito do celular (BR): reconhece o contato já cadastrado na outra forma', async () => {
+    const { db, run } = setup();
+    // Contato já existe sem o nono dígito (ex.: veio da API oficial da Meta ou de um formulário).
+    db.t.contacts.push({ id: 'c-sem-nono', organization_id: 'org1', full_name: 'João', phone_e164: '+551199990000' });
+    // Mensagem chega com o nono dígito (padrão do WhatsApp Web/QR) — mesmo número físico.
+    await run(envelope('messages.received', text('M1', 'Oi, de novo')));
+    expect(db.t.contacts).toHaveLength(1);
+    expect(db.t.conversations[0]).toMatchObject({ contact_id: 'c-sem-nono' });
   });
 
   it('sessão desconhecida e eventos não tratados só respondem sem erro', async () => {

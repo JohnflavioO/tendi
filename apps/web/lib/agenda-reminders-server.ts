@@ -189,7 +189,14 @@ export async function handleReminderReply(db: Db, input: { organizationId: strin
   const appointment = candidates
     .filter(item => item.reminder_sent_at)
     .sort((a, b) => (b.reminder_sent_at ?? '').localeCompare(a.reminder_sent_at ?? ''))[0] ?? candidates[0] ?? null;
-  if (found.error || !appointment) return { handled: false };
+  if (found.error || !appointment) {
+    // Texto reconhecido ("remarcar", "1"...) mas nenhum agendamento bateu — sem isto, esse caminho
+    // falha calado e a mensagem segue pra IA sem deixar pista nenhuma no log.
+    console.info('[Agenda] resposta parecia lembrete mas não achou agendamento', {
+      organizationId: input.organizationId, contactId: input.contactId, reply, error: found.error?.message,
+    });
+    return { handled: false };
+  }
 
   const { data: org } = await db.from('organizations').select('timezone').eq('id', input.organizationId).maybeSingle();
   const timeZone = (org as { timezone?: string | null } | null)?.timezone || DEFAULT_TIME_ZONE;

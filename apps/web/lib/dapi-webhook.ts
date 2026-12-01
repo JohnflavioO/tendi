@@ -115,13 +115,29 @@ async function findConnection(db: Db, sessionId: string) {
   return must<{ id: string; organization_id: string; settings: Json | null; status: string }>(result, 'channel_connections');
 }
 
+/**
+ * Celular brasileiro tem o nono dígito ambíguo: o mesmo número físico pode chegar como
+ * "+5585999990000" (WhatsApp Web/QR) ou "+558599990000" (API oficial da Meta, ou o que a pessoa
+ * digitou num formulário), dependendo da origem. Sem considerar as duas formas, o mesmo cliente
+ * vira dois contatos diferentes — e o agendamento feito por um deles fica "invisível" pro outro.
+ */
+function brPhoneVariants(phone: string): string[] {
+  const match = /^\+55(\d{2})(\d{8,9})$/.exec(phone);
+  if (!match) return [phone];
+  const [, area, subscriber] = match as unknown as [string, string, string];
+  if (subscriber.length === 9 && subscriber.startsWith('9')) return [phone, `+55${area}${subscriber.slice(1)}`];
+  if (subscriber.length === 8) return [phone, `+55${area}9${subscriber}`];
+  return [phone];
+}
+
 export async function ensureContact(db: Db, organizationId: string, phone: string, name: string | null): Promise<{ id: string; created: boolean }> {
   const lookup = () =>
     db
       .from('contacts')
       .select('id,full_name')
       .eq('organization_id', organizationId)
-      .eq('phone_e164', phone)
+      .in('phone_e164', brPhoneVariants(phone))
+      .limit(1)
       .maybeSingle();
 
   const existing = must<{ id: string; full_name: string }>(await lookup(), 'contacts.select');
