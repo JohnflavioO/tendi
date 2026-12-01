@@ -5,7 +5,7 @@ type Row = Record<string, any>;
 class FakeDb {
   t: Record<string, Row[]> = {
     channel_connections: [], instagram_comment_automations: [], instagram_automation_replies: [],
-    contacts: [], conversations: [], messages: [], ai_agents: [],
+    contacts: [], conversations: [], messages: [], ai_agents: [], organizations: [], subscription_plans: [],
   };
   n = 0;
   secret = 'page-token-123';
@@ -53,6 +53,8 @@ function seed() {
   const db = new FakeDb();
   db.t.channel_connections.push({ id: 'conn-1', organization_id: 'org-1', channel: 'instagram', provider_account_id: 'ig-1', status: 'connected', settings: { page_id: 'fb-page-1' } });
   db.t.instagram_comment_automations.push({ id: 'auto-1', organization_id: 'org-1', keyword: 'quero', reply_text: 'Aqui está o link!', is_active: true, media_id: null });
+  db.t.organizations.push({ id: 'org-1', plan_code: 'tendi_pro' });
+  db.t.subscription_plans.push({ code: 'tendi_pro', instagram_automation_enabled: true }, { code: 'tendi_start', instagram_automation_enabled: false });
   return db;
 }
 const event = (overrides: Partial<{ pageId: string; commentId: string; commenterId: string; commenterUsername: string | null; text: string; mediaId: string | null }> = {}) => ({
@@ -182,5 +184,23 @@ describe('runCommentAutomation', () => {
     const sendPrivateReply = vi.fn().mockResolvedValue({});
     await runCommentAutomation(db as any, event({ commenterUsername: null }), { sendPrivateReply });
     expect(sendPrivateReply).toHaveBeenCalledWith('page-token-123', 'fb-page-1', 'comment-1', 'Oi !');
+  });
+
+  it('empresa fora do plano Pro: reconhece sem responder, mesmo com a automação criada e ativa', async () => {
+    const db = seed();
+    db.t.organizations[0]!.plan_code = 'tendi_start';
+    const sendPrivateReply = vi.fn();
+    const result = await runCommentAutomation(db as any, event(), { sendPrivateReply });
+    expect(result).toEqual({ handled: false, reason: 'plan_not_allowed' });
+    expect(sendPrivateReply).not.toHaveBeenCalled();
+  });
+
+  it('empresa sem plano (organização não encontrada ou sem plan_code): também não responde', async () => {
+    const db = seed();
+    db.t.organizations = [];
+    const sendPrivateReply = vi.fn();
+    const result = await runCommentAutomation(db as any, event(), { sendPrivateReply });
+    expect(result).toEqual({ handled: false, reason: 'plan_not_allowed' });
+    expect(sendPrivateReply).not.toHaveBeenCalled();
   });
 });

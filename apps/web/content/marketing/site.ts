@@ -24,6 +24,7 @@ export const features = [
   { id: 'ai', eyebrow: 'INTELIGÊNCIA ARTIFICIAL', title: 'Agente de IA que responde no WhatsApp', description: 'A IA aprende sobre o seu negócio, responde no seu tom, respeita o horário de atendimento e chama um atendente quando precisa.', detail: 'Incluído nos dois planos, com respostas mensais por plano.' },
   { id: 'teams', eyebrow: 'EQUIPE', title: 'Equipe com papéis e permissões', description: 'Convide pessoas por e-mail e defina quem é dono, administrador, supervisor ou atendente. Cada um vê só o que precisa.', detail: 'Setores para organizar a operação.' },
   { id: 'billing', eyebrow: 'AUTOMAÇÃO', title: '2ª via de boleto pela IA', description: 'No TendiDesk Pro, o cliente pede o boleto pelo chat e a Duda envia a linha digitável e o PDF na hora, sem ninguém da equipe parar o que está fazendo.', detail: 'Conecta com Asaas, Pagar.me ou Vindi.' },
+  { id: 'instagram-automation', eyebrow: 'INSTAGRAM', title: 'Comente e receba no direct, automático', description: 'No TendiDesk Pro, quem comenta a palavra-chave numa publicação do Instagram recebe a resposta na hora, direto no direct — sem precisar de equipe.', detail: 'Vale para qualquer publicação ou só para uma específica, com resposta pública opcional no próprio comentário.' },
   { id: 'integrations', eyebrow: 'CONECTIVIDADE', title: 'Integrações conforme sua operação', description: 'Planeje conexões com ferramentas e serviços usados pela sua empresa.', detail: 'Integrações adicionais têm configuração e valores próprios.' },
 ] as const;
 
