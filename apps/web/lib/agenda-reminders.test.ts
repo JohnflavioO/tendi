@@ -72,8 +72,11 @@ describe('resposta do cliente', () => {
   it.each(['1', 'Sim', 'SIM!', 'confirmo', 'Confirmado ✅', 'ok', 'Pode confirmar', 'Tá confirmado', 'beleza', '👍', '👍🏽', ' 1 '])('entende "%s" como confirmação', text => {
     expect(parseReminderReply(text)).toBe('confirm');
   });
-  it.each(['2', 'Não', 'nao vou poder', 'Preciso remarcar', 'quero desmarcar', 'cancelar', 'Não posso ir', 'reagendar'])('entende "%s" como pedido de remarcação', text => {
+  it.each(['2', 'Não', 'nao vou poder', 'Preciso remarcar', 'Não posso ir', 'reagendar'])('entende "%s" como pedido de remarcação', text => {
     expect(parseReminderReply(text)).toBe('reschedule');
+  });
+  it.each(['cancelar', 'Cancela', 'quero desmarcar', 'preciso cancelar'])('entende "%s" como pedido de cancelamento', text => {
+    expect(parseReminderReply(text)).toBe('cancel');
   });
   it.each([
     '', null, undefined, '3', 'oi', 'qual o endereço?', 'sim, mas posso chegar 10 minutos atrasado?',

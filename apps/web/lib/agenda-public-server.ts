@@ -1,8 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {
-  DEFAULT_TIME_ZONE, SLOT_STEP_MINUTES, dayRange, formatMinutes, freeSlots, isBlockingStatus, localParts,
-  normalizePhone, weekdayOf, zonedToUtc, type Interval,
-} from './agenda';
+import { DEFAULT_TIME_ZONE, formatMinutes, normalizePhone, zonedToUtc } from './agenda';
+import { listAvailableSlots } from './agenda-slots-server';
 import { ensureContact, ensureConversation } from './dapi-webhook';
 import { connectedSession, sendSystemMessage, type SendFn } from './agenda-reminders-server';
 import { ACCESS_COLUMNS, isOrganizationBlocked, type TrialOrganization } from './trial';
@@ -61,39 +59,16 @@ export async function loadPublicAgenda(admin: Db, slug: string): Promise<PublicA
   };
 }
 
-/** "2026-11-30" cabe na janela de dias que a empresa permite marcar (hoje até hoje + windowDays)? */
-function withinBookingWindow(day: string, timeZone: string, windowDays: number, now: Date): boolean {
-  const today = localParts(now, timeZone).day;
-  const from = zonedToUtc(today, 0, timeZone);
-  const to = zonedToUtc(day, 0, timeZone);
-  const diffDays = Math.round((to.getTime() - from.getTime()) / (24 * 60 * 60 * 1000));
-  return diffDays >= 0 && diffDays <= windowDays;
-}
-
 /** Vagas livres (minutos do dia, hora local) de um profissional para um serviço, num dia. */
 export async function listPublicSlots(admin: Db, organization: PublicAgendaOrganization, input: {
   professionalId: string; durationMinutes: number; day: string; now?: Date;
 }): Promise<number[]> {
-  const now = input.now ?? new Date();
-  if (!withinBookingWindow(input.day, organization.timezone, organization.settings.windowDays, now)) return [];
-
-  const weekday = weekdayOf(input.day);
-  const [hourRows, appointmentRows] = await Promise.all([
-    admin.from('agenda_hours').select('starts,ends').eq('professional_id', input.professionalId).eq('weekday', weekday),
-    admin.from('appointments').select('starts_at,ends_at,status')
-      .eq('organization_id', organization.id).eq('professional_id', input.professionalId)
-      .gte('starts_at', dayRange(input.day, organization.timezone).from.toISOString())
-      .lt('starts_at', dayRange(input.day, organization.timezone).to.toISOString()),
-  ]);
-  const hours: Interval[] = ((hourRows.data ?? []) as Array<{ starts: string; ends: string }>)
-    .map(row => ({ start: Number(row.starts.slice(0, 2)) * 60 + Number(row.starts.slice(3, 5)), end: Number(row.ends.slice(0, 2)) * 60 + Number(row.ends.slice(3, 5)) }));
-  const busy: Interval[] = ((appointmentRows.data ?? []) as Array<{ starts_at: string; ends_at: string; status: string }>)
-    .filter(row => isBlockingStatus(row.status))
-    .map(row => ({ start: localParts(row.starts_at, organization.timezone).minutes, end: localParts(row.ends_at, organization.timezone).minutes }));
-
-  const todayLocal = localParts(now, organization.timezone);
-  const earliest = input.day === todayLocal.day ? todayLocal.minutes + organization.settings.minNoticeMinutes : undefined;
-  return freeSlots({ hours, busy, duration: input.durationMinutes, step: SLOT_STEP_MINUTES, earliest });
+  return listAvailableSlots(admin, {
+    organizationId: organization.id, timeZone: organization.timezone, professionalId: input.professionalId,
+    durationMinutes: input.durationMinutes, day: input.day,
+    windowDays: organization.settings.windowDays, minNoticeMinutes: organization.settings.minNoticeMinutes,
+    now: input.now,
+  });
 }
 
 /** Marca o contato como vindo do Agendar, pra aparecer no segmento de marketing de Contatos. */

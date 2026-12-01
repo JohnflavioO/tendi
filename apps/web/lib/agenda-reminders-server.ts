@@ -1,9 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { DEFAULT_TIME_ZONE, formatMinutes, localParts } from './agenda';
+import { DEFAULT_TIME_ZONE, formatMinutes, localParts, shiftDay, zonedToUtc } from './agenda';
 import {
-  CONFIRMED_REPLY, RESCHEDULE_REPLY, normalizeReminderSettings, parseReminderReply, reminderDayLabel,
-  reminderTiming, reminderVars, renderReminder,
+  CANCELLED_REPLY, CONFIRMED_REPLY, RESCHEDULED_REPLY, RESCHEDULE_REPLY, RESCHEDULE_TAKEN_REPLY,
+  normalizeReminderSettings, parseReminderReply, reminderDayLabel, reminderTiming, reminderVars, renderReminder,
 } from './agenda-reminders';
+import { listAvailableSlots } from './agenda-slots-server';
 import { DAPI_PROVIDER, ensureContact, ensureConversation } from './dapi-webhook';
 import { isOrganizationBlocked } from './trial';
 
@@ -162,7 +163,122 @@ export async function runAgendaReminders(db: Db, deps: { send: SendFn; now?: () 
   return result;
 }
 
-export type ReplyOutcome = { handled: boolean; action?: 'confirmed' | 'reschedule'; appointmentId?: string };
+export type ReplyOutcome = {
+  handled: boolean;
+  action?: 'confirmed' | 'cancelled' | 'reschedule' | 'reschedule_offered' | 'rescheduled';
+  appointmentId?: string;
+};
+
+type RescheduleOption = { day: string; startMinutes: number };
+
+/** Até onde a remarcação automática procura vaga, e quantas opções ela oferece de uma vez. */
+const RESCHEDULE_WINDOW_DAYS = 14;
+const RESCHEDULE_MIN_NOTICE_MINUTES = 60;
+const RESCHEDULE_OFFER_COUNT = 2;
+
+/** Primeiras vagas livres do mesmo profissional, varrendo os próximos dias a partir de hoje. */
+async function findRescheduleOptions(db: Db, input: { organizationId: string; timeZone: string; professionalId: string; durationMinutes: number; now: Date }): Promise<RescheduleOption[]> {
+  const options: RescheduleOption[] = [];
+  const today = localParts(input.now, input.timeZone).day;
+  for (let offset = 0; offset <= RESCHEDULE_WINDOW_DAYS && options.length < RESCHEDULE_OFFER_COUNT; offset += 1) {
+    const day = shiftDay(today, offset);
+    const minutes = await listAvailableSlots(db, {
+      organizationId: input.organizationId, timeZone: input.timeZone, professionalId: input.professionalId,
+      durationMinutes: input.durationMinutes, day, windowDays: RESCHEDULE_WINDOW_DAYS, minNoticeMinutes: RESCHEDULE_MIN_NOTICE_MINUTES, now: input.now,
+    });
+    for (const startMinutes of minutes) {
+      options.push({ day, startMinutes });
+      if (options.length >= RESCHEDULE_OFFER_COUNT) break;
+    }
+  }
+  return options;
+}
+
+const formatSlotOption = (option: RescheduleOption, now: Date, timeZone: string): string =>
+  `${reminderDayLabel(zonedToUtc(option.day, option.startMinutes, timeZone), now, timeZone)} às ${formatMinutes(option.startMinutes)}`;
+
+type HandoffAppointment = { id: string; customer_phone: string | null; starts_at: string };
+
+/** Remarcação que a automação não resolveu sozinha: avisa a equipe com uma nota interna e tira a IA da conversa. */
+async function notifyHumanHandoff(
+  db: Db, input: { organizationId: string; conversationId: string }, appointment: HandoffAppointment,
+  timeZone: string, now: () => Date, send: SendFn, customerText: string,
+): Promise<void> {
+  const day = reminderDayLabel(appointment.starts_at, now(), timeZone);
+  const hour = formatMinutes(localParts(appointment.starts_at, timeZone).minutes);
+  await db.from('messages').insert({
+    organization_id: input.organizationId,
+    conversation_id: input.conversationId,
+    direction: 'internal',
+    message_type: 'system',
+    body: `O cliente pediu para remarcar o horário de ${day} às ${hour}. O agendamento continua na agenda até alguém remarcar ou cancelar.`,
+    delivery_status: 'sent',
+    payload: { source: 'agenda', kind: 'reschedule_request', appointment_id: appointment.id },
+  });
+  await db.from('conversations').update({ status: 'open', ai_mode: 'handoff' }).eq('id', input.conversationId).eq('ai_mode', 'on');
+
+  const sessionId = await connectedSession(db, input.organizationId);
+  if (sessionId && appointment.customer_phone) {
+    await sendSystemMessage(db, { organizationId: input.organizationId, sessionId, conversationId: input.conversationId, phone: appointment.customer_phone, text: customerText, kind: 'reminder_reschedule', appointmentId: appointment.id }, send);
+  }
+}
+
+type PendingAppointment = { id: string; customer_phone: string | null; starts_at: string; ends_at: string; reschedule_options: RescheduleOption[] | null };
+
+/**
+ * Resposta a uma oferta de novo horário já enviada ("1" ou "2" escolhendo a opção). Tem prioridade
+ * sobre a leitura genérica de "1"/"2" como confirmar/remarcar, porque nesse momento o número se
+ * refere à opção da lista, não ao lembrete original.
+ */
+async function applyRescheduleChoice(db: Db, input: { organizationId: string; contactId: string; conversationId: string; text: string | null }, now: () => Date, send: SendFn): Promise<ReplyOutcome | null> {
+  const pending = await db.from('appointments')
+    .select('id,customer_phone,starts_at,ends_at,reschedule_options')
+    .eq('organization_id', input.organizationId).eq('contact_id', input.contactId)
+    .in('status', ['scheduled', 'confirmed']).eq('reminder_reply', 'reschedule_offered')
+    .order('starts_at').limit(1);
+  const appointment = ((pending.data ?? []) as PendingAppointment[])[0] ?? null;
+  if (pending.error || !appointment) return null;
+
+  const { data: org } = await db.from('organizations').select('timezone').eq('id', input.organizationId).maybeSingle();
+  const timeZone = (org as { timezone?: string | null } | null)?.timezone || DEFAULT_TIME_ZONE;
+
+  const options = Array.isArray(appointment.reschedule_options) ? appointment.reschedule_options : [];
+  const raw = (input.text ?? '').trim();
+  const index = raw === '1' ? 0 : raw === '2' ? 1 : -1;
+  const chosen = index >= 0 ? options[index] : undefined;
+
+  if (!chosen) {
+    // Não escolheu uma das opções (mandou outra coisa): a equipe assume, como quando não há vaga livre.
+    await db.from('appointments').update({ reminder_reply: 'reschedule', reschedule_options: null }).eq('id', appointment.id).eq('reminder_reply', 'reschedule_offered');
+    await notifyHumanHandoff(db, input, appointment, timeZone, now, send, RESCHEDULE_REPLY);
+    return { handled: true, action: 'reschedule', appointmentId: appointment.id };
+  }
+
+  const startsAt = zonedToUtc(chosen.day, chosen.startMinutes, timeZone);
+  const durationMs = Date.parse(appointment.ends_at) - Date.parse(appointment.starts_at);
+  const endsAt = new Date(startsAt.getTime() + durationMs);
+  // Trava contra escolha duplicada e contra o horário ter sido ocupado entre a oferta e a resposta
+  // (o índice exclusivo do banco barra dois agendamentos do mesmo profissional no mesmo instante).
+  const updated = await db.from('appointments').update({
+    starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString(), status: 'scheduled',
+    reminder_reply: null, reminder_sent_at: null, reminder_status: null, reminder_error: null,
+    reschedule_options: null, reschedule_requested_at: null,
+  }).eq('id', appointment.id).eq('reminder_reply', 'reschedule_offered').select('id');
+  if (updated.error || !Array.isArray(updated.data) || updated.data.length === 0) {
+    await db.from('appointments').update({ reminder_reply: 'reschedule', reschedule_options: null }).eq('id', appointment.id).eq('reminder_reply', 'reschedule_offered');
+    await notifyHumanHandoff(db, input, appointment, timeZone, now, send, RESCHEDULE_TAKEN_REPLY);
+    return { handled: true, action: 'reschedule', appointmentId: appointment.id };
+  }
+
+  const day = reminderDayLabel(startsAt, now(), timeZone);
+  const hour = formatMinutes(chosen.startMinutes);
+  const sessionId = await connectedSession(db, input.organizationId);
+  if (sessionId && appointment.customer_phone) {
+    const text = RESCHEDULED_REPLY.replace('{dia}', day).replace('{hora}', hour);
+    await sendSystemMessage(db, { organizationId: input.organizationId, sessionId, conversationId: input.conversationId, phone: appointment.customer_phone, text, kind: 'reminder_rescheduled', appointmentId: appointment.id }, send);
+  }
+  return { handled: true, action: 'rescheduled', appointmentId: appointment.id };
+}
 
 /**
  * Mensagem nova do cliente: se for uma resposta curta ("1", "confirmo", "2", "preciso remarcar",
@@ -173,19 +289,23 @@ export type ReplyOutcome = { handled: boolean; action?: 'confirmed' | 'reschedul
  * atendimento seguir normal (IA ou equipe).
  */
 export async function handleReminderReply(db: Db, input: { organizationId: string; contactId: string; conversationId: string; text: string | null }, deps: { send: SendFn; now?: () => Date }): Promise<ReplyOutcome> {
+  const now = deps.now ?? (() => new Date());
+
+  const choice = await applyRescheduleChoice(db, input, now, deps.send);
+  if (choice) return choice;
+
   const reply = parseReminderReply(input.text);
   if (!reply) return { handled: false };
-  const now = deps.now ?? (() => new Date());
 
   // Se o cliente tiver mais de um agendamento pendente, a resposta deve valer pro que o lembrete
   // mais recente se referia — não necessariamente pro mais próximo no tempo.
   const found = await db.from('appointments')
-    .select('id,customer_phone,starts_at,reminder_sent_at')
+    .select('id,customer_phone,professional_id,starts_at,ends_at,reminder_sent_at')
     .eq('organization_id', input.organizationId).eq('contact_id', input.contactId)
     .in('status', ['scheduled', 'confirmed']).is('reminder_reply', null)
     .gt('starts_at', now().toISOString())
     .order('starts_at').limit(5);
-  const candidates = (found.data ?? []) as Array<{ id: string; customer_phone: string | null; starts_at: string; reminder_sent_at: string | null }>;
+  const candidates = (found.data ?? []) as Array<{ id: string; customer_phone: string | null; professional_id: string; starts_at: string; ends_at: string; reminder_sent_at: string | null }>;
   const appointment = candidates
     .filter(item => item.reminder_sent_at)
     .sort((a, b) => (b.reminder_sent_at ?? '').localeCompare(a.reminder_sent_at ?? ''))[0] ?? candidates[0] ?? null;
@@ -200,34 +320,49 @@ export async function handleReminderReply(db: Db, input: { organizationId: strin
 
   const { data: org } = await db.from('organizations').select('timezone').eq('id', input.organizationId).maybeSingle();
   const timeZone = (org as { timezone?: string | null } | null)?.timezone || DEFAULT_TIME_ZONE;
-
-  // Trava contra duas respostas simultâneas: só a primeira atualização vale.
-  const patch = reply === 'confirm'
-    ? { status: 'confirmed', confirmed_at: now().toISOString(), reminder_reply: 'confirmed' }
-    : { reminder_reply: 'reschedule', reschedule_requested_at: now().toISOString() };
-  const updated = await db.from('appointments').update(patch).eq('id', appointment.id).in('status', ['scheduled', 'confirmed']).is('reminder_reply', null).select('id');
-  if (updated.error || !Array.isArray(updated.data) || updated.data.length === 0) return { handled: false };
-
   const day = reminderDayLabel(appointment.starts_at, now(), timeZone);
   const hour = formatMinutes(localParts(appointment.starts_at, timeZone).minutes);
-  if (reply === 'reschedule') {
-    // Pedido de remarcação precisa de gente: avisa a equipe com uma nota interna e tira a IA da conversa.
-    await db.from('messages').insert({
-      organization_id: input.organizationId,
-      conversation_id: input.conversationId,
-      direction: 'internal',
-      message_type: 'system',
-      body: `O cliente pediu para remarcar o horário de ${day} às ${hour}. O agendamento continua na agenda até alguém remarcar ou cancelar.`,
-      delivery_status: 'sent',
-      payload: { source: 'agenda', kind: 'reschedule_request', appointment_id: appointment.id },
-    });
-    await db.from('conversations').update({ status: 'open', ai_mode: 'handoff' }).eq('id', input.conversationId).eq('ai_mode', 'on');
+
+  if (reply === 'confirm' || reply === 'cancel') {
+    const patch = reply === 'confirm'
+      ? { status: 'confirmed', confirmed_at: now().toISOString(), reminder_reply: 'confirmed' }
+      : { status: 'cancelled', cancelled_at: now().toISOString(), reminder_reply: 'cancelled' };
+    // Trava contra duas respostas simultâneas: só a primeira atualização vale.
+    const updated = await db.from('appointments').update(patch).eq('id', appointment.id).in('status', ['scheduled', 'confirmed']).is('reminder_reply', null).select('id');
+    if (updated.error || !Array.isArray(updated.data) || updated.data.length === 0) return { handled: false };
+
+    const sessionId = await connectedSession(db, input.organizationId);
+    if (sessionId && appointment.customer_phone) {
+      const text = (reply === 'confirm' ? CONFIRMED_REPLY : CANCELLED_REPLY).replace('{dia}', day).replace('{hora}', hour);
+      await sendSystemMessage(db, { organizationId: input.organizationId, sessionId, conversationId: input.conversationId, phone: appointment.customer_phone, text, kind: reply === 'confirm' ? 'reminder_confirmed' : 'reminder_cancelled', appointmentId: appointment.id }, deps.send);
+    }
+    return { handled: true, action: reply === 'confirm' ? 'confirmed' : 'cancelled', appointmentId: appointment.id };
   }
 
-  const sessionId = await connectedSession(db, input.organizationId);
-  if (sessionId && appointment.customer_phone) {
-    const text = reply === 'confirm' ? CONFIRMED_REPLY.replace('{dia}', day).replace('{hora}', hour) : RESCHEDULE_REPLY;
-    await sendSystemMessage(db, { organizationId: input.organizationId, sessionId, conversationId: input.conversationId, phone: appointment.customer_phone, text, kind: reply === 'confirm' ? 'reminder_confirmed' : 'reminder_reschedule', appointmentId: appointment.id }, deps.send);
+  // reply === 'reschedule': tenta oferecer horários livres do mesmo profissional antes de chamar a equipe.
+  const durationMinutes = Math.max(5, Math.round((Date.parse(appointment.ends_at) - Date.parse(appointment.starts_at)) / 60_000));
+  const options = await findRescheduleOptions(db, { organizationId: input.organizationId, timeZone, professionalId: appointment.professional_id, durationMinutes, now: now() });
+
+  if (options.length > 0) {
+    const claim = await db.from('appointments')
+      .update({ reminder_reply: 'reschedule_offered', reschedule_requested_at: now().toISOString(), reschedule_options: options })
+      .eq('id', appointment.id).in('status', ['scheduled', 'confirmed']).is('reminder_reply', null).select('id');
+    if (claim.error || !Array.isArray(claim.data) || claim.data.length === 0) return { handled: false };
+
+    const sessionId = await connectedSession(db, input.organizationId);
+    if (sessionId && appointment.customer_phone) {
+      const lines = options.map((option, index) => `${index + 1}) ${formatSlotOption(option, now(), timeZone)}`).join('\n');
+      const text = `Temos estes horários pra remarcar:\n${lines}\n\nResponda com o número da opção que preferir.`;
+      await sendSystemMessage(db, { organizationId: input.organizationId, sessionId, conversationId: input.conversationId, phone: appointment.customer_phone, text, kind: 'reminder_reschedule_offer', appointmentId: appointment.id }, deps.send);
+    }
+    return { handled: true, action: 'reschedule_offered', appointmentId: appointment.id };
   }
-  return { handled: true, action: reply === 'confirm' ? 'confirmed' : 'reschedule', appointmentId: appointment.id };
+
+  // Sem vaga livre nos próximos dias: a equipe assume a remarcação, como antes.
+  const claim = await db.from('appointments')
+    .update({ reminder_reply: 'reschedule', reschedule_requested_at: now().toISOString() })
+    .eq('id', appointment.id).in('status', ['scheduled', 'confirmed']).is('reminder_reply', null).select('id');
+  if (claim.error || !Array.isArray(claim.data) || claim.data.length === 0) return { handled: false };
+  await notifyHumanHandoff(db, input, appointment, timeZone, now, deps.send, RESCHEDULE_REPLY);
+  return { handled: true, action: 'reschedule', appointmentId: appointment.id };
 }
