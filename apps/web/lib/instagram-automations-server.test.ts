@@ -137,4 +137,30 @@ describe('runCommentAutomation', () => {
     await runCommentAutomation(db as any, event(), { sendPrivateReply });
     expect(sendPrivateReply).toHaveBeenCalledWith('page-token-123', 'fb-page-old', 'comment-1', 'Aqui está o link!');
   });
+
+  it('responde publicamente o comentário quando a automação tem uma resposta pública configurada', async () => {
+    const db = seed();
+    db.t.instagram_comment_automations[0]!.comment_reply_text = 'Enviei no seu direct! 📩';
+    const sendPrivateReply = vi.fn().mockResolvedValue({});
+    const replyToComment = vi.fn().mockResolvedValue({});
+    await runCommentAutomation(db as any, event(), { sendPrivateReply, replyToComment });
+    expect(replyToComment).toHaveBeenCalledWith('page-token-123', 'comment-1', 'Enviei no seu direct! 📩');
+  });
+
+  it('sem resposta pública configurada, não chama replyToComment', async () => {
+    const db = seed();
+    const replyToComment = vi.fn();
+    await runCommentAutomation(db as any, event(), { sendPrivateReply: vi.fn().mockResolvedValue({}), replyToComment });
+    expect(replyToComment).not.toHaveBeenCalled();
+  });
+
+  it('se a resposta pública falhar, a automação continua bem-sucedida (o direct já foi enviado)', async () => {
+    const db = seed();
+    db.t.instagram_comment_automations[0]!.comment_reply_text = 'Enviei no seu direct! 📩';
+    const sendPrivateReply = vi.fn().mockResolvedValue({});
+    const replyToComment = vi.fn().mockRejectedValue(new Error('comentário já apagado'));
+    const result = await runCommentAutomation(db as any, event(), { sendPrivateReply, replyToComment });
+    expect(result).toEqual({ handled: true, automationId: 'auto-1' });
+    expect(sendPrivateReply).toHaveBeenCalledTimes(1);
+  });
 });

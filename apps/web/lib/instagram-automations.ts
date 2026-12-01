@@ -6,6 +6,7 @@
 
 export const MAX_KEYWORD_LENGTH = 60;
 export const MAX_REPLY_LENGTH = 1000;
+export const MAX_COMMENT_REPLY_LENGTH = 500;
 
 const normalize = (value: string) => value
   .toLowerCase()
@@ -16,8 +17,11 @@ const normalize = (value: string) => value
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** media_id nulo = vale para qualquer publicação da empresa; preenchido = só nessa publicação. */
-export type CommentAutomation = { id: string; keyword: string; reply_text: string; is_active: boolean; media_id: string | null };
+/**
+ * media_id nulo = vale para qualquer publicação da empresa; preenchido = só nessa publicação.
+ * comment_reply_text (opcional) = resposta pública no próprio comentário, além do direct.
+ */
+export type CommentAutomation = { id: string; keyword: string; reply_text: string; is_active: boolean; media_id: string | null; comment_reply_text: string | null };
 
 /** O comentário contém a palavra-chave como palavra inteira (não só como pedaço de outra palavra)? */
 export function keywordMatches(commentText: string, keyword: string): boolean {

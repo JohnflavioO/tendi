@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { metaChannelFromObject, parseMetaCommentEvents, parseMetaWebhookBody, verifyMetaSignature } from '@/lib/meta';
-import { getMetaAppSecret, getMetaWebhookVerifyToken, sendInstagramPrivateReply } from '@/lib/meta-client';
+import { getMetaAppSecret, getMetaWebhookVerifyToken, replyToInstagramComment, sendInstagramPrivateReply } from '@/lib/meta-client';
 import { createMetaSender } from '@/lib/meta-send';
 import { processMetaEvent } from '@/lib/meta-webhook';
 import { runCommentAutomation } from '@/lib/instagram-automations-server';
@@ -113,7 +113,7 @@ export async function POST(request: Request) {
   if (channel === 'instagram') {
     for (const event of parseMetaCommentEvents(body)) {
       try {
-        const result = await runCommentAutomation(admin as any, event, { sendPrivateReply: sendInstagramPrivateReply });
+        const result = await runCommentAutomation(admin as any, event, { sendPrivateReply: sendInstagramPrivateReply, replyToComment: replyToInstagramComment });
         if (result.handled) commentsHandled += 1;
         console.info('[Meta webhook][comentário]', { pageId: event.pageId, commentId: event.commentId, handled: result.handled, reason: result.reason });
       } catch (error) {
