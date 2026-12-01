@@ -42,12 +42,13 @@ export async function loadPublicAgenda(admin: Db, slug: string): Promise<PublicA
   const settings = normalizePublicBookingSettings(org.agenda_settings);
   if (!settings.enabled) return null;
 
-  const professionalQuery = (columns: 'id,name,color,avatar_url' | 'id,name,color') => admin.from('agenda_professionals').select(columns)
-    .eq('organization_id', org.id).eq('is_active', true).order('position').order('created_at');
   const [professionalRows, serviceRows] = await Promise.all([
     (async () => {
-      const result = await professionalQuery('id,name,color,avatar_url');
-      return result.error?.code === '42703' ? professionalQuery('id,name,color') : result;
+      const result = await admin.from('agenda_professionals').select('id,name,color,avatar_url')
+        .eq('organization_id', org.id).eq('is_active', true).order('position').order('created_at');
+      if (result.error?.code !== '42703') return result;
+      return admin.from('agenda_professionals').select('id,name,color')
+        .eq('organization_id', org.id).eq('is_active', true).order('position').order('created_at');
     })(),
     admin.from('agenda_services').select('id,name,duration_minutes,price_cents').eq('organization_id', org.id).eq('is_active', true).order('name'),
   ]);
