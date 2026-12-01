@@ -99,7 +99,7 @@ export function reminderTiming(input: { startsAt: Date | string; now: Date; hour
   return local >= QUIET_END_MINUTES && local < QUIET_START_MINUTES ? 'send' : 'wait';
 }
 
-export type ReminderReply = 'confirm' | 'reschedule';
+export type ReminderReply = 'confirm' | 'cancel' | 'reschedule';
 
 const normalizeText = (value: string) => value
   .toLowerCase()
@@ -113,9 +113,12 @@ const CONFIRM = new Set([
   'sim confirmado', 'estarei la', 'vou sim', 'vou', 'pode ser', 'combinado', 'fechado', 'certo', 'beleza', 'blz', 'ta confirmado',
   'esta confirmado', 'confirmadissimo', 'ok confirmado', 'sim pode confirmar', 'tudo certo',
 ]);
+/** Pedido direto de cancelamento (não só remarcar): a agenda cancela na hora, sem precisar de gente. */
+const CANCEL = new Set([
+  'desmarcar', 'desmarca', 'quero desmarcar', 'preciso desmarcar', 'cancelar', 'cancela', 'quero cancelar', 'preciso cancelar',
+]);
 const RESCHEDULE = new Set([
-  '2', 'nao', 'n', 'remarcar', 'remarca', 'quero remarcar', 'preciso remarcar', 'desmarcar', 'desmarca', 'quero desmarcar',
-  'preciso desmarcar', 'cancelar', 'cancela', 'quero cancelar', 'preciso cancelar', 'nao vou', 'nao posso', 'nao vou poder',
+  '2', 'nao', 'n', 'remarcar', 'remarca', 'quero remarcar', 'preciso remarcar', 'nao vou', 'nao posso', 'nao vou poder',
   'nao consigo', 'nao vou conseguir', 'nao posso ir', 'nao vou conseguir ir', 'outro horario', 'outro dia', 'mudar horario',
   'trocar horario', 'reagendar', 'quero reagendar', 'preciso reagendar',
 ]);
@@ -131,9 +134,14 @@ export function parseReminderReply(text: string | null | undefined): ReminderRep
   const clean = normalizeText(raw);
   if (!clean) return null;
   if (CONFIRM.has(clean)) return 'confirm';
+  if (CANCEL.has(clean)) return 'cancel';
   if (RESCHEDULE.has(clean)) return 'reschedule';
   return null;
 }
 
 export const CONFIRMED_REPLY = 'Confirmado! Esperamos você {dia} às {hora}. Qualquer mudança, é só avisar por aqui.';
+export const CANCELLED_REPLY = 'Tudo bem, seu horário de {dia} às {hora} foi cancelado. Se quiser marcar outro, é só chamar por aqui.';
+export const RESCHEDULED_REPLY = 'Prontinho! Seu horário foi remarcado para {dia} às {hora}.';
+/** Nenhum horário livre encontrado, ou o cliente não escolheu uma das opções oferecidas: alguém da equipe assume. */
 export const RESCHEDULE_REPLY = 'Tudo bem! Nossa equipe vai falar com você por aqui para encontrar um novo horário.';
+export const RESCHEDULE_TAKEN_REPLY = 'Esse horário acabou de ser ocupado. Nossa equipe vai falar com você por aqui para encontrar um novo horário.';

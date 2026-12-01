@@ -5,7 +5,7 @@ type Row = Record<string, any>;
 
 /** Banco em memória com o mínimo do construtor de consultas do Supabase usado pelos lembretes. */
 class FakeDb {
-  t: Record<string, Row[]> = { organizations: [], appointments: [], agenda_professionals: [], channel_connections: [], contacts: [], conversations: [], messages: [], ai_agents: [] };
+  t: Record<string, Row[]> = { organizations: [], appointments: [], agenda_professionals: [], agenda_hours: [], channel_connections: [], contacts: [], conversations: [], messages: [], ai_agents: [] };
   n = 0;
   from(table: string) { return new Query(this, table); }
 }
@@ -34,6 +34,7 @@ class Query {
   not(column: string, _op: string, value: any) { this.preds.push(row => (row[column] ?? null) !== value); return this; }
   gt(column: string, value: any) { this.preds.push(row => row[column] > value); return this; }
   gte(column: string, value: any) { this.preds.push(row => row[column] >= value); return this; }
+  lt(column: string, value: any) { this.preds.push(row => row[column] < value); return this; }
   lte(column: string, value: any) { this.preds.push(row => row[column] <= value); return this; }
   in(column: string, values: any[]) { this.preds.push(row => values.includes(row[column])); return this; }
   order(column: string) { this.sort = column; return this; }
@@ -72,9 +73,13 @@ function seed(overrides: { reminders?: Row; org?: Row; connection?: Row | null }
 }
 const appointment = (extra: Row = {}): Row => ({
   id: 'appt-1', organization_id: ORG, professional_id: 'prof-1', contact_id: null, conversation_id: null, customer_name: 'João Pedro',
-  customer_phone: '+5585999990000', service_name: 'Corte', starts_at: '2026-11-14T13:30:00Z', status: 'scheduled',
+  customer_phone: '+5585999990000', service_name: 'Corte', starts_at: '2026-11-14T13:30:00Z', ends_at: '2026-11-14T14:00:00Z', status: 'scheduled',
   reminder_sent_at: null, reminder_status: null, reminder_reply: null, ...extra,
 });
+/** Horário de atendimento (09:00-18:00) do profissional todos os dias, para a remarcação automática achar vaga. */
+function openAllWeek(db: FakeDb, professionalId = 'prof-1') {
+  for (let weekday = 0; weekday <= 6; weekday += 1) db.t.agenda_hours.push({ professional_id: professionalId, weekday, starts: '09:00', ends: '18:00' });
+}
 
 describe('envio dos lembretes', () => {
   it('envia uma vez, registra no Inbox e marca o agendamento', async () => {
@@ -222,12 +227,56 @@ describe('resposta do cliente ao lembrete', () => {
     expect(outcome).toEqual({ handled: true, action: 'confirmed', appointmentId: 'appt-1' });
   });
 
-  it('trata "cancelar" como pedido de remarcação/cancelamento, não deixando a IA responder', async () => {
+  it('"cancelar" cancela o agendamento na hora, sem precisar de gente', async () => {
     const db = reminded();
     const send = vi.fn().mockResolvedValue({});
     const outcome = await handleReminderReply(db as any, input('cancelar'), { send, now: () => NOW });
-    expect(outcome).toMatchObject({ handled: true, action: 'reschedule' });
+    expect(outcome).toEqual({ handled: true, action: 'cancelled', appointmentId: 'appt-1' });
+    expect(db.t.appointments[0]).toMatchObject({ status: 'cancelled', reminder_reply: 'cancelled' });
+    expect(db.t.appointments[0]!.cancelled_at).toBeTruthy();
+    expect(send.mock.calls[0]![1].text).toBe('Tudo bem, seu horário de amanhã às 10:30 foi cancelado. Se quiser marcar outro, é só chamar por aqui.');
+    // Cancelamento é totalmente automático: a IA continua ligada, ninguém precisa entrar na conversa.
+    expect(db.t.conversations[0]!.ai_mode).toBe('on');
+  });
+
+  it('"remarcar" com vaga livre oferece horários e a escolha move o agendamento', async () => {
+    const db = reminded();
+    openAllWeek(db);
+    const send = vi.fn().mockResolvedValue({});
+
+    const offer = await handleReminderReply(db as any, input('remarcar'), { send, now: () => NOW });
+    expect(offer).toEqual({ handled: true, action: 'reschedule_offered', appointmentId: 'appt-1' });
+    const offered = db.t.appointments[0]!;
+    expect(offered.reminder_reply).toBe('reschedule_offered');
+    expect(offered.reschedule_options).toHaveLength(2);
+    expect(offered.status).toBe('scheduled');
+    const offerText: string = send.mock.calls[0]![1].text;
+    expect(offerText).toContain('1)');
+    expect(offerText).toContain('2)');
+    // A IA não é desligada: a escolha ("1"/"2") precisa continuar caindo direto na agenda, não na IA.
+    expect(db.t.conversations[0]!.ai_mode).toBe('on');
+
+    const choice = await handleReminderReply(db as any, input('1'), { send, now: () => NOW });
+    expect(choice).toEqual({ handled: true, action: 'rescheduled', appointmentId: 'appt-1' });
+    const rescheduled = db.t.appointments[0]!;
+    expect(rescheduled.reminder_reply).toBeNull();
+    expect(rescheduled.reschedule_options).toBeNull();
+    expect(rescheduled.status).toBe('scheduled');
+    expect(rescheduled.starts_at).not.toBe('2026-11-14T13:30:00Z');
+    expect(send.mock.calls[1]![1].text).toMatch(/^Prontinho! Seu horário foi remarcado para/);
+  });
+
+  it('escolha inválida da oferta de remarcação chama a equipe', async () => {
+    const db = reminded();
+    openAllWeek(db);
+    const send = vi.fn().mockResolvedValue({});
+    await handleReminderReply(db as any, input('remarcar'), { send, now: () => NOW });
+
+    const outcome = await handleReminderReply(db as any, input('não quero nenhum desses'), { send, now: () => NOW });
+    expect(outcome).toEqual({ handled: true, action: 'reschedule', appointmentId: 'appt-1' });
+    expect(db.t.appointments[0]).toMatchObject({ reminder_reply: 'reschedule', reschedule_options: null });
     expect(db.t.conversations[0]).toMatchObject({ ai_mode: 'handoff' });
+    expect(send.mock.calls[1]![1].text).toContain('Nossa equipe vai falar com você');
   });
 
   it('não trata "1" sem agendamento ativo e futuro', async () => {
