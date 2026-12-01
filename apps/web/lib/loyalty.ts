@@ -23,8 +23,7 @@ export function normalizeLoyaltySettings(agendaSettings: unknown): LoyaltySettin
   const servicePoints = isRecord(raw.servicePoints)
     ? Object.fromEntries(Object.entries(raw.servicePoints).filter((entry): entry is [string, number] => {
       const [id, points] = entry;
-      return
-      /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) &&
+      return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) &&
       typeof points === 'number' && Number.isInteger(points) && points >= 0 && points <= MAX_SERVICE_POINTS;
     }))
     : {};
