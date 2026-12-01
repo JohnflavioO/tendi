@@ -25,6 +25,7 @@ class Query {
   update(patch: Row) { this.mode = 'update'; this.payload = patch; return this; }
   eq(column: string, value: any) { this.preds.push(row => row[column] === value); return this; }
   neq(column: string, value: any) { this.preds.push(row => row[column] !== value); return this; }
+  in(column: string, values: any[]) { this.preds.push(row => values.includes(row[column])); return this; }
   gt(column: string, value: any) { this.preds.push(row => row[column] > value); return this; }
   gte(column: string, value: any) { this.preds.push(row => row[column] >= value); return this; }
   lt(column: string, value: any) { this.preds.push(row => row[column] < value); return this; }
