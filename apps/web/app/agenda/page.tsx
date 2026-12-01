@@ -159,7 +159,7 @@ export default function AgendaPage() {
     : undefined;
 
   return (
-    <WorkspaceShell title="Agendar" description="Horários marcados, confirmações e o movimento do dia" actions={actions}>
+    <WorkspaceShell title={tab === 'day' ? 'Agenda' : 'Configurações da agenda'} description={tab === 'day' ? 'Horários marcados, confirmações e o movimento do dia' : 'Gerencie horários de atendimento, serviços e agendamento online'} actions={actions}>
       {loading ? (
         <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 size={16} className="animate-spin" />Carregando agenda…</p>
       ) : !organization ? (
@@ -167,10 +167,10 @@ export default function AgendaPage() {
       ) : (
         <div className="min-w-0 space-y-5">
           <div className="flex min-w-0 flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-            <div className="td-tabs flex w-full sm:w-auto">
-              <button type="button" onClick={() => setTab('day')} aria-pressed={tab === 'day'} className={`td-tab min-h-11 flex-1 justify-center sm:flex-none ${tab === 'day' ? 'td-tab-active' : ''}`}><CalendarDays size={14} />Dia</button>
-              <button type="button" onClick={() => setTab('settings')} aria-pressed={tab === 'settings'} className={`td-tab min-h-11 flex-1 justify-center sm:flex-none ${tab === 'settings' ? 'td-tab-active' : ''}`}><Settings2 size={14} />Configurar</button>
-            </div>
+            <nav aria-label="Navegação do Agendar" className="td-tabs flex w-full sm:w-auto">
+              <button type="button" onClick={() => setTab('day')} aria-pressed={tab === 'day'} className={`td-tab min-h-11 flex-1 justify-center sm:flex-none ${tab === 'day' ? 'td-tab-active' : ''}`}><CalendarDays size={14} />Agenda</button>
+              <button type="button" onClick={() => setTab('settings')} aria-pressed={tab === 'settings'} className={`td-tab min-h-11 flex-1 justify-center sm:flex-none ${tab === 'settings' ? 'td-tab-active' : ''}`}><Settings2 size={14} />Configurações</button>
+            </nav>
             {tab === 'day' && (
               <div className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-tendi-line bg-white p-1.5 shadow-card sm:flex-row sm:flex-wrap sm:items-center">
                 <div className="flex min-w-0 items-center gap-1.5">
