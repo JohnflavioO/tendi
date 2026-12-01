@@ -56,7 +56,7 @@ export function messengerDialogUrl(input: { appId: string; redirectUri: string; 
  * A "Configuração de login" do Instagram (config_id) só entrega permissões de Instagram, sem as
  * de Página; sem elas não há como achar a Página ligada à conta, cujo token envia as mensagens.
  */
-export const INSTAGRAM_OAUTH_SCOPES = [...MESSENGER_OAUTH_SCOPES, 'instagram_basic', 'instagram_manage_messages', 'instagram_manage_comments', 'page_read_engagement', 'business_management'];
+export const INSTAGRAM_OAUTH_SCOPES = [...MESSENGER_OAUTH_SCOPES, 'instagram_basic', 'instagram_manage_messages', 'instagram_manage_comments', 'pages_read_engagement', 'business_management'];
 
 /** Login do Instagram: mesma tela do Facebook, pedindo Página + conta do Instagram. */
 export function instagramDialogUrl(input: { appId: string; redirectUri: string; state: string }): string {
