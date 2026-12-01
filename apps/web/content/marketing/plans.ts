@@ -17,6 +17,8 @@ export const planCopy: Record<string, { label: string; description: string; feat
 
 export const fallbackCopy = { label: 'Plano TendiDesk', description: 'Atendimento, CRM e IA em um só lugar.', featured: false };
 
+const instagramAutomation = 'Automação de comentários e mensagens no Direct do Instagram';
+
 const int = (value: number) => value.toLocaleString('pt-BR');
 
 /** Lista "o que está incluído" a partir dos limites do plano. */
@@ -29,6 +31,7 @@ export function planFeatures(plan: PublicPlan): string[] {
     'Agendar com lembrete automático (WhatsApp e push)',
     'Papéis e permissões: dono, administrador, supervisor e atendente',
     ...(plan.maxTeams ? [`Até ${int(plan.maxTeams)} setores`] : []),
+    ...(plan.code === 'tendi_pro' ? [instagramAutomation] : []),
     ...(plan.boleto ? ['2ª via de boleto automática pela IA (Asaas, Pagar.me ou Vindi)'] : []),
   ];
 }
@@ -43,6 +46,7 @@ export function comparisonRows(plans: PublicPlan[]): Array<{ feature: string; va
     { feature: 'CRM com funil de vendas', values: plans.map(() => 'Incluído') },
     { feature: 'Agendar com lembrete (WhatsApp e push)', values: plans.map(() => 'Incluído') },
     { feature: 'Papéis e permissões', values: plans.map(() => 'Incluído') },
+    { feature: 'Automação de comentários e Direct do Instagram', values: plans.map(plan => (plan.code === 'tendi_pro' ? 'Incluída' : 'A partir do Pro')) },
     { feature: 'Segunda via de boleto', values: plans.map(plan => (plan.boleto ? 'Incluída' : 'Não incluída')) },
     { feature: 'Integrações adicionais', values: plans.map(() => 'Sob contratação') },
   ];
