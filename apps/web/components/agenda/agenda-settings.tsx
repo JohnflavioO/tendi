@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Briefcase, EyeOff, Flower2, Loader2, Lock, Pencil, Plus, Scissors, Stethoscope, Users, ListChecks, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -61,6 +61,8 @@ export function AgendaSettings({ organization, professionals, services, hours, c
   const [editingHours, setEditingHours] = useState<{ professionalId: string; days: DayForm[] } | null>(null);
   const [editingService, setEditingService] = useState<{ id: string; name: string; duration: string; price: string } | null>(null);
   const segment: Segment | '' = isSegment(organization.business_segment) ? organization.business_segment : '';
+  const [activeTab, setActiveTab] = useState('agenda-business');
+  useEffect(() => { if (!segment && activeTab !== 'agenda-business') setActiveTab('agenda-business'); }, [segment, activeTab]);
 
   async function run(key: string, action: () => Promise<{ error: { message: string } | null } | void>, success?: string) {
     setBusy(key);
@@ -205,25 +207,26 @@ export function AgendaSettings({ organization, professionals, services, hours, c
 
   return (
     <div className="space-y-5">
-      {segment && (
-        <nav aria-label="Atalhos das configurações da agenda" className="td-card p-3">
-          <ul className="flex flex-wrap gap-2">
-            {sections.map(({ id, label }) => (
-              <li key={id}>
-                <button type="button" className={smallButton} onClick={() => {
-                  const section = document.getElementById(id);
-                  section?.focus({ preventScroll: true });
-                  section?.scrollIntoView({ block: 'start' });
-                }}>{label}</button>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      )}
+      <nav aria-label="Seções das configurações da agenda" className="td-card p-2">
+        <div role="tablist" className="flex flex-wrap gap-1">
+          {sections.map(({ id, label }) => {
+            const disabled = !segment && id !== 'agenda-business';
+            const selected = activeTab === id;
+            return (
+              <button key={id} type="button" role="tab" aria-selected={selected} disabled={disabled}
+                onClick={() => setActiveTab(id)}
+                className={`min-h-11 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                  selected ? 'bg-tendi-teal text-white' : disabled ? 'cursor-not-allowed text-slate-400' : 'text-slate-600 hover:bg-tendi-haze/60'
+                }`}>{label}</button>
+            );
+          })}
+        </div>
+      </nav>
       {!canManage && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">Somente dono, administrador ou supervisor altera a configuração da agenda.</p>}
       {message && <p role={message.ok ? 'status' : 'alert'} className={`rounded-xl px-4 py-3 text-sm ${message.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`}>{message.text}</p>}
 
-      <section id="agenda-business" aria-labelledby="agenda-business-title" tabIndex={-1} className={card}>
+      {activeTab === 'agenda-business' && (
+      <section id="agenda-business" aria-labelledby="agenda-business-title" className={card}>
         <div className="flex items-start gap-3">
           <span className={`td-icon ${segmentIconCls}`}><SegmentIcon size={18} /></span>
           <div>
@@ -242,6 +245,7 @@ export function AgendaSettings({ organization, professionals, services, hours, c
           {segment && SEGMENT_INFO[segment].services.length > 0 && <button type="button" disabled={!canManage || busy === 'preset'} onClick={() => void addPresetServices()} className={smallButton + ' py-2.5'}>Adicionar serviços do modelo</button>}
         </div>
       </section>
+      )}
 
       {!segment && (
         <section className={`${card} flex items-center gap-3 text-sm text-slate-600`}>
@@ -250,8 +254,8 @@ export function AgendaSettings({ organization, professionals, services, hours, c
         </section>
       )}
 
-      {segment && <>
-      <section id="agenda-team" aria-labelledby="agenda-team-title" tabIndex={-1} className={card}>
+      {segment && activeTab === 'agenda-team' && (
+      <section id="agenda-team" aria-labelledby="agenda-team-title" className={card}>
         <div className="flex items-start gap-3">
           <span className={`td-icon ${segmentIconCls}`}><Users size={18} /></span>
           <div>
@@ -347,8 +351,10 @@ export function AgendaSettings({ organization, professionals, services, hours, c
           </div>
         )}
       </section>
+      )}
 
-      <section id="agenda-services" aria-labelledby="agenda-services-title" tabIndex={-1} className={card}>
+      {segment && activeTab === 'agenda-services' && (
+      <section id="agenda-services" aria-labelledby="agenda-services-title" className={card}>
         <div className="flex items-start gap-3">
           <span className={`td-icon ${segmentIconCls}`}><ListChecks size={18} /></span>
           <div>
@@ -413,12 +419,20 @@ export function AgendaSettings({ organization, professionals, services, hours, c
           <button disabled={!canManage || busy === 'service'} className={primaryButton}>{busy === 'service' ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />}Adicionar</button>
         </form>
       </section>
+      )}
 
-      <PublicBookingSettingsCard key={`public-${JSON.stringify(organization.agenda_settings ?? null)}`} organization={organization} canManage={canManageOrganization} customerLabel={customerLabel} onChanged={onChanged} />
-      <ReminderSettingsCard key={JSON.stringify(organization.agenda_settings ?? null)} organization={organization} canManage={canManageOrganization} professionalLabel={professionalLabel} onChanged={onChanged} />
-      <LoyaltySettingsCard services={services} key={`loyalty-${JSON.stringify(organization.agenda_settings ?? null)}`} organization={organization} canManage={canManageOrganization} customerLabel={customerLabel} onChanged={onChanged} />
-      <ScheduledRemindersCard organizationId={organization.id} />
-      </>}
+      {segment && activeTab === 'agenda-online' && (
+        <PublicBookingSettingsCard key={`public-${JSON.stringify(organization.agenda_settings ?? null)}`} organization={organization} canManage={canManageOrganization} customerLabel={customerLabel} onChanged={onChanged} />
+      )}
+      {segment && activeTab === 'agenda-whatsapp' && (
+        <ReminderSettingsCard key={JSON.stringify(organization.agenda_settings ?? null)} organization={organization} canManage={canManageOrganization} professionalLabel={professionalLabel} onChanged={onChanged} />
+      )}
+      {segment && activeTab === 'agenda-loyalty' && (
+        <LoyaltySettingsCard services={services} key={`loyalty-${JSON.stringify(organization.agenda_settings ?? null)}`} organization={organization} canManage={canManageOrganization} customerLabel={customerLabel} onChanged={onChanged} />
+      )}
+      {segment && activeTab === 'agenda-alerts' && (
+        <ScheduledRemindersCard organizationId={organization.id} />
+      )}
     </div>
   );
 }
