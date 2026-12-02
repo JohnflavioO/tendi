@@ -10,7 +10,7 @@ import { WorkspaceShell } from '@/components/workspace-shell';
 import { useWorkspaceRole } from '@/lib/use-workspace-role';
 import { canAccess } from '@/lib/team';
 import {
-  DEFAULT_TIME_ZONE, SEGMENT_INFO, dayRange, daySummary, formatDayLong, formatPrice, isSegment, localParts, shiftDay,
+  DEFAULT_TIME_ZONE, SEGMENT_INFO, dayRange, daySummary, formatDayLong, formatPrice, isSegment, localParts, resolveSegmentLabels, shiftDay,
 } from '@/lib/agenda';
 import { DayGrid } from '@/components/agenda/day-grid';
 import { AppointmentDialog, type AppointmentDraft } from '@/components/agenda/appointment-dialog';
@@ -47,8 +47,9 @@ export default function AgendaPage() {
 
   const timeZone = organization?.timezone || DEFAULT_TIME_ZONE;
   const segment = isSegment(organization?.business_segment) ? organization!.business_segment as keyof typeof SEGMENT_INFO : 'other';
-  const customerLabel = SEGMENT_INFO[segment].customer;
-  const professionalLabel = SEGMENT_INFO[segment].professional;
+  const segmentLabels = resolveSegmentLabels(segment, organization?.agenda_settings);
+  const customerLabel = segmentLabels.customer;
+  const professionalLabel = segmentLabels.professional;
   const SegmentIcon = SEGMENT_ICON[segment] ?? Briefcase;
 
   const loadSetup = useCallback(async (organizationId: string) => {
