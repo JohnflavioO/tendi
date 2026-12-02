@@ -44,14 +44,18 @@ export async function GET(_request: Request, { params }: { params: { contactId: 
 
   let url: string | null = null;
   try {
+    // GET /contacts/{phone}/avatar existe, mas a D-API não documenta o formato da resposta dele.
+    // GET /contacts/{phone} é documentado e sempre traz a foto em data.avatar; business=false pula
+    // a consulta do perfil comercial (até 10s a mais) que não usamos aqui, pra caber no timeout.
     const response = await dapiRequest<unknown>(
-      `/contacts/${phone}/avatar?sessionId=${encodeURIComponent(connection.provider_account_id)}`,
-      { method: 'GET', signal: AbortSignal.timeout(6_000) },
+      `/contacts/${phone}?sessionId=${encodeURIComponent(connection.provider_account_id)}&business=false`,
+      { method: 'GET', signal: AbortSignal.timeout(8_000) },
     );
     url = pickAvatarUrl(response);
+    if (!url) console.info('[Avatar] resposta da D-API sem foto', { contactId: contact.id, response: JSON.stringify(response).slice(0, 300) });
   } catch (error) {
-    // Sem foto pública, privacidade ou falha momentânea: marca a consulta para não repetir a cada abertura.
-    console.info('[Avatar] sem foto', { contactId: contact.id, message: error instanceof Error ? error.message.slice(0, 120) : String(error) });
+    // Falha ao consultar (sessão caiu, timeout, etc.): marca a consulta para não repetir a cada abertura.
+    console.info('[Avatar] falha ao consultar', { contactId: contact.id, message: error instanceof Error ? error.message.slice(0, 120) : String(error) });
   }
   await admin.from('contacts').update({ avatar_url: url, avatar_checked_at: new Date().toISOString() }).eq('id', contact.id);
   return url ? photo(url) : none();

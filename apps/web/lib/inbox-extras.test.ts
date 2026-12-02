@@ -53,6 +53,10 @@ describe('foto de perfil', () => {
     expect(pickAvatarUrl('https://x.com/d.jpg')).toBe('https://x.com/d.jpg');
     expect(pickAvatarUrl({ url: 'javascript:alert(1)' })).toBeNull();
     expect(pickAvatarUrl({ success: true })).toBeNull();
+    // Formato documentado de GET /contacts/{phone}: a foto vem em data.avatar.
+    expect(pickAvatarUrl({ success: true, commandId: 'x', data: { jid: '5511999999999@s.whatsapp.net', phone: '5511999999999', avatar: 'https://media.d-api.cloud/v1/abc.jpg' }, timestamp: '2026-11-05T22:10:00.000Z' })).toBe('https://media.d-api.cloud/v1/abc.jpg');
+    // Contato sem WhatsApp: resposta de sucesso, só sem avatar.
+    expect(pickAvatarUrl({ success: true, data: { phone: '5511999999999', isOnWhatsApp: false } })).toBeNull();
   });
 
   it('reaproveita a foto por alguns dias', () => {
