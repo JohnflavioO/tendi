@@ -10,7 +10,7 @@ import { bookingButtonTextColor, normalizeBookingColors } from '@/lib/agenda-pub
 import { BrandLoader } from '@/components/brand-loader';
 import { SEGMENT_INFO, formatDayLong, formatDuration, formatPrice, isSegment, localParts, shiftDay } from '@/lib/agenda';
 
-type Organization = { name: string; segment: string; logoUrl: string | null; address: string | null; colors?: unknown };
+type Organization = { name: string; segment: string; customerLabel: string; professionalLabel: string; logoUrl: string | null; address: string | null; colors?: unknown };
 type Professional = { id: string; name: string; color: string; avatarUrl?: string | null };
 type Service = { id: string; name: string; durationMinutes: number; priceCents: number | null };
 type Agenda = { organization: Organization; professionals: Professional[]; services: Service[] };
@@ -110,8 +110,8 @@ export default function PublicAgendaPage() {
   }, [step]);
 
   const segment = agenda && isSegment(agenda.organization.segment) ? agenda.organization.segment : 'other';
-  const customerLabel = SEGMENT_INFO[segment].customer;
-  const professionalLabel = SEGMENT_INFO[segment].professional;
+  const customerLabel = agenda?.organization.customerLabel ?? SEGMENT_INFO[segment].customer;
+  const professionalLabel = agenda?.organization.professionalLabel ?? SEGMENT_INFO[segment].professional;
   const SegmentIcon = SEGMENT_ICON[segment] ?? Briefcase;
   const service = useMemo(() => agenda?.services.find(item => item.id === serviceId) ?? null, [agenda, serviceId]);
   const professional = useMemo(() => agenda?.professionals.find(item => item.id === professionalId) ?? null, [agenda, professionalId]);

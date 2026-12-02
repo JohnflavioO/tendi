@@ -253,6 +253,36 @@ export const SEGMENT_INFO: Record<Segment, {
 
 export const isSegment = (value: unknown): value is Segment => typeof value === 'string' && (SEGMENTS as string[]).includes(value);
 
+export const MAX_CUSTOM_SEGMENT_LABEL = 40;
+
+export type CustomSegmentLabels = { label: string; professional: string; customer: string };
+
+/**
+ * Nome personalizado do tipo de negócio (quando o segmento é "Outro"), guardado em
+ * organizations.agenda_settings.customSegment — mesmo padrão de reminders/loyalty. Sem um nome
+ * salvo, "Outro" usa os termos genéricos de SEGMENT_INFO.other.
+ */
+export function normalizeCustomSegment(raw: unknown): CustomSegmentLabels | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const label = typeof obj.label === 'string' ? obj.label.trim().slice(0, MAX_CUSTOM_SEGMENT_LABEL) : '';
+  if (!label) return null;
+  const professional = typeof obj.professional === 'string' && obj.professional.trim() ? obj.professional.trim().slice(0, MAX_CUSTOM_SEGMENT_LABEL) : SEGMENT_INFO.other.professional;
+  const customer = typeof obj.customer === 'string' && obj.customer.trim() ? obj.customer.trim().slice(0, MAX_CUSTOM_SEGMENT_LABEL) : SEGMENT_INFO.other.customer;
+  return { label, professional, customer };
+}
+
+/** Nomes usados na agenda pro segmento: o nome personalizado (quando "Outro" tiver um salvo) ou os do modelo. */
+export function resolveSegmentLabels(segment: Segment, agendaSettings: unknown): CustomSegmentLabels {
+  if (segment === 'other') {
+    const settings = agendaSettings && typeof agendaSettings === 'object' && !Array.isArray(agendaSettings) ? (agendaSettings as Record<string, unknown>) : null;
+    const custom = normalizeCustomSegment(settings?.customSegment);
+    if (custom) return custom;
+  }
+  const info = SEGMENT_INFO[segment];
+  return { label: info.label, professional: info.professional, customer: info.customer };
+}
+
 /** Horário comercial sugerido ao cadastrar um profissional: segunda a sábado, 09:00 às 18:00. */
 export const DEFAULT_WEEK_HOURS: Array<{ weekday: number; starts: string; ends: string }> =
   [1, 2, 3, 4, 5, 6].map(weekday => ({ weekday, starts: '09:00', ends: '18:00' }));

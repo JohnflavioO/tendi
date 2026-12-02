@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { DEFAULT_TIME_ZONE, formatMinutes, normalizePhone, zonedToUtc } from './agenda';
+import { DEFAULT_TIME_ZONE, formatMinutes, isSegment, normalizePhone, resolveSegmentLabels, zonedToUtc } from './agenda';
 import { listAvailableSlots } from './agenda-slots-server';
 import { ensureContact, ensureConversation } from './dapi-webhook';
 import { connectedSession, sendSystemMessage, type SendFn } from './agenda-reminders-server';
@@ -22,7 +22,8 @@ type OrgRow = TrialOrganization & {
 };
 
 export type PublicAgendaOrganization = {
-  id: string; name: string; timezone: string; segment: string; logoUrl: string | null; address: string | null; settings: PublicBookingSettings; colors?: ReturnType<typeof normalizeBookingColors>;
+  id: string; name: string; timezone: string; segment: string; customerLabel: string; professionalLabel: string;
+  logoUrl: string | null; address: string | null; settings: PublicBookingSettings; colors?: ReturnType<typeof normalizeBookingColors>;
 };
 export type PublicProfessional = { id: string; name: string; color: string; avatarUrl: string | null };
 export type PublicService = { id: string; name: string; durationMinutes: number; priceCents: number | null };
@@ -57,10 +58,14 @@ export async function loadPublicAgenda(admin: Db, slug: string): Promise<PublicA
     .map(row => ({ id: row.id, name: row.name, durationMinutes: row.duration_minutes, priceCents: row.price_cents }));
   if (!professionals.length || !services.length) return null;
 
+  const segment = isSegment(org.business_segment) ? org.business_segment : 'other';
+  const labels = resolveSegmentLabels(segment, org.agenda_settings);
+
   return {
     organization: {
       id: org.id, name: org.name, timezone: org.timezone || DEFAULT_TIME_ZONE,
-      segment: org.business_segment || 'other', logoUrl: org.logo_url, address: org.address, settings, colors: normalizeBookingColors(rawSettings?.bookingColors),
+      segment, customerLabel: labels.customer, professionalLabel: labels.professional,
+      logoUrl: org.logo_url, address: org.address, settings, colors: normalizeBookingColors(rawSettings?.bookingColors),
     },
     professionals, services,
   };

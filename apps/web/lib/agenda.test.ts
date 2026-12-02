@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   dayRange, daySummary, formatDuration, formatMinutes, freeSlots, isBlockingStatus, localParts, minutesOf,
-  normalizePhone, overlaps, parsePrice, shiftDay, weekdayOf, withinHours, zonedToUtc,
+  normalizeCustomSegment, normalizePhone, overlaps, parsePrice, resolveSegmentLabels, shiftDay, weekdayOf, withinHours, zonedToUtc,
 } from './agenda';
 
 describe('minutos do dia', () => {
@@ -132,5 +132,30 @@ describe('status e resumo do dia', () => {
       { status: 'completed', price_cents: null },
     ]);
     expect(summary).toEqual({ total: 5, scheduled: 1, confirmed: 1, completed: 2, noShow: 1, cancelled: 1, expectedCents: 12000, receivedCents: 4000 });
+  });
+});
+
+describe('tipo de negócio personalizado', () => {
+  it('sem nome salvo, retorna null', () => {
+    expect(normalizeCustomSegment(null)).toBeNull();
+    expect(normalizeCustomSegment({})).toBeNull();
+    expect(normalizeCustomSegment({ label: '   ' })).toBeNull();
+    expect(normalizeCustomSegment('não é objeto')).toBeNull();
+  });
+  it('usa os termos genéricos quando profissional/cliente não foram preenchidos', () => {
+    expect(normalizeCustomSegment({ label: 'Pet shop' })).toEqual({ label: 'Pet shop', professional: 'Profissional', customer: 'Cliente' });
+  });
+  it('corta nomes muito longos e aparas espaços', () => {
+    const long = 'x'.repeat(60);
+    expect(normalizeCustomSegment({ label: `  ${long}  `, professional: ` Groomer `, customer: ` Tutor ` })).toEqual({ label: 'x'.repeat(40), professional: 'Groomer', customer: 'Tutor' });
+  });
+  it('resolveSegmentLabels usa o nome personalizado só no segmento "other"', () => {
+    expect(resolveSegmentLabels('other', { customSegment: { label: 'Pet shop', professional: 'Groomer', customer: 'Tutor' } }))
+      .toEqual({ label: 'Pet shop', professional: 'Groomer', customer: 'Tutor' });
+    expect(resolveSegmentLabels('barbershop', { customSegment: { label: 'Pet shop' } }))
+      .toEqual({ label: 'Barbearia', professional: 'Barbeiro', customer: 'Cliente' });
+  });
+  it('resolveSegmentLabels sem nome salvo usa os termos genéricos de "Outro"', () => {
+    expect(resolveSegmentLabels('other', null)).toEqual({ label: 'Outro negócio com hora marcada', professional: 'Profissional', customer: 'Cliente' });
   });
 });

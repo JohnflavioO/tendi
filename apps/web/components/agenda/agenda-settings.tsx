@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Briefcase, EyeOff, Flower2, Loader2, Lock, Pencil, Plus, Scissors, Stethoscope, Users, ListChecks, X } from 'lucide-react';
+import { Briefcase, EyeOff, Flower2, Loader2, Lock, Pencil, Plus, Scissors, Stethoscope, Trash2, Users, ListChecks, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import {
-  DEFAULT_WEEK_HOURS, PROFESSIONAL_COLORS, SEGMENTS, SEGMENT_INFO, WEEKDAY_LABELS, formatDuration, formatPrice, isSegment,
-  minutesOf, parsePrice, type Segment,
+  DEFAULT_WEEK_HOURS, MAX_CUSTOM_SEGMENT_LABEL, PROFESSIONAL_COLORS, SEGMENTS, SEGMENT_INFO, WEEKDAY_LABELS, formatDuration,
+  formatPrice, isSegment, minutesOf, normalizeCustomSegment, parsePrice, type Segment,
 } from '@/lib/agenda';
 import { ImageUpload } from '@/components/settings/image-upload';
 import { ReminderSettingsCard } from '@/components/agenda/reminder-settings';
@@ -37,6 +37,64 @@ function toDayForm(rows: HoursRow[]): DayForm {
   return sorted.length === 1
     ? { open: true, starts: hhmm(first.starts), ends: hhmm(first.ends), breakStarts: '', breakEnds: '' }
     : { open: true, starts: hhmm(first.starts), ends: hhmm(last.ends), breakStarts: hhmm(first.ends), breakEnds: hhmm(last.starts) };
+}
+
+/** Nome personalizado do tipo de negócio "Outro": define como chamar a empresa, o profissional e o cliente. */
+function CustomSegmentFields({ organization, canManage, onChanged }: {
+  organization: AgendaOrganization;
+  canManage: boolean;
+  onChanged: () => Promise<void> | void;
+}) {
+  const supabase = useMemo(() => createClient() as any, []);
+  const settings = organization.agenda_settings && typeof organization.agenda_settings === 'object' && !Array.isArray(organization.agenda_settings)
+    ? (organization.agenda_settings as Record<string, unknown>) : null;
+  const saved = normalizeCustomSegment(settings?.customSegment);
+  const [label, setLabel] = useState(saved?.label ?? '');
+  const [professional, setProfessional] = useState(saved?.professional ?? '');
+  const [customer, setCustomer] = useState(saved?.customer ?? '');
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const dirty = label.trim() !== (saved?.label ?? '') || professional.trim() !== (saved?.professional ?? '') || customer.trim() !== (saved?.customer ?? '');
+
+  async function save() {
+    setSaving(true);
+    setMessage(null);
+    const current = settings ?? {};
+    const trimmedLabel = label.trim();
+    const next = { ...current, customSegment: trimmedLabel ? { label: trimmedLabel, professional: professional.trim(), customer: customer.trim() } : null };
+    const { data, error } = await supabase.from('organizations').update({ agenda_settings: next }).eq('id', organization.id).select('id');
+    setSaving(false);
+    if (error) { setMessage({ ok: false, text: `Não foi possível salvar: ${error.message}` }); return; }
+    if (!(data ?? []).length) { setMessage({ ok: false, text: 'Só o dono ou um administrador pode mudar o tipo de negócio.' }); return; }
+    await onChanged();
+    setMessage({ ok: true, text: trimmedLabel ? 'Nome personalizado salvo.' : 'Nome personalizado removido.' });
+  }
+
+  return (
+    <div className="mt-4 space-y-3 rounded-xl border border-dashed border-tendi-line bg-[#FBFCFE] p-3">
+      <div>
+        <p className="text-sm font-semibold text-tendi-navy">Dar um nome ao seu tipo de negócio (opcional)</p>
+        <p className="mt-0.5 text-xs leading-5 text-slate-600">Em vez de termos genéricos, use os nomes do seu negócio — por exemplo, &quot;Pet shop&quot;, &quot;Groomer&quot; e &quot;Tutor&quot;.</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="min-w-0">
+          <span className={fieldHint}>Nome do negócio</span>
+          <input value={label} disabled={!canManage || saving} maxLength={MAX_CUSTOM_SEGMENT_LABEL} placeholder="Ex: Pet shop" onChange={event => setLabel(event.target.value)} className={fieldClass} />
+        </label>
+        <label className="min-w-0">
+          <span className={fieldHint}>Como chamar o profissional</span>
+          <input value={professional} disabled={!canManage || saving || !label.trim()} maxLength={MAX_CUSTOM_SEGMENT_LABEL} placeholder="Ex: Groomer" onChange={event => setProfessional(event.target.value)} className={fieldClass} />
+        </label>
+        <label className="min-w-0">
+          <span className={fieldHint}>Como chamar o cliente</span>
+          <input value={customer} disabled={!canManage || saving || !label.trim()} maxLength={MAX_CUSTOM_SEGMENT_LABEL} placeholder="Ex: Tutor" onChange={event => setCustomer(event.target.value)} className={fieldClass} />
+        </label>
+      </div>
+      {message && <p role={message.ok ? 'status' : 'alert'} className={`text-sm ${message.ok ? 'text-emerald-700' : 'text-red-700'}`}>{message.text}</p>}
+      <button type="button" disabled={!canManage || saving || !dirty} onClick={() => void save()} className="td-btn td-btn-secondary min-h-11 justify-center disabled:opacity-40">{saving && <Loader2 size={15} className="animate-spin" />}Salvar nome personalizado</button>
+    </div>
+  );
 }
 
 /** Configuração da agenda: segmento, profissionais com horários e serviços. */
@@ -107,6 +165,20 @@ export function AgendaSettings({ organization, professionals, services, hours, c
   const toggleProfessional = (professional: Professional) => run(`p-${professional.id}`, () =>
     supabase.from('agenda_professionals').update({ is_active: !professional.is_active }).eq('id', professional.id).eq('organization_id', organization.id));
 
+  async function deleteProfessional(professional: Professional) {
+    if (!window.confirm(`Apagar ${professional.name}? Essa ação não pode ser desfeita.`)) return;
+    setBusy(`del-p-${professional.id}`);
+    setMessage(null);
+    const result = await supabase.from('agenda_professionals').delete().eq('id', professional.id).eq('organization_id', organization.id);
+    setBusy('');
+    if (result.error) {
+      setMessage({ ok: false, text: result.error.code === '23503' ? 'Não é possível apagar: há agendamentos vinculados a este profissional. Desative-o em vez de apagar.' : result.error.message });
+      return;
+    }
+    await onChanged();
+    setMessage({ ok: true, text: 'Profissional apagado.' });
+  }
+
   async function savePhoto(professionalId: string, avatarUrl: string | null) {
     const { data, error } = await supabase.from('agenda_professionals').update({ avatar_url: avatarUrl })
       .eq('id', professionalId).eq('organization_id', organization.id).select('id').maybeSingle();
@@ -128,6 +200,20 @@ export function AgendaSettings({ organization, professionals, services, hours, c
 
   const toggleService = (service: Service) => run(`s-${service.id}`, () =>
     supabase.from('agenda_services').update({ is_active: !service.is_active }).eq('id', service.id).eq('organization_id', organization.id));
+
+  async function deleteService(service: Service) {
+    if (!window.confirm(`Apagar "${service.name}"? Essa ação não pode ser desfeita.`)) return;
+    setBusy(`del-s-${service.id}`);
+    setMessage(null);
+    const result = await supabase.from('agenda_services').delete().eq('id', service.id).eq('organization_id', organization.id);
+    setBusy('');
+    if (result.error) {
+      setMessage({ ok: false, text: result.error.code === '23503' ? 'Não é possível apagar: há agendamentos vinculados a este serviço. Desative-o em vez de apagar.' : result.error.message });
+      return;
+    }
+    await onChanged();
+    setMessage({ ok: true, text: 'Serviço apagado.' });
+  }
 
   const openServiceEdit = (service: Service) => {
     setMessage(null);
@@ -191,6 +277,7 @@ export function AgendaSettings({ organization, professionals, services, hours, c
   const card = 'td-card min-w-0 scroll-mt-24 p-4 sm:p-5';
   const smallButton = 'td-btn td-btn-secondary min-h-11 justify-center';
   const primaryButton = 'td-btn td-btn-teal min-h-11 justify-center';
+  const dangerButton = 'td-btn td-btn-danger min-h-11 justify-center';
   const SegmentIcon = segment ? SEGMENT_ICON[segment].Icon : Briefcase;
   const segmentIconCls = segment ? SEGMENT_ICON[segment].cls : '';
 
@@ -244,6 +331,7 @@ export function AgendaSettings({ organization, professionals, services, hours, c
           </div>
           {segment && SEGMENT_INFO[segment].services.length > 0 && <button type="button" disabled={!canManage || busy === 'preset'} onClick={() => void addPresetServices()} className={smallButton + ' py-2.5'}>Adicionar serviços do modelo</button>}
         </div>
+        {segment === 'other' && <CustomSegmentFields key={JSON.stringify(organization.agenda_settings ?? null)} organization={organization} canManage={canManage} onChanged={onChanged} />}
       </section>
       )}
 
@@ -263,11 +351,11 @@ export function AgendaSettings({ organization, professionals, services, hours, c
             <p className="mt-1 text-sm text-slate-600">Cada pessoa tem a sua coluna na agenda e o seu horário de atendimento.</p>
           </div>
         </div>
-        <ul className="mt-4 space-y-2">
+        <ul className="mt-4 overflow-hidden rounded-xl border border-slate-200 divide-y divide-slate-200">
           {professionals.map(professional => {
             const days = WEEKDAY_LABELS.map((label, weekday) => ({ label, open: hours.some(row => row.professional_id === professional.id && row.weekday === weekday) }));
             return (
-              <li key={professional.id} className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 ${professional.is_active ? 'border-slate-200 bg-white' : 'border-slate-200 bg-tendi-haze/40'}`}>
+              <li key={professional.id} className={`flex flex-wrap items-center gap-3 p-3 transition-colors ${professional.is_active ? 'bg-white hover:bg-tendi-haze/30' : 'bg-tendi-haze/40'}`}>
                 <span className={`flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${professional.is_active ? '' : 'opacity-40 grayscale'}`} style={{ backgroundColor: professional.color }}>{professional.name.charAt(0).toUpperCase()}</span>
                 <div className="min-w-0 flex-1">
                   <p className={`break-words text-sm font-semibold ${professional.is_active ? 'text-tendi-navy' : 'text-slate-400 line-through'}`}>{professional.name}</p>
@@ -281,6 +369,7 @@ export function AgendaSettings({ organization, professionals, services, hours, c
                   )}
                   <button type="button" disabled={!canManage} onClick={() => openHours(professional.id)} className={smallButton}>Horários</button>
                   <button type="button" disabled={!canManage || busy === `p-${professional.id}`} onClick={() => void toggleProfessional(professional)} className={smallButton}>{professional.is_active ? 'Desativar' : 'Reativar'}</button>
+                  <button type="button" disabled={!canManage || busy === `del-p-${professional.id}`} onClick={() => void deleteProfessional(professional)} aria-label={`Apagar ${professional.name}`} className={dangerButton}>{busy === `del-p-${professional.id}` ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}Apagar</button>
                 </div>
                 {canManage && editingPhoto === professional.id && (
                   <div className="w-full space-y-3 rounded-xl border border-slate-200 bg-tendi-haze/40 p-3">
@@ -294,7 +383,7 @@ export function AgendaSettings({ organization, professionals, services, hours, c
               </li>
             );
           })}
-          {!professionals.length && <li className="py-3 text-sm text-slate-400">Nenhum cadastrado ainda. Adicione o primeiro abaixo.</li>}
+          {!professionals.length && <li className="bg-white px-3 py-3 text-sm text-slate-400">Nenhum cadastrado ainda. Adicione o primeiro abaixo.</li>}
         </ul>
         <form onSubmit={event => { event.preventDefault(); void addProfessional(); }} className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
           <label className="min-w-0 flex-1">
@@ -362,9 +451,9 @@ export function AgendaSettings({ organization, professionals, services, hours, c
             <p className="mt-1 text-sm text-slate-600">A duração define os horários livres oferecidos ao agendar.</p>
           </div>
         </div>
-        <ul className="mt-4 space-y-2">
+        <ul className="mt-4 overflow-hidden rounded-xl border border-slate-200 divide-y divide-slate-200">
           {services.map(service => (
-            <li key={service.id} className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 ${service.is_active ? 'border-slate-200 bg-white' : 'border-slate-200 bg-tendi-haze/40'}`}>
+            <li key={service.id} className={`flex flex-wrap items-center gap-3 p-3 transition-colors ${service.is_active ? 'bg-white hover:bg-tendi-haze/30' : 'bg-tendi-haze/40'}`}>
               <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${service.is_active ? segmentIconCls : 'bg-slate-100 text-slate-400'}`}><SegmentIcon size={16} /></span>
               <div className="min-w-0 flex-1">
                 <p className={`break-words text-sm font-semibold ${service.is_active ? 'text-tendi-navy' : 'text-slate-400 line-through'}`}>{service.name}</p>
@@ -373,10 +462,11 @@ export function AgendaSettings({ organization, professionals, services, hours, c
               <div className="flex w-full flex-wrap gap-2 border-t border-slate-200 pt-2 sm:w-auto sm:border-0 sm:pt-0">
                 <button type="button" disabled={!canManage} onClick={() => openServiceEdit(service)} className={smallButton}><Pencil size={12} />Editar</button>
                 <button type="button" disabled={!canManage || busy === `s-${service.id}`} onClick={() => void toggleService(service)} className={smallButton}>{service.is_active ? <span className="flex items-center gap-1"><EyeOff size={12} />Desativar</span> : 'Reativar'}</button>
+                <button type="button" disabled={!canManage || busy === `del-s-${service.id}`} onClick={() => void deleteService(service)} aria-label={`Apagar ${service.name}`} className={dangerButton}>{busy === `del-s-${service.id}` ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}Apagar</button>
               </div>
             </li>
           ))}
-          {!services.length && <li className="py-3 text-sm text-slate-400">Nenhum serviço cadastrado ainda.</li>}
+          {!services.length && <li className="bg-white px-3 py-3 text-sm text-slate-400">Nenhum serviço cadastrado ainda.</li>}
         </ul>
 
         {editingService && (
