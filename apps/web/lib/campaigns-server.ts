@@ -16,6 +16,12 @@ const MAX_RECIPIENTS_PER_RUN = 20;
 const MAX_CAMPAIGNS_PER_RUN = 5;
 /** Intervalo entre envios: mesmo ritmo humano usado nos lembretes, para não arriscar o número. */
 const SEND_SPACING_MS = 1_200;
+/**
+ * Um lote cheio (5 campanhas x 20 destinatários x 1,2s) passa dos 60s de maxDuration da função,
+ * então a Vercel pode cortar a execução no meio. Destinatário preso em "sending" há mais tempo do
+ * que uma execução real levaria é reaproveitado como se estivesse pendente de novo.
+ */
+const STALE_CLAIM_MS = 3 * 60 * 1000;
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 300);
 
@@ -78,20 +84,23 @@ export async function runCampaignBatch(db: Db, deps: { send: SendFn; sleep?: (ms
     .eq('status', 'sending').limit(MAX_CAMPAIGNS_PER_RUN);
   if (campaignRows.error) throw new Error(`campaigns: ${campaignRows.error.message}`);
 
+  const staleBefore = new Date(Date.now() - STALE_CLAIM_MS).toISOString();
+  const claimable = `status.eq.pending,and(status.eq.sending,claimed_at.lt.${staleBefore})`;
+
   for (const campaign of (campaignRows.data ?? []) as SendingCampaign[]) {
     result.campaigns += 1;
     const sessionId = await connectedSession(db, campaign.organization_id);
     if (!sessionId) continue; // Sem WhatsApp conectado: tenta de novo na próxima execução.
 
     const pendingRows = await db.from('campaign_recipients').select('id,campaign_id,contact_id,customer_name,phone')
-      .eq('campaign_id', campaign.id).eq('status', 'pending').limit(MAX_RECIPIENTS_PER_RUN);
+      .eq('campaign_id', campaign.id).or(claimable).limit(MAX_RECIPIENTS_PER_RUN);
     if (pendingRows.error) continue;
     const pending = (pendingRows.data ?? []) as PendingRecipient[];
 
     for (const recipient of pending) {
-      // Reserva o destinatário: só quem conseguir tirá-lo de "pending" primeiro processa.
-      const claim = await db.from('campaign_recipients').update({ status: 'sending' })
-        .eq('id', recipient.id).eq('status', 'pending').select('id');
+      // Reserva o destinatário: só quem conseguir tirá-lo de "pending" (ou de "sending" travado) primeiro processa.
+      const claim = await db.from('campaign_recipients').update({ status: 'sending', claimed_at: new Date().toISOString() })
+        .eq('id', recipient.id).or(claimable).select('id');
       if (claim.error || !Array.isArray(claim.data) || claim.data.length === 0) continue;
 
       const firstName = recipient.customer_name.trim().split(/\s+/)[0] || recipient.customer_name;

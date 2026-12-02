@@ -24,6 +24,27 @@ class Query {
   neq(column: string, value: any) { this.preds.push(row => row[column] !== value); return this; }
   not(column: string, _op: string, _value: any) { this.preds.push(row => row[column] !== null && row[column] !== undefined); return this; }
   contains(column: string, values: any[]) { this.preds.push(row => Array.isArray(row[column]) && values.every(v => row[column].includes(v))); return this; }
+  /** Entende só o que as campanhas usam: "col.op.val,and(col.op.val,col.op.val)" (eq/lt). */
+  or(expr: string) {
+    const check = (clause: string) => {
+      const [column, op, value] = clause.split('.');
+      return (row: Row) => {
+        const current = row[column!];
+        if (op === 'eq') return current === value;
+        if (op === 'lt') return current != null && current < value!;
+        throw new Error(`operador não suportado no fake: ${op}`);
+      };
+    };
+    const groups = expr.split(/,(?![^(]*\))/);
+    const matchers = groups.map(group => {
+      const andMatch = group.match(/^and\((.*)\)$/);
+      if (!andMatch) return check(group);
+      const clauses = andMatch[1]!.split(',').map(check);
+      return (row: Row) => clauses.every(fn => fn(row));
+    });
+    this.preds.push(row => matchers.some(fn => fn(row)));
+    return this;
+  }
   order() { return this; }
   limit(count: number) { this.max = count; return this; }
   private run(): { data: any; error: any; count: number } {
@@ -117,6 +138,32 @@ describe('runCampaignBatch', () => {
     expect(db.t.campaign_recipients.find(r => r.id === 'r1')).toMatchObject({ status: 'failed', error: 'session not found' });
     expect(db.t.campaign_recipients.find(r => r.id === 'r2')).toMatchObject({ status: 'sent' });
     expect(db.t.campaigns[0]).toMatchObject({ status: 'completed', sent_count: 1, failed_count: 1 });
+  });
+
+  it('reaproveita destinatário travado em "sending" há muito tempo (função cortada no meio)', async () => {
+    const db = seed();
+    db.t.campaigns.push({ id: 'camp-1', organization_id: ORG, message: 'Oi, {nome}!', status: 'sending', total_recipients: 1, sent_count: 0, failed_count: 0 });
+    db.t.campaign_recipients.push({
+      id: 'r1', campaign_id: 'camp-1', organization_id: ORG, contact_id: 'c1', customer_name: 'Maria Souza', phone: '+5585999990001',
+      status: 'sending', claimed_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+    });
+    const send = vi.fn().mockResolvedValue({ ok: true });
+    const result = await runCampaignBatch(db as any, { send, sleep: () => Promise.resolve() });
+    expect(result).toMatchObject({ sent: 1, failed: 0 });
+    expect(db.t.campaign_recipients[0]).toMatchObject({ status: 'sent' });
+  });
+
+  it('não reaproveita destinatário em "sending" recente (pode estar sendo processado agora)', async () => {
+    const db = seed();
+    db.t.campaigns.push({ id: 'camp-1', organization_id: ORG, message: 'Oi, {nome}!', status: 'sending', total_recipients: 1, sent_count: 0, failed_count: 0 });
+    db.t.campaign_recipients.push({
+      id: 'r1', campaign_id: 'camp-1', organization_id: ORG, contact_id: 'c1', customer_name: 'Maria Souza', phone: '+5585999990001',
+      status: 'sending', claimed_at: new Date().toISOString(),
+    });
+    const send = vi.fn().mockResolvedValue({ ok: true });
+    const result = await runCampaignBatch(db as any, { send, sleep: () => Promise.resolve() });
+    expect(send).not.toHaveBeenCalled();
+    expect(db.t.campaign_recipients[0]!.status).toBe('sending');
   });
 
   it('não envia sem WhatsApp conectado (tenta de novo depois)', async () => {
