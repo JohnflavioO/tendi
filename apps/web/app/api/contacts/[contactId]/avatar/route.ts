@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { dapiRequest } from '@/lib/dapi';
 import { avatarIsFresh, pickAvatarUrl } from '@/lib/contact-avatar';
+import { isOfficial } from '@/lib/whatsapp-session';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,11 +37,19 @@ export async function GET(_request: Request, { params }: { params: { contactId: 
   if (!admin || !/^\d{8,15}$/.test(phone)) return contact.avatar_url ? photo(contact.avatar_url) : none();
 
   const { data: connection } = await admin.from('channel_connections')
-    .select('provider_account_id,status')
+    .select('provider_account_id,status,settings')
     .eq('organization_id', contact.organization_id)
     .eq('channel', 'whatsapp')
     .maybeSingle();
   if (!connection?.provider_account_id || connection.status !== 'connected') return contact.avatar_url ? photo(contact.avatar_url) : none();
+
+  // O WhatsApp oficial (Cloud API da Meta) não manda os eventos de sincronização de contatos que a
+  // D-API usa pra montar esse perfil — só o WhatsApp Web (QR Code) tem isso. Nem tenta consultar:
+  // dá "not_found" pra qualquer número nessas conexões, então só marca como sem foto.
+  if (isOfficial(connection.settings)) {
+    await admin.from('contacts').update({ avatar_url: null, avatar_checked_at: new Date().toISOString() }).eq('id', contact.id);
+    return none();
+  }
 
   let url: string | null = null;
   try {
