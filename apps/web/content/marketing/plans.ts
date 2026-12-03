@@ -1,4 +1,4 @@
-import type { PublicPlan } from '@/lib/public-plans';
+import { aiRepliesLabel, type PublicPlan } from '../../lib/public-plans';
 
 /** Texto de venda de cada plano. Números (preço, usuários, IA) vêm do banco em lib/public-plans. */
 export const planCopy: Record<string, { label: string; description: string; featured: boolean; ribbon?: string }> = {
@@ -25,7 +25,7 @@ const int = (value: number) => value.toLocaleString('pt-BR');
 export function planFeatures(plan: PublicPlan): string[] {
   return [
     plan.maxUsers ? `Até ${int(plan.maxUsers)} usuários na equipe` : 'Usuários sem limite',
-    plan.aiMonthlyReplies ? `Agente de IA no WhatsApp: até ${int(plan.aiMonthlyReplies)} respostas por mês` : 'Agente de IA no WhatsApp',
+    aiRepliesLabel(plan.aiMonthlyReplies),
     'Inbox do WhatsApp compartilhado',
     'CRM com funil de vendas',
     'Agendar com lembrete automático (WhatsApp e push)',
