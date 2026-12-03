@@ -20,10 +20,11 @@ export const AI_PROVIDERS = [
 export type AiProvider = (typeof AI_PROVIDERS)[number]['value'];
 
 export const HANDOFF_MARKER = '[[TRANSFERIR_ATENDENTE]]';
-/** Opções rápidas: "[[OPCOES: Sim | Não]]" no fim da resposta vira uma lista numerada para o cliente escolher. */
+/** Opções rápidas: "[[OPCOES: Sim | Não]]" no fim da resposta vira botões no WhatsApp (ou uma opção por linha, sem número). */
 export const OPTIONS_MARKER = 'OPCOES';
 export const MAX_QUICK_OPTIONS = 3;
-export const MAX_OPTION_CHARS = 24;
+/** Limite do título de um botão de resposta do WhatsApp (Meta). */
+export const MAX_OPTION_CHARS = 20;
 export const MAX_KNOWLEDGE_CHARS = 24_000;
 
 /**
@@ -266,9 +267,10 @@ export function buildSystemPrompt(input: PromptInput): string {
     '- Avisos e limitações (algo que a empresa não oferece) só quando o assunto aparecer, em uma frase.',
     '',
     '## Opções rápidas',
-    `- Quando a sua pergunta tiver 2 ou 3 respostas óbvias, termine com uma linha [[${OPTIONS_MARKER}: opção 1 | opção 2 | opção 3]]. Cada opção com até ${MAX_OPTION_CHARS} caracteres. No WhatsApp o cliente vê botões de verdade (toca e o texto da opção volta pra você); em outros canais, vê as opções numeradas.`,
+    `- Quando a sua pergunta tiver 2 ou 3 respostas óbvias, termine com uma linha [[${OPTIONS_MARKER}: opção 1 | opção 2 | opção 3]]. Cada opção com até ${MAX_OPTION_CHARS} caracteres. No WhatsApp o cliente vê botões de verdade (toca e o texto da opção volta pra você).`,
+    `- No máximo  opções. Nunca escreva opções como lista numerada (1., 2., 3.) nem com marcadores no texto: opções vão só no marcador.`,
     '- Use opções rápidas no máximo a cada duas ou três mensagens, nunca em perguntas abertas (nome, empresa, dúvidas livres).',
-    '- Se o cliente tocar num botão ou responder só com um número, ele escolheu a opção correspondente da sua mensagem anterior.',
+    '- Se o cliente tocar num botão ou responder com o texto de uma opção (ou um número, em conversas antigas), ele escolheu essa opção da sua mensagem anterior.',
     ...(input.boleto ? boletoPromptSection() : []),
     '',
     '## Cuidados',
