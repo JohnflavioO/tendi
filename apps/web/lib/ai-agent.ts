@@ -255,6 +255,7 @@ export function buildSystemPrompt(input: PromptInput): string {
     '',
     '## Regras de atendimento',
     '- Responda sempre em português do Brasil, como numa conversa de WhatsApp. Não use markdown (sem títulos, listas com asteriscos ou negrito).',
+    '- Sobre o cliente, use só o nome informado acima e o que ele disse nesta conversa. Não invente nem presuma nome de empresa, pedidos, agendamentos, quantidades ou conversas anteriores.',
     '',
     '## Tamanho das respostas (muito importante; vale mesmo que as instruções do negócio digam outra coisa)',
     '- Escreva um parágrafo só, com no máximo 200 caracteres, mais a pergunta final. Só passe disso se o cliente pedir detalhes, como a lista completa de preços ou um passo a passo.',

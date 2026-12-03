@@ -41,6 +41,21 @@ export const AI_DEBOUNCE_MS = 4_000;
 export const MAX_AI_REPLIES_PER_DAY = 40;
 const HISTORY_LIMIT = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/**
+ * A IA só lê o atendimento atual: as mensagens das últimas 12 h. Conversas antigas do mesmo contato
+ * (outro assunto, outro dia) confundiam a resposta, por exemplo com nomes e pedidos de dias atrás.
+ */
+export const HISTORY_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+
+/** Mantém só as mensagens recentes (lista mais nova primeiro). A última mensagem do cliente sempre fica. */
+export function recentHistory<T extends { created_at?: string | null; sent_at?: string | null }>(rows: T[], now: Date, maxAgeMs = HISTORY_MAX_AGE_MS): T[] {
+  const limit = now.getTime() - maxAgeMs;
+  const recent = rows.filter(row => {
+    const at = Date.parse(text(row.sent_at) || text(row.created_at));
+    return !Number.isFinite(at) || at >= limit;
+  });
+  return recent.length ? recent : rows.slice(0, 1);
+}
 
 export type AiTrigger = { organizationId: string; conversationId: string; messageId: string };
 /** Envio de texto pelo Instagram (Graph API da Meta). Quem implementa busca o token da página no Vault. */
@@ -330,7 +345,7 @@ export async function runAiAutoReply(db: Db, trigger: AiTrigger, deps: AiReplyDe
     customerName: (() => { const c = Array.isArray(conversation.contacts) ? conversation.contacts[0] : conversation.contacts; return customerFirstName(c?.full_name, c?.phone_e164); })(),
     now: now(),
   });
-  const history = [...((historyResult.data ?? []) as Array<{ direction: string; message_type: string; body: string | null }>)].reverse();
+  const history = [...recentHistory((historyResult.data ?? []) as Array<{ direction: string; message_type: string; body: string | null; created_at?: string | null; sent_at?: string | null }>, now())].reverse();
 
   // 9) Chamada ao modelo.
   let generated;
@@ -437,11 +452,24 @@ export async function runAiAutoReply(db: Db, trigger: AiTrigger, deps: AiReplyDe
     await db.from('messages').update({ delivery_status: 'sent', sent_at: now().toISOString() }).eq('id', rowId);
   } else {
     try {
-      const response = instagram && deps.sendInstagram
-        ? await deps.sendInstagram({ ...instagram, text: signText(reply, signer, 'plain') })
-        : nativeButtons
-          ? await deps.send('/interactive/send/nativeflow', { sessionId, to: phone, body: signText(quick.text, signer), buttons: nativeButtons })
-          : await deps.send('/messages/send/text', { sessionId, to: phone, text: signText(reply, signer) });
+      let response: unknown;
+      if (instagram && deps.sendInstagram) {
+        response = await deps.sendInstagram({ ...instagram, text: signText(reply, signer, 'plain') });
+      } else if (nativeButtons) {
+        try {
+          response = await deps.send('/interactive/send/nativeflow', { sessionId, to: phone, body: signText(quick.text, signer), buttons: nativeButtons });
+        } catch (buttonError) {
+          // Provedor sem botões (ex.: número oficial pelo On Connect) ou botões recusados: o cliente não pode
+          // ficar sem resposta. Envia o mesmo conteúdo como texto, com as opções numeradas.
+          console.warn('[IA] botões recusados, enviando como texto', { conversationId, message: buttonError instanceof Error ? buttonError.message : String(buttonError) });
+          response = await deps.send('/messages/send/text', { sessionId, to: phone, text: signText(reply, signer) });
+          const { interactive: _interactive, ...textPayload } = basePayload as Record<string, unknown>;
+          void _interactive;
+          await db.from('messages').update({ message_type: 'text', payload: { ...textPayload, buttons_fallback: true } }).eq('id', rowId);
+        }
+      } else {
+        response = await deps.send('/messages/send/text', { sessionId, to: phone, text: signText(reply, signer) });
+      }
       const providerMessageId = pickProviderMessageId(response);
       const patch = { delivery_status: 'sent', sent_at: now().toISOString() };
       const update = await db.from('messages').update(providerMessageId ? { ...patch, provider_message_id: providerMessageId } : patch).eq('id', rowId);

@@ -102,6 +102,33 @@ describe('runAiAutoReply', () => {
     ] });
   });
 
+  it('provedor recusou os botões: envia a mesma resposta como texto com opções numeradas', async () => {
+    const { db, run, send } = setup({ reply: 'Qual horário prefere? [[OPCOES: Manhã | Tarde]]', whatsappButtonsPlan: true });
+    send.mockImplementation((async (path: string) => {
+      if (path === '/interactive/send/nativeflow') throw new Error('D-API 404: Not found');
+      return { messageId: 'WA-2' };
+    }) as any);
+    expect(await run()).toEqual({ status: 'replied' });
+    expect(send).toHaveBeenLastCalledWith('/messages/send/text', { sessionId: 'sess-1', to: '5585999990000', text: '*Bia:*\nQual horário prefere?\n\n1. Manhã\n2. Tarde' });
+    const sent = db.t.messages.find(m => m.direction === 'outbound')!;
+    expect(sent).toMatchObject({ message_type: 'text', delivery_status: 'sent', provider_message_id: 'WA-2', body: 'Qual horário prefere?\n\n1. Manhã\n2. Tarde' });
+    expect(sent.payload.interactive).toBeUndefined();
+    expect(sent.payload.buttons_fallback).toBe(true);
+  });
+
+  it('só lê as mensagens das últimas 12 h: assuntos de outros dias não entram no contexto', async () => {
+    const { db, run, generate } = setup();
+    db.t.messages.unshift(
+      { id: 'old1', conversation_id: 'c1', direction: 'inbound', message_type: 'text', body: 'se chama Studio Design', created_at: '2026-11-08T10:00:00.000Z' },
+      { id: 'old2', conversation_id: 'c1', direction: 'outbound', message_type: 'text', body: 'Show, Studio Design!', created_at: '2026-11-08T10:00:10.000Z' },
+    );
+    expect(await run()).toEqual({ status: 'replied' });
+    const call = generate.mock.calls[0]![0] as any;
+    expect(JSON.stringify(call.messages)).not.toContain('Studio Design');
+    expect(call.messages).toEqual([{ role: 'user', content: 'Oi' }, { role: 'user', content: 'Quanto custa a limpeza?' }]);
+    expect(call.system).toContain('Não invente nem presuma nome de empresa');
+  });
+
   it('plano sem o recurso (ex.: Start): continua como lista numerada, sem botões', async () => {
     const { db, run, send } = setup({ reply: 'Qual horário prefere? [[OPCOES: Manhã | Tarde]]' });
     expect(await run()).toEqual({ status: 'replied' });
