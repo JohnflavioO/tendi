@@ -95,23 +95,23 @@ describe('runAiAutoReply', () => {
       ],
     });
     const sent = db.t.messages.find(m => m.direction === 'outbound')!;
-    expect(sent).toMatchObject({ message_type: 'interactive', body: 'Qual horário prefere?\n\n1. Manhã\n2. Tarde' });
+    expect(sent).toMatchObject({ message_type: 'interactive', body: 'Qual horário prefere?\n\nManhã\nTarde' });
     expect(sent.payload.interactive).toEqual({ type: 'nativeflow', buttons: [
       { type: 'quick_reply', title: 'Manhã', id: 'opt-1' },
       { type: 'quick_reply', title: 'Tarde', id: 'opt-2' },
     ] });
   });
 
-  it('provedor recusou os botões: envia a mesma resposta como texto com opções numeradas', async () => {
+  it('provedor recusou os botões: envia a mesma resposta como texto, uma opção por linha e sem número', async () => {
     const { db, run, send } = setup({ reply: 'Qual horário prefere? [[OPCOES: Manhã | Tarde]]', whatsappButtonsPlan: true });
     send.mockImplementation((async (path: string) => {
       if (path === '/interactive/send/nativeflow') throw new Error('D-API 404: Not found');
       return { messageId: 'WA-2' };
     }) as any);
     expect(await run()).toEqual({ status: 'replied' });
-    expect(send).toHaveBeenLastCalledWith('/messages/send/text', { sessionId: 'sess-1', to: '5585999990000', text: '*Bia:*\nQual horário prefere?\n\n1. Manhã\n2. Tarde' });
+    expect(send).toHaveBeenLastCalledWith('/messages/send/text', { sessionId: 'sess-1', to: '5585999990000', text: '*Bia:*\nQual horário prefere?\n\nManhã\nTarde' });
     const sent = db.t.messages.find(m => m.direction === 'outbound')!;
-    expect(sent).toMatchObject({ message_type: 'text', delivery_status: 'sent', provider_message_id: 'WA-2', body: 'Qual horário prefere?\n\n1. Manhã\n2. Tarde' });
+    expect(sent).toMatchObject({ message_type: 'text', delivery_status: 'sent', provider_message_id: 'WA-2', body: 'Qual horário prefere?\n\nManhã\nTarde' });
     expect(sent.payload.interactive).toBeUndefined();
     expect(sent.payload.buttons_fallback).toBe(true);
   });
@@ -129,17 +129,17 @@ describe('runAiAutoReply', () => {
     expect(call.system).toContain('Não invente nem presuma nome de empresa');
   });
 
-  it('plano sem o recurso (ex.: Start): continua como lista numerada, sem botões', async () => {
+  it('plano sem o recurso (ex.: Start): opções em texto, uma por linha e sem número', async () => {
     const { db, run, send } = setup({ reply: 'Qual horário prefere? [[OPCOES: Manhã | Tarde]]' });
     expect(await run()).toEqual({ status: 'replied' });
-    expect(send).toHaveBeenCalledWith('/messages/send/text', { sessionId: 'sess-1', to: '5585999990000', text: '*Bia:*\nQual horário prefere?\n\n1. Manhã\n2. Tarde' });
+    expect(send).toHaveBeenCalledWith('/messages/send/text', { sessionId: 'sess-1', to: '5585999990000', text: '*Bia:*\nQual horário prefere?\n\nManhã\nTarde' });
     expect(db.t.messages.find(m => m.direction === 'outbound')!.message_type).toBe('text');
   });
 
   it('agente pode desligar os botões mesmo com o plano permitindo', async () => {
     const { send, run } = setup({ reply: 'Qual horário prefere? [[OPCOES: Manhã | Tarde]]', whatsappButtonsPlan: true, whatsappButtonsAgent: false });
     expect(await run()).toEqual({ status: 'replied' });
-    expect(send).toHaveBeenCalledWith('/messages/send/text', { sessionId: 'sess-1', to: '5585999990000', text: '*Bia:*\nQual horário prefere?\n\n1. Manhã\n2. Tarde' });
+    expect(send).toHaveBeenCalledWith('/messages/send/text', { sessionId: 'sess-1', to: '5585999990000', text: '*Bia:*\nQual horário prefere?\n\nManhã\nTarde' });
   });
 
   it('nunca responde duas vezes à mesma mensagem (webhook reentregue)', async () => {
@@ -358,10 +358,10 @@ describe('resposta automática no Instagram', () => {
     expect((generate.mock.calls[0]![0] as any).system).not.toMatch(/\bContato\b/);
   });
 
-  it('opções rápidas viram lista numerada também no Instagram', async () => {
+  it('opções rápidas no Instagram: uma por linha, sem número', async () => {
     const { run, sendInstagram } = instagramSetup({ reply: 'Qual horário prefere? [[OPCOES: Manhã | Tarde]]' });
     expect(await run()).toEqual({ status: 'replied' });
-    expect(sendInstagram.mock.calls[0]![0].text).toBe('Bia:\nQual horário prefere?\n\n1. Manhã\n2. Tarde');
+    expect(sendInstagram.mock.calls[0]![0].text).toBe('Bia:\nQual horário prefere?\n\nManhã\nTarde');
   });
 
   it('marcador de transferência: envia o aviso e passa a conversa para a equipe', async () => {
@@ -398,17 +398,30 @@ describe('resposta automática no Instagram', () => {
 });
 
 describe('opções rápidas da IA', () => {
-  it('tira o marcador e numera as opções', () => {
-    const raw = 'Qual é a maior dificuldade hoje?\n[[OPCOES: Demora para responder | Fora do horário | Controle de vendas]]';
+  it('tira o marcador e, sem botão, mostra uma opção por linha, sem número', () => {
+    const raw = 'Qual é a maior dificuldade hoje?\n[[OPCOES: Demora na resposta | Fora do horário | Controle de vendas]]';
     const quick = extractQuickOptions(raw);
-    expect(quick).toEqual({ text: 'Qual é a maior dificuldade hoje?', options: ['Demora para responder', 'Fora do horário', 'Controle de vendas'] });
-    expect(withQuickOptions(quick.text, quick.options)).toBe('Qual é a maior dificuldade hoje?\n\n1. Demora para responder\n2. Fora do horário\n3. Controle de vendas');
+    expect(quick).toEqual({ text: 'Qual é a maior dificuldade hoje?', options: ['Demora na resposta', 'Fora do horário', 'Controle de vendas'] });
+    expect(withQuickOptions(quick.text, quick.options)).toBe('Qual é a maior dificuldade hoje?\n\nDemora na resposta\nFora do horário\nControle de vendas');
+  });
+
+  it('cada opção cabe num botão: até 20 caracteres, cortada na palavra', () => {
+    const quick = extractQuickOptions('Ok [[OPCOES: Quero agendar uma demonstração | Ver planos]]');
+    expect(quick.options).toEqual(['Quero agendar uma', 'Ver planos']);
+    expect(quick.options.every(option => option.length <= 20)).toBe(true);
+  });
+
+  it('lista numerada escrita no texto vira opções (botões), nunca chega numerada', () => {
+    expect(extractQuickOptions('Qual plano faz mais sentido?\n1. Start\n2. Pro\n3. Business')).toEqual({ text: 'Qual plano faz mais sentido?', options: ['Start', 'Pro', 'Business'] });
+    expect(extractQuickOptions('Temos:\n- Start\n- Pro')).toEqual({ text: 'Temos:', options: ['Start', 'Pro'] });
+    // Mais de 3 itens não cabem em botões: ficam no texto, sem números.
+    expect(extractQuickOptions('Serviços:\n1. Corte\n2. Barba\n3. Sobrancelha\n4. Hidratação')).toEqual({ text: 'Serviços:\nCorte\nBarba\nSobrancelha\nHidratação', options: [] });
   });
 
   it('limita a 3 opções curtas, sem repetidas e sem formatação', () => {
     const quick = extractQuickOptions('Escolha:\n[[opcoes: *Sim* | sim | Não | Talvez | Mais tarde]]');
     expect(quick.options).toEqual(['Sim', 'Não', 'Talvez']);
-    expect(extractQuickOptions('Ok [[OPCOES: Uma opção muito longa que passa do limite permitido | Outra]]').options[0]!.length).toBeLessThanOrEqual(24);
+    expect(extractQuickOptions('Ok [[OPCOES: Uma opção muito longa que passa do limite permitido | Outra]]').options[0]!.length).toBeLessThanOrEqual(20);
   });
 
   it('marcador com uma opção só some e não vira lista', () => {

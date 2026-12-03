@@ -99,26 +99,58 @@ const OPTIONS_PATTERN = new RegExp(`\\[\\[\\s*${OPTIONS_MARKER}\\s*:([^\\]]*)\\]
  * Tira o marcador de opções rápidas da resposta da IA.
  * Devolve o texto limpo e até 3 opções curtas, sem repetidas. Marcador inválido some sem deixar resto.
  */
+/** Opção curta para caber num botão do WhatsApp (até 20 caracteres): corta na palavra, sem reticências. */
+export function shortOption(value: string): string {
+  const clean = value.replace(/[*_~`]/g, '').replace(/\s+/g, ' ').trim().replace(/[.:;,!]+$/, '');
+  if (clean.length <= MAX_OPTION_CHARS) return clean;
+  const room = clean.slice(0, MAX_OPTION_CHARS + 1);
+  const atWord = room.lastIndexOf(' ');
+  return (atWord >= 6 ? room.slice(0, atWord) : clean.slice(0, MAX_OPTION_CHARS)).trim();
+}
+
+function cleanOptions(items: string[]): string[] {
+  const seen = new Set<string>();
+  return items
+    .map(shortOption)
+    .filter(item => item && !seen.has(item.toLowerCase()) && seen.add(item.toLowerCase()))
+    .slice(0, MAX_QUICK_OPTIONS);
+}
+
+/** Lista que a IA escreveu no fim do texto ("1. Start", "- Pro"), apesar da regra de usar o marcador. */
+const TRAILING_LIST = /(?:\n[ \t]*(?:\d+[.)-]|[-•*])[ \t]+[^\n]+){2,}\s*$/;
+
+/**
+ * Tira o marcador de opções rápidas da resposta da IA.
+ * Devolve o texto limpo e até 3 opções curtas (até 20 caracteres), sem repetidas. Marcador inválido
+ * some sem deixar resto. Sem marcador, uma lista numerada ou com marcadores no fim do texto também vira
+ * opções, para nunca chegar ao cliente como lista numerada.
+ */
 export function extractQuickOptions(raw: string): { text: string; options: string[] } {
   let options: string[] = [];
-  const text = raw.replace(OPTIONS_PATTERN, (_match, list: string) => {
-    if (!options.length) {
-      const seen = new Set<string>();
-      options = list
-        .split('|')
-        .map(item => item.replace(/[*_~`]/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX_OPTION_CHARS).trim())
-        .filter(item => item && !seen.has(item.toLowerCase()) && seen.add(item.toLowerCase()))
-        .slice(0, MAX_QUICK_OPTIONS);
-    }
+  let text = raw.replace(OPTIONS_PATTERN, (_match, list: string) => {
+    if (!options.length) options = cleanOptions(list.split('|'));
     return '';
   }).replace(/\n{3,}/g, '\n\n').trim();
+  if (!options.length) {
+    const list = text.match(TRAILING_LIST);
+    if (list) {
+      const items = list[0].trim().split('\n').map(line => line.replace(/^\s*(?:\d+[.)-]|[-•*])\s+/, ''));
+      // Mais de 3 itens não cabem em botões: a lista fica no texto, só sem números.
+      if (items.length <= MAX_QUICK_OPTIONS) {
+        options = cleanOptions(items);
+        text = text.slice(0, list.index).trim();
+      } else {
+        text = `${text.slice(0, list.index).trim()}\n${items.map(item => item.trim()).join('\n')}`;
+      }
+    }
+  }
   return { text, options: options.length >= 2 ? options : [] };
 }
 
-/** Texto final com as opções numeradas ("1. Sim"), que o cliente responde com o número. */
+/** Texto final quando as opções não vão como botões: uma opção por linha, sem número. */
 export function withQuickOptions(text: string, options: string[]): string {
   if (!options.length) return text;
-  return `${text}\n\n${options.map((option, index) => `${index + 1}. ${option}`).join('\n')}`;
+  return `${text}\n\n${options.join('\n')}`;
 }
 
 export type NativeflowButton = { type: 'quick_reply'; title: string; id: string };
