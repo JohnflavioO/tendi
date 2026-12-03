@@ -86,6 +86,8 @@ export default function InboxPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [memberNames, setMemberNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  // Conversa cujo histórico já voltou do banco (até lá, 'Carregando…' em vez de 'Ainda sem mensagens').
+  const [threadLoadedId, setThreadLoadedId] = useState('');
   const [error, setError] = useState('');
   const [showDetails, setShowDetails] = useState(false);
   const [conversationMenuOpen, setConversationMenuOpen] = useState(false);
@@ -208,12 +210,19 @@ export default function InboxPage() {
     if (thread.error) throw thread.error;
     const latest = ((recent.data ?? []) as Array<{ last: Message[] | null }>).flatMap(row => row.last ?? []);
     setMessages(current => refreshMessages(current, ids, latest, (thread.data ?? []) as Message[]));
+    if (nextSelected) setThreadLoadedId(nextSelected);
   }, [organizationId, supabase]);
 
   // Troca de empresa no menu: a próxima tela aberta sem ?organization= continua nela.
   useEffect(() => { if (userId && organizationId) rememberOrganization(userId, organizationId); }, [userId, organizationId]);
   useEffect(() => { void loadOrganizations().catch(err => { setError(err.message); setLoading(false); }); }, [loadOrganizations]);
-  useEffect(() => { if (organizationId) void loadInbox().catch(err => setError(err.message)); }, [organizationId, loadInbox]);
+  // Até a primeira resposta da empresa, a lista diz "Carregando…" (antes aparecia "0 conversas").
+  const [inboxReady, setInboxReady] = useState(false);
+  useEffect(() => {
+    if (!organizationId) return;
+    setInboxReady(false);
+    void loadInbox().catch(err => setError(err.message)).finally(() => setInboxReady(true));
+  }, [organizationId, loadInbox]);
   // Agente de IA da empresa (liberado pelo Super Admin). Sem agente liberado, o controle de IA não aparece.
   useEffect(() => {
     if (!organizationId) return;
@@ -253,10 +262,12 @@ export default function InboxPage() {
   useEffect(() => {
     if (!selectedId) return;
     let active = true;
+    setThreadLoadedId(current => current === selectedId ? current : '');
     void supabase.from('messages').select('id,conversation_id,direction,message_type,body,created_at,delivery_status,sender_id,payload')
       .eq('conversation_id', selectedId).order('created_at', { ascending: false }).limit(500)
       .then(({ data, error: threadError }: any) => {
         if (!active) return;
+        setThreadLoadedId(selectedId);
         if (threadError) { setError(threadError.message); return; }
         setMessages(current => mergeMessages(current, (data ?? []) as Message[]));
       });
@@ -300,6 +311,7 @@ export default function InboxPage() {
   const selected = conversations.find(item => item.id === selectedId) ?? null;
   const contact = selected?.contacts ?? null;
   const thread = messages.filter(message => message.conversation_id === selectedId);
+  const threadLoading = !thread.length && threadLoadedId !== selectedId;
   // Visualizador de imagens: fotos e figurinhas da conversa aberta e conversas para encaminhar.
   const viewerImages = thread.filter(isViewableImage);
   const viewerSenderName = (image: { id: string }) => {
@@ -341,7 +353,7 @@ export default function InboxPage() {
     <OnboardingTour organizationId={organizationId} role={role} superAdmin={superAdmin}/>
 
     <section className={selectedId ? "hidden w-full shrink-0 flex-col border-r border-tendi-line/80 bg-white md:flex md:w-[350px]" : "flex w-full shrink-0 flex-col border-r border-tendi-line/80 bg-white md:w-[350px]"}>
-      <ConversationList conversations={conversations} userId={userId} selectedId={selectedId} onSelect={setSelectedId} onRefresh={()=>void loadInbox()} preview={id=>previewText(latestMessage(id),emptyPreview(conversations.find(item=>item.id===id)?.channel))} memberNames={memberNames} connectedChannels={connectedChannels}/>
+      <ConversationList loading={!inboxReady} conversations={conversations} userId={userId} selectedId={selectedId} onSelect={setSelectedId} onRefresh={()=>void loadInbox()} preview={id=>previewText(latestMessage(id),emptyPreview(conversations.find(item=>item.id===id)?.channel))} memberNames={memberNames} connectedChannels={connectedChannels}/>
     </section>
 
     <section className={selectedId ? "flex min-w-0 flex-1 flex-col bg-tendi-haze" : "hidden min-w-0 flex-1 flex-col bg-tendi-haze md:flex"}>
@@ -349,7 +361,7 @@ export default function InboxPage() {
         <div className="flex items-center gap-0.5"><NotificationBell organizationId={organizationId} />{selected?.contacts?.phone_e164?<a href={`tel:${selected.contacts.phone_e164}`} className="td-icon-btn" title="Ligar" aria-label="Ligar para o contato"><Phone size={17}/></a>:<span className="td-icon-btn cursor-not-allowed opacity-40 hover:bg-transparent hover:text-slate-400" title="Contato sem telefone"><Phone size={17}/></span>}<button onClick={()=>setShowDetails(!showDetails)} className={`td-icon-btn ${showDetails&&selected?'xl:bg-tendi-mist xl:text-tendi-indigo':''}`} title="Detalhes do contato" aria-label="Detalhes do contato"><Info size={17}/></button><div className="relative"><button onClick={()=>setConversationMenuOpen(v=>!v)} aria-label="Mais opções da conversa" aria-expanded={conversationMenuOpen} className={`td-icon-btn ${conversationMenuOpen?'bg-tendi-mist text-tendi-indigo':''}`} title="Mais opções"><MoreHorizontal size={18}/></button>{conversationMenuOpen&&<><button aria-label="Fechar opções" className="fixed inset-0 z-20 cursor-default" onClick={()=>setConversationMenuOpen(false)}/><div className="absolute right-0 top-11 z-30 w-56 animate-pop rounded-2xl border border-tendi-line bg-white p-1.5 shadow-pop">{[['Abrir contatos','/contatos'],['Abrir CRM','/crm'],['Configurações','/configuracoes']].map(([label,href])=><Link key={href} href={withOrganization(href!,organizationId)} className="block rounded-lg px-3 py-2 text-[13px] text-slate-600 transition hover:bg-tendi-haze hover:text-tendi-navy">{label}</Link>)}<button onClick={()=>window.location.reload()} className="w-full rounded-lg px-3 py-2 text-left text-[13px] text-slate-600 transition hover:bg-tendi-haze hover:text-tendi-navy">Atualizar Inbox</button><a href="mailto:suporte@tendidesk.com.br" className="block rounded-lg px-3 py-2 text-[13px] text-slate-600 transition hover:bg-tendi-haze hover:text-tendi-navy">Ajuda e suporte</a></div></>}</div></div>
       </header>
       {selected?<><div className="flex items-center justify-between gap-2 border-b border-tendi-line/70 bg-white/80 px-3 py-2 backdrop-blur md:px-5"><div className="flex min-w-0 flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/15"><span className="relative flex size-1.5"><span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60"/><span className="relative inline-flex size-1.5 rounded-full bg-emerald-500"/></span>{statusLabel(selected.status)}</span>{agent?.is_enabled&&channelSupportsAi(selected.channel)&&<AiControl mode={selected.ai_mode??'off'} agentName={agent.name} saving={aiSaving} onChange={mode=>void setAiMode(selected,mode)}/>}</div><div className="hidden items-center gap-1.5 text-[10.5px] text-slate-400 sm:flex"><Clock3 size={13}/> Última atividade {time(selected.last_message_at)||'—'}</div></div>
-        <div className="relative min-h-0 flex-1"><div ref={threadRef} onScroll={onThreadScroll} className="h-full space-y-3 overflow-y-auto overscroll-contain bg-[radial-gradient(#E4E6F1_1px,transparent_1px)] [background-size:20px_20px] px-3 py-5 md:space-y-4 md:px-8 md:py-7">{thread.length?thread.map(message=>{const ai=senderLabel(message)?.ai;return <div key={message.id} className={message.direction==='inbound'?'flex justify-start':'flex justify-end'}><div className={message.direction==='internal'?'max-w-[86%] md:max-w-[72%] rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 shadow-card':message.direction==='inbound'?'max-w-[86%] md:max-w-[72%] rounded-[18px] rounded-tl-md border border-tendi-line/70 bg-white px-4 py-2.5 text-[14px] leading-6 text-slate-700 shadow-card':ai?'max-w-[86%] md:max-w-[72%] rounded-[18px] rounded-tr-md bg-gradient-to-br from-[#2F316B] via-[#2C2D66] to-[#4A2470] px-4 py-2.5 text-[14px] leading-6 text-white shadow-[0_10px_24px_-12px_rgba(74,36,112,.55)]':'max-w-[86%] md:max-w-[72%] rounded-[18px] rounded-tr-md bg-tendi-indigo px-4 py-2.5 text-[14px] leading-6 text-white shadow-[0_10px_24px_-12px_rgba(47,49,107,.55)]'}>{message.direction==='internal'&&<p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-amber-700">Nota interna</p>}<SenderTag message={message}/><MessageMedia message={message} onOpenImage={()=>setViewerImageId(message.id)}/><div className={message.direction==='outbound'?'mt-1 flex items-center justify-end gap-1 text-[10px] text-white/60':'mt-1 flex items-center justify-end gap-1 text-[10px] text-slate-400'}>{time(message.created_at)}{message.direction==='outbound'&&(message.delivery_status==='failed'?<span className="font-semibold text-rose-200">Falha ao enviar</span>:message.delivery_status==='queued'?<Clock3 size={13} aria-label="Na fila"/>:message.delivery_status==='read'?<CheckCheck size={13} className="text-sky-300" aria-label="Lida"/>:message.delivery_status==='delivered'?<CheckCheck size={13} aria-label="Entregue"/>:<Check size={13} aria-label="Enviada"/>)}</div></div></div>;}):<div className="grid h-full place-items-center"><EmptyState icon={MessageCircle} title="Ainda sem mensagens" description={selected.channel==='webchat'?'O visitante abriu o chat do site, mas ainda não escreveu. Quando ele mandar a primeira mensagem, ela aparece aqui.':'Esta conversa foi aberta, mas ninguém escreveu ainda. Quando o cliente mandar uma mensagem, ou você responder pelo campo abaixo, o histórico aparece aqui.'}/></div>}</div>
+        <div className="relative min-h-0 flex-1"><div ref={threadRef} onScroll={onThreadScroll} className="h-full space-y-3 overflow-y-auto overscroll-contain bg-[radial-gradient(#E4E6F1_1px,transparent_1px)] [background-size:20px_20px] px-3 py-5 md:space-y-4 md:px-8 md:py-7">{thread.length?thread.map(message=>{const ai=senderLabel(message)?.ai;return <div key={message.id} className={message.direction==='inbound'?'flex justify-start':'flex justify-end'}><div className={message.direction==='internal'?'max-w-[86%] md:max-w-[72%] rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 shadow-card':message.direction==='inbound'?'max-w-[86%] md:max-w-[72%] rounded-[18px] rounded-tl-md border border-tendi-line/70 bg-white px-4 py-2.5 text-[14px] leading-6 text-slate-700 shadow-card':ai?'max-w-[86%] md:max-w-[72%] rounded-[18px] rounded-tr-md bg-gradient-to-br from-[#2F316B] via-[#2C2D66] to-[#4A2470] px-4 py-2.5 text-[14px] leading-6 text-white shadow-[0_10px_24px_-12px_rgba(74,36,112,.55)]':'max-w-[86%] md:max-w-[72%] rounded-[18px] rounded-tr-md bg-tendi-indigo px-4 py-2.5 text-[14px] leading-6 text-white shadow-[0_10px_24px_-12px_rgba(47,49,107,.55)]'}>{message.direction==='internal'&&<p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-amber-700">Nota interna</p>}<SenderTag message={message}/><MessageMedia message={message} onOpenImage={()=>setViewerImageId(message.id)}/><div className={message.direction==='outbound'?'mt-1 flex items-center justify-end gap-1 text-[10px] text-white/60':'mt-1 flex items-center justify-end gap-1 text-[10px] text-slate-400'}>{time(message.created_at)}{message.direction==='outbound'&&(message.delivery_status==='failed'?<span className="font-semibold text-rose-200">Falha ao enviar</span>:message.delivery_status==='queued'?<Clock3 size={13} aria-label="Na fila"/>:message.delivery_status==='read'?<CheckCheck size={13} className="text-sky-300" aria-label="Lida"/>:message.delivery_status==='delivered'?<CheckCheck size={13} aria-label="Entregue"/>:<Check size={13} aria-label="Enviada"/>)}</div></div></div>;}):threadLoading?<div role="status" className="grid h-full place-items-center text-sm text-slate-400"><span className="flex items-center gap-2"><BrandLoader size={28} />Carregando mensagens…</span></div>:<div className="grid h-full place-items-center"><EmptyState icon={MessageCircle} title="Ainda sem mensagens" description={selected.channel==='webchat'?'O visitante abriu o chat do site, mas ainda não escreveu. Quando ele mandar a primeira mensagem, ela aparece aqui.':'Esta conversa foi aberta, mas ninguém escreveu ainda. Quando o cliente mandar uma mensagem, ou você responder pelo campo abaixo, o histórico aparece aqui.'}/></div>}</div>
         {!atBottom&&<button type="button" onClick={()=>{scrollToBottom();setNewSince(0);}} aria-label="Ir para a última mensagem" title="Ir para a última mensagem" className="absolute bottom-4 right-5 flex size-11 items-center justify-center rounded-full border border-tendi-line bg-white text-tendi-navy shadow-pop transition hover:-translate-y-0.5 hover:bg-tendi-haze md:right-8"><ChevronDown size={20}/>{newSince>0&&<span className="absolute -right-1 -top-1 min-w-[20px] rounded-full bg-tendi-magenta px-1.5 text-[11px] font-bold leading-5 text-white ring-2 ring-white">{newSince}</span>}</button>}</div>
         <Composer conversation={selected} onSent={()=>loadInbox()} onError={setError}/>
       </>:<div className="grid flex-1 place-items-center bg-[radial-gradient(#E4E6F1_1px,transparent_1px)] p-8 [background-size:20px_20px]"><EmptyState icon={MessageCircle} title="Seu atendimento começa aqui" description="Selecione uma conversa na lista para ver o histórico e continuar o relacionamento."/></div>}

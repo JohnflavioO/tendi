@@ -34,8 +34,10 @@ const STATUS = [
 ];
 
 /** Lista de conversas do Inbox (coluna do meio). */
-export function ConversationList({ conversations, userId, selectedId, onSelect, onRefresh, preview, memberNames, connectedChannels = [] }: {
+export function ConversationList({ conversations, userId, selectedId, onSelect, onRefresh, preview, memberNames, connectedChannels = [], loading = false }: {
   conversations: ListConversation[];
+  /** Primeira carga da empresa ainda em andamento: mostra "Carregando…" em vez de "0 conversas". */
+  loading?: boolean;
   /** Canais conectados na empresa: aparecem no filtro mesmo antes da primeira conversa. */
   connectedChannels?: string[];
   userId: string;
@@ -88,7 +90,7 @@ export function ConversationList({ conversations, userId, selectedId, onSelect, 
   return <>
     <header className="px-3 pb-3 pt-4 sm:px-4 sm:pt-5">
       <div className="flex items-center justify-between px-1">
-        <div><p className="text-xl font-bold tracking-tight text-tendi-navy">Atendimento</p><p className="mt-0.5 text-xs text-slate-500">{conversations.length} conversas{unreadTotal > 0 && <> · <b className="font-semibold text-tendi-magenta">{unreadTotal} não lidas</b></>}</p></div>
+        <div><p className="text-xl font-bold tracking-tight text-tendi-navy">Atendimento</p><p className="mt-0.5 text-xs text-slate-500">{loading ? 'Carregando conversas…' : `${conversations.length} conversas`}{!loading && unreadTotal > 0 && <> · <b className="font-semibold text-tendi-magenta">{unreadTotal} não lidas</b></>}</p></div>
         <button onClick={onRefresh} className="td-icon-btn border border-tendi-line bg-white" title="Atualizar" aria-label="Atualizar conversas"><RefreshCw size={15} /></button>
       </div>
 
@@ -149,7 +151,8 @@ export function ConversationList({ conversations, userId, selectedId, onSelect, 
           </div>
         </button>;
       })}
-      {!filtered.length && <div className="px-6 py-12 text-center"><div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-white text-tendi-lilac shadow-card ring-1 ring-tendi-line"><MessageCircle size={22} /></div><p className="mt-4 text-sm font-semibold text-tendi-navy">{activeTab === 'novos' ? 'Nenhuma conversa na fila' : activeTab === 'meus' ? 'Nenhuma conversa com você' : 'Nenhuma conversa encontrada'}</p><p className="mt-1 text-xs leading-5 text-slate-400">{activeTab === 'novos' ? 'Conversas sem responsável aparecem aqui.' : 'Troque de aba ou ajuste a busca.'}</p></div>}
+      {loading && !conversations.length && <div role="status" className="space-y-2 px-3 py-3" aria-label="Carregando conversas">{[0, 1, 2, 3, 4].map(index => <div key={index} className="flex animate-pulse items-center gap-3 rounded-2xl px-3 py-3"><span className="size-10 shrink-0 rounded-full bg-slate-200/80" /><span className="flex-1 space-y-2"><span className="block h-3 w-2/3 rounded bg-slate-200/80" /><span className="block h-2.5 w-1/2 rounded bg-slate-200/60" /></span></div>)}</div>}
+      {!loading && !filtered.length && <div className="px-6 py-12 text-center"><div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-white text-tendi-lilac shadow-card ring-1 ring-tendi-line"><MessageCircle size={22} /></div><p className="mt-4 text-sm font-semibold text-tendi-navy">{activeTab === 'novos' ? 'Nenhuma conversa na fila' : activeTab === 'meus' ? 'Nenhuma conversa com você' : 'Nenhuma conversa encontrada'}</p><p className="mt-1 text-xs leading-5 text-slate-400">{activeTab === 'novos' ? 'Conversas sem responsável aparecem aqui.' : 'Troque de aba ou ajuste a busca.'}</p></div>}
     </div>
     <div className="flex items-center gap-2 border-t border-tendi-line/70 px-4 py-2.5 text-[10.5px] text-slate-400"><span className="size-1.5 rounded-full bg-emerald-500" />Atualização em tempo real</div>
   </>;
