@@ -11,6 +11,7 @@ import { useWorkspaceRole } from '@/lib/use-workspace-role';
 import { WebchatSettingsCard } from '@/components/chatbots/webchat-settings';
 import { MetaConnectionCard } from '@/components/chatbots/meta-settings';
 import { InstagramAutomationsCard } from '@/components/chatbots/instagram-automations';
+import { rememberedOrganizationId } from '@/lib/current-organization';
 
 type Connection={id:string;channel:string;display_name:string;status:string;phone_number_id:string|null;provider_account_id:string|null;updated_at:string;settings?:Record<string,unknown>|null};
 type QrPayload={status:string;official?:boolean;waiting?:boolean;qrCode?:string|null;qrCodeImage?:string|null;qrCodeUpdatedAt?:string|null;displayName?:string;diagnostic?:{providerStatus?:string;qrCodePresent?:boolean;qrCodeImagePresent?:boolean;responseWrapped?:boolean;responseKeys?:string[];resourceKeys?:string[];providerError?:string|null;providerCode?:string|null}};
@@ -64,7 +65,7 @@ export default function ChatbotsPage(){
   if(!isPlatformAdmin)orgQuery=orgQuery.in('id',allowedIds);
   const {data:orgs,error:orgError}=await orgQuery.order('name');
   if(orgError)throw orgError;
-  const selected=orgs?.find((o:any)=>o.id===requested)??orgs?.[0];
+  const remembered=rememberedOrganizationId(u.user.id);const selected=orgs?.find((o:any)=>o.id===requested)??orgs?.find((o:any)=>o.id===remembered&&allowedIds.includes(o.id))??orgs?.find((o:any)=>allowedIds.includes(o.id))??orgs?.[0];
   if(!selected){setLoading(false);throw new Error('Nenhum workspace autorizado foi encontrado para sua conta.');}
   setWorkspace(selected.name);setOrganizationId(selected.id);
   const {data,error:e}=await supabase.from('channel_connections').select('id,channel,display_name,status,phone_number_id,provider_account_id,updated_at,settings').eq('organization_id',selected.id).order('created_at',{ascending:false});

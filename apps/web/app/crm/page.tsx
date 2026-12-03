@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/client';
 import { WorkspaceShell } from '@/components/workspace-shell';
 import { AmountEditor, TitleEditor } from '@/components/crm/inline-edit';
 import { formatBRL } from '@/lib/money';
+import { currentOrganizationId } from '@/lib/current-organization';
 
 type Stage = { id: string; name: string; color: string; position: number; final_type: string | null };
 type Deal = { id: string; title: string; amount: number; stage_id: string; contact_id: string; contacts: { full_name: string; phone_e164: string | null; tags: string[] } | null; owner_id: string | null };
@@ -25,12 +26,10 @@ export default function CrmPage() {
   const [loading, setLoading] = useState(true);
 
   async function load() {
-    const { data: u } = await supabase.auth.getUser();
-    if (!u.user) return;
-    const { data: orgs } = await supabase.from('organizations').select('id').order('name');
-    const requested = new URLSearchParams(window.location.search).get('organization');
-    const current = orgs?.find((o: { id: string }) => o.id === requested) ?? orgs?.[0];
-    if (!current) return;
+    // Mesma empresa do menu lateral (e das outras telas).
+    const currentId = await currentOrganizationId(supabase);
+    if (!currentId) return;
+    const current = { id: currentId };
     setOrg(current.id);
     const { data: p, error: pe } = await supabase.from('crm_pipelines').select('id,name').eq('organization_id', current.id).order('created_at');
     if (pe) throw pe;

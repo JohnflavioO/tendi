@@ -138,7 +138,10 @@ export default async function MarketingHome() {
   const [trialDays, plans] = await Promise.all([getTrialDays(), getPublicPlans()]);
   const trialLabel = trialDaysLabel(trialDays);
   const faqs = getFaqs(trialLabel, plans);
-  const startPrice = plans.map(plan => plan.annualPrice ? Math.min(plan.monthlyPrice ?? Infinity, plan.annualPrice / 12) : plan.monthlyPrice ?? Infinity).reduce((a, b) => Math.min(a, b), Infinity);
+  // Preço de entrada no hero: o mensal; o anual aparece na mesma frase, dizendo que é do plano anual.
+  const startMonthly = plans.map(plan => plan.monthlyPrice ?? Infinity).reduce((a, b) => Math.min(a, b), Infinity);
+  const startAnnual = plans.map(plan => plan.annualPrice ? plan.annualPrice / 12 : Infinity).reduce((a, b) => Math.min(a, b), Infinity);
+  const brl = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 });
   return (
     <>
       <HomepageOffers />
@@ -165,7 +168,7 @@ export default async function MarketingHome() {
               </a>
             </div>
             <p className="mt-4 text-sm text-[#D8D2E4]">
-              {trialLabel} grátis · sem cartão · a partir de {Number.isFinite(startPrice) ? startPrice.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }) : 'R$ 160'}/mês
+              {trialLabel} grátis · sem cartão · a partir de {Number.isFinite(startMonthly) ? brl(startMonthly) : 'R$ 189'}/mês{Number.isFinite(startAnnual) && startAnnual < startMonthly ? <> (ou {brl(Math.round(startAnnual * 100) / 100)}/mês no plano anual)</> : null}
             </p>
             <p className="mt-6 max-w-md border-t border-white/15 pt-4 text-sm text-[#D8D2E4]">
               Para barbearias, clínicas, salões e outros negócios de serviços.

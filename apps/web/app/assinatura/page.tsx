@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { isOrganizationBlocked, trialDaysLabel, trialDaysLeft } from '@/lib/trial';
 import { complimentaryDaysLeft, isComplimentaryActive, isComplimentaryExpired } from '@/lib/complimentary';
 import { annualDiscountPercent, type BillingPeriod } from '@/lib/billing-format';
+import { resolveCurrentOrganization, withOrganization } from '@/lib/current-organization';
 
 type Org = { id: string; name: string; status: string; plan_code: string | null; trial_ends_at: string | null; complimentary_since?: string | null; complimentary_until?: string | null };
 type Plan = { code: string; name: string; description: string; max_attendants: number; max_teams: number | null; ai_enabled: boolean; monthly_price: number | null; pagarme_plan_id: string | null; annual_price: number | null; pagarme_annual_plan_id: string | null };
@@ -45,16 +46,17 @@ export default function SubscriptionPage() {
       const supabase = createClient() as any;
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) { window.location.assign('/login'); return; }
-      const [{ data: orgList }, { data: planList }] = await Promise.all([
-        supabase.from('organizations').select('id,name,status,plan_code,trial_ends_at,complimentary_since,complimentary_until').order('name'),
+      const params = new URLSearchParams(window.location.search);
+      // Mesma regra de empresa das outras telas: só as empresas em que a pessoa trabalha,
+      // começando pela pedida no endereço ou pela última aberta.
+      const [current, { data: planList }] = await Promise.all([
+        resolveCurrentOrganization<Org>(supabase, auth.user.id, 'id,name,status,plan_code,trial_ends_at,complimentary_since,complimentary_until', params.get('organization')),
         supabase.from('subscription_plans').select('code,name,description,max_attendants,max_teams,ai_enabled,monthly_price,pagarme_plan_id,annual_price,pagarme_annual_plan_id').eq('is_active', true).order('display_order'),
       ]);
-      const list = (orgList ?? []) as Org[];
+      const list = current.accessible.length ? current.accessible : current.organization ? [current.organization] : [];
       setOrgs(list);
       setPlans((planList ?? []) as Plan[]);
-      const params = new URLSearchParams(window.location.search);
-      const requested = params.get('organization');
-      const selected = list.find(org => org.id === requested)?.id ?? list[0]?.id ?? '';
+      const selected = current.organization?.id ?? '';
       setOrgId(selected);
       if (selected) await loadSubscription(selected);
       setConfirming(params.get('checkout') === 'concluido');
@@ -124,7 +126,7 @@ export default function SubscriptionPage() {
     <header className="sticky top-0 z-20 border-b border-tendi-line/70 bg-white/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150"><div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
       <img src="/brand/tendidesk-logo.png" alt="TendiDesk" width="1291" height="640" className="h-10 w-auto object-contain" />
       <div className="flex items-center gap-4">
-        {!blocked && <Link href="/inbox" className="td-btn td-btn-secondary td-btn-sm"><ArrowLeft size={14} /> Voltar ao Inbox</Link>}
+        {!blocked && <Link href={withOrganization('/inbox', orgId)} className="td-btn td-btn-secondary td-btn-sm"><ArrowLeft size={14} /> Voltar ao Inbox</Link>}
         <form action="/auth/signout" method="post"><button className="td-btn td-btn-ghost td-btn-sm">Sair</button></form>
       </div>
     </div></header>
@@ -132,7 +134,7 @@ export default function SubscriptionPage() {
     <div className="mx-auto max-w-5xl animate-fade-up px-4 pb-[calc(env(safe-area-inset-bottom)+40px)] pt-8 sm:px-6 sm:pt-12">
       <p className="td-eyebrow !text-tendi-magenta">Assinatura</p>
       <h1 className="mt-2 text-[28px] font-semibold tracking-tight text-tendi-navy sm:text-[32px]">{hasSubscription ? 'Sua assinatura' : blocked ? 'Escolha um plano para continuar' : 'Escolha seu plano'}</h1>
-      {orgs.length > 1 && <label className="mt-4 block max-w-xs text-xs font-semibold text-slate-500">Workspace<select value={orgId} onChange={e => { setOrgId(e.target.value); void loadSubscription(e.target.value); }} className="td-input mt-1">{orgs.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+      {orgs.length > 1 && <label className="mt-4 block max-w-xs text-xs font-semibold text-slate-500">Workspace<select value={orgId} onChange={e => { setOrgId(e.target.value); window.history.replaceState(null, '', withOrganization('/assinatura', e.target.value)); void loadSubscription(e.target.value); }} className="td-input mt-1">{orgs.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
 
       {error && <p role="alert" className="mt-5 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
 

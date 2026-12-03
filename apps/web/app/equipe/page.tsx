@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Loader2, MailPlus, ShieldCheck, Trash2, KeyRound, Ban, CheckCircle2, UserRound, UsersRound } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { WorkspaceShell } from '@/components/workspace-shell';
+import { currentOrganizationId } from '@/lib/current-organization';
 import { ROLE_INFO, ROLES, type Role } from '@/lib/team';
 
 type Member = { userId: string; name: string; email: string; avatarUrl: string | null; role: Role; status: string; invitedAt: string | null; teams: Array<{ id: string; name: string }>; canManage: boolean; isSelf: boolean };
@@ -38,9 +39,7 @@ export default function TeamPage() {
   useEffect(() => {
     (async () => {
       const supabase = createClient() as any;
-      const { data: orgs } = await supabase.from('organizations').select('id').order('name');
-      const requested = new URLSearchParams(window.location.search).get('organization');
-      const orgId = (orgs ?? []).find((org: { id: string }) => org.id === requested)?.id ?? orgs?.[0]?.id;
+      const orgId = await currentOrganizationId(supabase);
       if (!orgId) { setLoading(false); return; }
       setOrganizationId(orgId);
       const { data: teamRows } = await supabase.from('teams').select('id,name').eq('organization_id', orgId).eq('is_active', true).order('name');

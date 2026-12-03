@@ -99,7 +99,7 @@ export function WorkspaceShell({ children, title, description, actions }: {
   // então o painel confere aqui também e leva para a assinatura (mesma regra do servidor).
   useEffect(() => {
     if (organization && organizations.length <= 1 && isOrganizationBlocked(organization) && !isTrialExemptPath(pathname)) {
-      window.location.replace('/assinatura');
+      window.location.replace(withOrganization('/assinatura', organization.id));
     }
   }, [organization, organizations.length, pathname]);
 
@@ -117,7 +117,7 @@ export function WorkspaceShell({ children, title, description, actions }: {
   const area = areaForPath(pathname);
   const blocked = role !== undefined && area !== null && !canAccessArea(role, superAdmin, area);
   const consoleOnly = superAdmin && !role;
-  useEffect(() => { if (blocked) window.location.replace(consoleOnly ? '/admin' : '/inbox'); }, [blocked, consoleOnly]);
+  useEffect(() => { if (blocked) window.location.replace(consoleOnly ? '/admin' : withOrganization('/inbox', organization?.id)); }, [blocked, consoleOnly, organization?.id]);
 
   async function signOut() {
     clearWorkspace();

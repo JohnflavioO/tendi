@@ -101,6 +101,13 @@ export async function startWebchatSession(admin: Db, widget: WebchatWidget, iden
     .insert({ organization_id: widget.organization_id, contact_id: contactId, conversation_id: conversationId, token_hash: hash, expires_at: expiresAt });
   if (session.error) throw new Error(`Não foi possível iniciar a sessão: ${session.error.message}`);
 
+  // A conversa nasce antes da primeira mensagem do visitante (ao enviar o formulário, por exemplo).
+  // Uma nota interna registra a abertura: no Inbox ela não aparece vazia, e a equipe vê quem chegou.
+  const who = identity ? [identity.name, identity.phone, identity.email].filter(Boolean).join(' · ') : null;
+  await internalNote(admin, { organizationId: widget.organization_id, contactId, conversationId, aiMode: conversationRow.ai_mode }, who
+    ? `Visitante iniciou o chat do site: ${who}.`
+    : 'Visitante iniciou o chat do site.').catch(() => undefined);
+
   return { token, conversationId };
 }
 
