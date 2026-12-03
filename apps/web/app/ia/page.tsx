@@ -28,7 +28,7 @@ type AgentForm = {
   whatsapp_buttons_enabled: boolean;
 };
 const DEFAULT_AGENT: AgentForm = {
-  name: 'Assistente', is_enabled: false, niche: '', tone: 'cordial', system_instructions: '',
+  name: 'Duda', is_enabled: false, niche: '', tone: 'cordial', system_instructions: '',
   auto_enable_new_conversations: false, provider: null, model: null, monthly_reply_limit: null,
   ai_channels: [...AI_REPLY_CHANNELS], whatsapp_buttons_enabled: true,
 };
@@ -172,7 +172,7 @@ export default function WorkspaceAiPage() {
       <section className={cardClass}>
         <div className="mb-4 flex items-center gap-3"><span className="td-icon"><Bot size={20} /></span><div><h2 className="td-title">Agente de {org.name}</h2><p className="text-xs text-slate-400">Como ele se apresenta e se comporta nas conversas.</p></div></div>
         <div className="grid gap-4 md:grid-cols-2">
-          <label className={labelClass}>Nome do agente (aparece na conversa)<input maxLength={60} value={agent.name} onChange={e => setField('name', e.target.value)} className={inputClass} placeholder="Ex.: Bia" /></label>
+          <label className={labelClass}>Nome do agente (aparece na conversa)<input maxLength={60} value={agent.name} onChange={e => setField('name', e.target.value)} className={inputClass} placeholder="Ex.: Duda, Bia, Sofia" /><span className="mt-1 block text-[11px] font-normal text-slate-500">Cada empresa escolhe o nome da sua agente. Ele aparece para os clientes nas conversas.</span></label>
           <label className={labelClass}>Nicho / segmento<input maxLength={200} value={agent.niche} onChange={e => setField('niche', e.target.value)} className={inputClass} placeholder="Ex.: clínica odontológica" /></label>
         </div>
         <label className={`${labelClass} mt-4`}>Tom de voz<select value={agent.tone} onChange={e => setField('tone', e.target.value as AiTone)} className={inputClass}>{AI_TONES.map(tone => <option key={tone.value} value={tone.value}>{tone.label}: {tone.hint}</option>)}</select></label>

@@ -313,7 +313,7 @@ export default async function MarketingHome() {
             <Reveal>
               <p className="text-sm font-semibold text-[#8B1A73]">Exclusivo do TendiDesk Pro</p>
               <h2 className="mt-4 text-3xl font-bold leading-tight text-[#25275B] md:text-4xl">Menos pedido de boleto para a equipe. Mais pagamento em dia.</h2>
-              <p className="mt-5 text-base leading-7 text-slate-600">Quando o cliente pede a 2ª via pelo WhatsApp, Instagram ou chat do site, a Duda já pede o CPF ou CNPJ e envia a linha digitável e o PDF na hora — sem abrir chamado para a equipe.</p>
+              <p className="mt-5 text-base leading-7 text-slate-600">Quando o cliente pede a 2ª via pelo WhatsApp, Instagram ou chat do site, a sua agente de IA (a Duda, no nosso exemplo; o nome é você quem escolhe) já pede o CPF ou CNPJ e envia a linha digitável e o PDF na hora — sem abrir chamado para a equipe.</p>
               <ul className="mt-6 space-y-3 text-sm text-slate-600">
                 <li className="flex gap-2"><CheckCircle2 size={17} className="shrink-0 text-emerald-600" />Conecta com Asaas, Pagar.me (Stone) ou Vindi</li>
                 <li className="flex gap-2"><CheckCircle2 size={17} className="shrink-0 text-emerald-600" />Chave de API guardada com criptografia, ninguém da equipe vê depois de salva</li>
