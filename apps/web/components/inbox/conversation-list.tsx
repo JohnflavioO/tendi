@@ -138,16 +138,16 @@ export function ConversationList({ conversations, userId, selectedId, onSelect, 
           <ContactAvatar contactId={item.contact_id} name={item.contacts?.full_name} className="size-11 rounded-full text-[12px]" channel={item.channel} />
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
-              <p className={unread ? 'truncate text-[14px] font-semibold text-tendi-navy' : 'truncate text-[14px] font-medium text-slate-700'}>{item.contacts?.full_name ?? 'Contato'}</p>
+              <p className={unread ? 'truncate text-[15px] font-semibold text-tendi-navy' : 'truncate text-[15px] font-medium text-slate-800'}>{item.contacts?.full_name ?? 'Contato'}</p>
               {item.teams && <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ backgroundColor: `${item.teams.color}1F`, color: item.teams.color }}>{item.teams.name}</span>}
             </div>
             {tags.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{tags.slice(0, 3).map(tag => <span key={tag.label} className={`rounded px-1.5 py-[3px] text-[9.5px] font-bold uppercase leading-none tracking-wide ${tag.className}`}>{tag.label}</span>)}{tags.length > 3 && <span className="rounded bg-slate-200 px-1.5 py-[3px] text-[9.5px] font-bold leading-none text-slate-600">+{tags.length - 3}</span>}</div>}
             <div className="mt-1 flex items-center gap-2">
-              <p className={unread ? 'min-w-0 flex-1 truncate text-[12.5px] font-medium text-tendi-indigo' : 'min-w-0 flex-1 truncate text-[12.5px] text-slate-500'}>{preview(item.id)}</p>
-              <span className={unread ? 'shrink-0 text-[11px] font-semibold text-tendi-magenta' : 'shrink-0 text-[11px] text-slate-400'}>{relativeTime(item.last_message_at)}</span>
+              <p className={unread ? 'min-w-0 flex-1 truncate text-[13.5px] font-medium text-tendi-indigo' : 'min-w-0 flex-1 truncate text-[13.5px] text-slate-600'}>{preview(item.id)}</p>
+              <span className={unread ? 'shrink-0 text-[12px] font-semibold text-tendi-magenta' : 'shrink-0 text-[12px] text-slate-500'}>{relativeTime(item.last_message_at)}</span>
               {unread && <span className="flex min-w-[20px] shrink-0 items-center justify-center rounded-full bg-tendi-magenta px-1.5 text-[11px] font-bold leading-5 text-white shadow-[0_2px_6px_-2px_rgba(203,10,159,.6)]">{item.unread_count}</span>}
             </div>
-            {owner && <p className="mt-1 text-[11px] text-slate-500">Com <b className="font-semibold text-slate-700">{owner}</b></p>}
+            {owner && <p className="mt-1 text-[12px] text-slate-600">Com <b className="font-semibold text-slate-700">{owner}</b></p>}
           </div>
         </button>;
       })}
