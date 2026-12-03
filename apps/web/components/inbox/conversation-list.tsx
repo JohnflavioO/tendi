@@ -113,12 +113,28 @@ export function ConversationList({ conversations, userId, selectedId, onSelect, 
         </label>
         <button type="button" onClick={() => setShowFilters(open => !open)} aria-expanded={showFilters} aria-label="Filtros" title="Filtros" className={filtersOn ? 'relative flex size-11 items-center justify-center rounded-xl bg-tendi-indigo text-white shadow-card' : 'relative flex size-10 items-center justify-center rounded-xl border border-tendi-line bg-white text-slate-500 transition hover:text-tendi-indigo'}><SlidersHorizontal size={15} /></button>
       </div>
-      {/* Canais sempre visíveis: os botões quebram linha quando a coluna fica estreita. */}
-      {channelsInUse.length > 1 && <div className="mt-3 min-w-0">
-        <p className="mb-1.5 px-0.5 text-[11.5px] font-semibold uppercase tracking-[.08em] text-slate-500">Canais</p>
-        <div role="group" aria-label="Filtrar por canal" className="flex min-w-0 flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setChannel('')} aria-pressed={!channel} className={!channel ? 'inline-flex h-9 max-w-full items-center gap-1.5 rounded-xl bg-tendi-indigo px-3 text-[13px] font-semibold text-white shadow-card transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tendi-lilac focus-visible:ring-offset-2' : 'inline-flex h-9 max-w-full items-center gap-1.5 rounded-xl bg-white px-3 text-[13px] font-semibold text-slate-700 ring-1 ring-inset ring-tendi-line transition-colors hover:ring-tendi-lilac/50 hover:text-tendi-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tendi-lilac focus-visible:ring-offset-2'}>Todos<span className={!channel ? 'text-white/75' : 'text-slate-400'}>{conversations.length}</span></button>
-          {channelsInUse.map(key => <button key={key} type="button" onClick={() => setChannel(current => current === key ? '' : key)} aria-pressed={channel === key} className={channel === key ? 'inline-flex h-9 max-w-full items-center gap-1.5 rounded-xl bg-tendi-indigo pl-1.5 pr-3 text-[13px] font-semibold text-white shadow-card transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tendi-lilac focus-visible:ring-offset-2' : 'inline-flex h-9 max-w-full items-center gap-1.5 rounded-xl bg-white pl-1.5 pr-3 text-[13px] font-semibold text-slate-700 ring-1 ring-inset ring-tendi-line transition-colors hover:ring-tendi-lilac/50 hover:text-tendi-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tendi-lilac focus-visible:ring-offset-2'}><ChannelBadge channel={key} className="size-6 shrink-0" /><span className="truncate">{CHANNEL_INFO[key].label}</span><span className={channel === key ? 'shrink-0 text-white/75' : 'shrink-0 text-slate-400'}>{channelCount(key)}</span></button>)}
+      {/* Filtros compactos: ícone do canal + total de conversas, sem ocupar várias linhas. */}
+      {channelsInUse.length > 1 && <div className="mt-2.5 min-w-0">
+        <p className="mb-1.5 px-0.5 text-[10.5px] font-semibold uppercase tracking-[.08em] text-slate-500">Canais</p>
+        <div role="group" aria-label="Filtrar conversas por canal" className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {channelsInUse.map(key => {
+            const active = channel === key;
+            const count = channelCount(key);
+            return <button
+              key={key}
+              type="button"
+              onClick={() => setChannel(current => current === key ? '' : key)}
+              aria-label={`${CHANNEL_INFO[key].label}: ${count} conversas. ${active ? 'Filtro ativo; clique para limpar.' : 'Filtrar por este canal.'}`}
+              aria-pressed={active}
+              title={`${CHANNEL_INFO[key].label} · ${count} conversas`}
+              className={active
+                ? 'inline-flex h-9 min-w-[62px] items-center justify-center gap-1.5 rounded-xl bg-tendi-indigo px-2.5 text-[12px] font-semibold text-white shadow-card ring-1 ring-inset ring-tendi-indigo transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tendi-lilac focus-visible:ring-offset-2'
+                : 'inline-flex h-9 min-w-[62px] items-center justify-center gap-1.5 rounded-xl border border-tendi-line bg-white px-2.5 text-[12px] font-semibold text-slate-600 transition-colors hover:border-tendi-lilac/60 hover:bg-tendi-haze focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tendi-lilac focus-visible:ring-offset-2'}
+            >
+              <ChannelBadge channel={key} className="size-[21px] shrink-0" />
+              <span className={active ? 'tabular-nums text-white' : 'tabular-nums text-slate-500'}>{count}</span>
+            </button>;
+          })}
         </div>
       </div>}
       {showFilters && <div className="mt-2 animate-pop rounded-xl border border-tendi-line bg-tendi-haze/70 p-3">
