@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Bot, Building2, Check, Clock3, Loader2, Users } from 'lucide-react';
+import { BUSINESS_CONTACT_URL, isTrialPlan } from '@/lib/public-plans';
 import { createClient } from '@/lib/supabase/client';
 import { useTrialDays } from '@/lib/use-trial-days';
 import { rememberPendingSignupEmail } from '@/lib/pending-signup';
@@ -32,6 +33,7 @@ export default function RegisterPage() {
   const router = useRouter();
   const trialLabel = trialDaysLabel(useTrialDays());
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [businessRequested, setBusinessRequested] = useState(false);
   const [planCode, setPlanCode] = useState('tendi_start');
   // Período escolhido no site (Mensal | Anual): aparece aqui e vira o padrão na hora de assinar.
   const [period, setPeriod] = useState<Period>('monthly');
@@ -52,11 +54,13 @@ export default function RegisterPage() {
         .eq('is_active', true)
         .order('display_order', { ascending: true });
       if (queryError) setError('Não foi possível carregar os planos. Tente novamente em instantes.');
-      const available = (data ?? []) as Plan[];
+      // Teste grátis só no Start e no Pro. O Business é sob consulta e não cria conta de teste.
+      const available = ((data ?? []) as Plan[]).filter(plan => isTrialPlan(plan.code));
       setPlans(available);
       // Veio de "Começar teste grátis" de um plano no site: já deixa esse plano escolhido.
       const params = new URLSearchParams(window.location.search);
       const requested = params.get('plano');
+      if (requested && !isTrialPlan(requested) && /business/i.test(requested)) setBusinessRequested(true);
       if (params.get('periodo') === 'anual' && available.some(hasAnnual)) setPeriod('annual');
       if (requested && available.some(plan => plan.code === requested)) setPlanCode(requested);
       else if (available.length && !available.some(plan => plan.code === planCode)) setPlanCode(available[0].code);
@@ -72,7 +76,7 @@ export default function RegisterPage() {
     try {
       if (fullName.trim().length < 3) throw new Error('Informe seu nome completo.');
       if (organizationName.trim().length < 2) throw new Error('Informe o nome da empresa.');
-      if (!plans.some(plan => plan.code === planCode)) throw new Error('Selecione um plano disponível.');
+      if (!isTrialPlan(planCode) || !plans.some(plan => plan.code === planCode)) throw new Error('Selecione o Start ou o Pro para iniciar o teste grátis.');
 
       const supabase = createClient() as any;
       const { data, error: signupError } = await supabase.auth.signUp({
@@ -176,8 +180,14 @@ export default function RegisterPage() {
                     <p className="mt-2 text-xs leading-5 text-slate-500">Até {plan.max_attendants} usuários{plan.max_teams ? ` · ${plan.max_teams} setores` : ''}</p>
                     <p className="mt-1 text-xs text-slate-500">{plan.ai_monthly_replies ? `IA no WhatsApp: ${Number(plan.ai_monthly_replies).toLocaleString('pt-BR')} respostas/mês` : 'Atendimento com IA'}</p>
                   </button>)}
+                  <div className={`rounded-xl border border-dashed p-4 sm:col-span-2 ${businessRequested ? 'border-[#CB0A9F]/50 bg-[#CB0A9F]/[.03]' : 'border-slate-300'}`}>
+                    <div className="flex flex-wrap items-baseline justify-between gap-2"><span className="font-bold text-[#25275B]">TendiDesk Business</span><span className="text-sm font-semibold text-[#25275B]">Sob consulta</span></div>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">API oficial do WhatsApp da Meta com implantação assistida. Não tem teste grátis: nossa equipe monta a proposta e acompanha a ativação.</p>
+                    <a href={BUSINESS_CONTACT_URL} className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-[#004751] hover:underline">Falar com o atendimento <ArrowRight size={13}/></a>
+                  </div>
                 </div>
               )}
+              {businessRequested && <p role="status" className="mt-3 rounded-lg bg-[#CB0A9F]/[.06] px-3 py-2 text-xs leading-5 text-[#7A1660]">O TendiDesk Business é contratado com a nossa equipe, sem teste automático. Use “Falar com o atendimento” acima, ou escolha o Start ou o Pro para testar por 7 dias.</p>}
             </div>
 
             {!loadingPlans && <SelectedSummary plan={plans.find(plan => plan.code === planCode)} period={period} trialLabel={trialLabel} />}

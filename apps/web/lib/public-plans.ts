@@ -25,10 +25,16 @@ const num = (value: unknown): number | null => {
   return value !== null && value !== undefined && Number.isFinite(n) && n > 0 ? n : null;
 };
 
+/** Planos com teste grátis e cadastro automático. O Business é sob consulta (implantação assistida). */
+export const TRIAL_PLAN_CODES = ['tendi_start', 'tendi_pro'] as const;
+export const isTrialPlan = (code: unknown): boolean => (TRIAL_PLAN_CODES as readonly string[]).includes(String(code));
+/** Contato do Business: a equipe atende para implantação assistida e API oficial da Meta. */
+export const BUSINESS_CONTACT_URL = 'mailto:suporte@tendidesk.com.br?subject=Interesse%20no%20TendiDesk%20Business%20-%20WhatsApp%20Oficial';
+
 export function toPublicPlans(rows: unknown): PublicPlan[] {
   if (!Array.isArray(rows)) return [];
   return rows
-    .filter((row): row is Record<string, unknown> => typeof row === 'object' && row !== null && ['tendi_start', 'tendi_pro'].includes(String((row as any).code)))
+    .filter((row): row is Record<string, unknown> => typeof row === 'object' && row !== null && isTrialPlan((row as any).code))
     .map(row => ({
       code: String(row.code),
       name: String(row.name ?? row.code),
