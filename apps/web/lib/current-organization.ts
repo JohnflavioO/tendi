@@ -6,6 +6,8 @@
  * e escolhem a empresa da tela: a pedida em ?organization=, senão a primeira em que a pessoa tem acesso.
  */
 
+import { isFresh, readWorkspace } from './workspace-cache';
+
 type Db = { from: (table: string) => any };
 
 export type SupportSession = { organizationId: string; expiresAt: string };
@@ -93,6 +95,9 @@ export async function currentOrganizationId(db: Db & { auth: { getSession(): Pro
   const { data } = await db.auth.getSession();
   const userId = data.session?.user.id;
   if (!userId) return null;
+  // Troca de tela pelo menu: a empresa já está na memória da aba (mesma que o menu mostra).
+  const cached = readWorkspace(requestedOrganizationId());
+  if (cached?.userId === userId && cached.organization && isFresh(cached)) return cached.organization.id;
   const { organization } = await resolveCurrentOrganization<{ id: string }>(db, userId, 'id', requestedOrganizationId());
   return organization?.id ?? null;
 }

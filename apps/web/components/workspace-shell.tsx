@@ -26,10 +26,10 @@ import {
 
 export const WORKSPACE_NAV: Array<{ label: string; href: string; icon: typeof Inbox; area: Area }> = [
   { label: 'Inbox', href: '/inbox', icon: Inbox, area: 'inbox' },
-  { label: 'Agendar', href: '/agenda', icon: CalendarDays, area: 'agenda' },
+  { label: 'Agendar', href: '/agendar', icon: CalendarDays, area: 'agenda' },
   { label: 'CRM', href: '/crm', icon: KanbanSquare, area: 'crm' },
   { label: 'Contatos', href: '/contatos', icon: Users, area: 'contatos' },
-  { label: 'Conexões', href: '/chatbots', icon: Plug, area: 'chatbots' },
+  { label: 'Conexões', href: '/conexoes', icon: Plug, area: 'chatbots' },
   { label: 'Agente de IA', href: '/ia', icon: Bot, area: 'ia' },
   { label: 'Integrações', href: '/integracoes', icon: Blocks, area: 'integracoes' },
   { label: 'Relatórios', href: '/relatorios', icon: ChartNoAxesCombined, area: 'relatorios' },
@@ -130,7 +130,7 @@ export function WorkspaceShell({ children, title, description, actions }: {
 
   const items = WORKSPACE_NAV
     .filter(item => role === undefined ? false : canAccessArea(role, superAdmin, item.area))
-    .map(item => ({ ...item, href: withOrganization(item.href, organization.id), active: pathname === item.href || (item.href !== '/inbox' && pathname.startsWith(item.href + '/')) }));
+    .map(item => ({ ...item, href: withOrganization(item.href, organization.id), active: pathname === item.href || (item.href !== '/inbox' && pathname.startsWith(item.href + '/')) || areaForPath(pathname) === item.area }));
   const sidebar = (mobile: boolean) => <WorkspaceSidebar
     homeHref={consoleOnly ? '/admin' : withOrganization('/inbox', organization.id)}
     organizationId={organization.id}

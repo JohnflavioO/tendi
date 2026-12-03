@@ -21,6 +21,8 @@ export function AccountCard({ role, superAdmin }: { role?: Role | null; superAdm
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  // Até o perfil chegar, a tela mostra um esqueleto (antes piscava "Sem nome", que parecia erro).
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -31,7 +33,7 @@ export function AccountCard({ role, superAdmin }: { role?: Role | null; superAdm
       const { data: profile } = await supabase.from('profiles').select('full_name,avatar_url').eq('id', data.user.id).maybeSingle();
       setAvatarUrl(profile?.avatar_url ?? null);
       setName(String(profile?.full_name || data.user.user_metadata?.full_name || ''));
-    })().catch(() => undefined);
+    })().catch(() => undefined).finally(() => setLoaded(true));
   }, []);
 
   async function saveName(event: React.FormEvent) {
@@ -70,11 +72,11 @@ export function AccountCard({ role, superAdmin }: { role?: Role | null; superAdm
         <p className="td-eyebrow">Sua conta</p>
         {editingName
           ? <form onSubmit={saveName} className="mt-1 flex max-w-md items-center gap-2"><input autoFocus value={draft} maxLength={80} onChange={e => setDraft(e.target.value)} className={input} aria-label="Seu nome" /><button disabled={busy !== ''} aria-label="Salvar nome" className="rounded-lg p-2 text-emerald-700 hover:bg-emerald-50">{busy === 'name' ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}</button><button type="button" onClick={() => setEditingName(false)} aria-label="Cancelar" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><X size={16} /></button></form>
-          : <p className="mt-0.5 flex items-center gap-2 text-lg font-semibold tracking-tight text-tendi-navy">{name || 'Sem nome'}<button type="button" onClick={() => { setDraft(name); setEditingName(true); }} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-tendi-teal hover:bg-tendi-tealsoft"><PenLine size={12} />editar</button></p>}
+          : <p className="mt-0.5 flex items-center gap-2 text-lg font-semibold tracking-tight text-tendi-navy">{!loaded ? <Skeleton className="h-6 w-44" /> : name || <span className="font-medium text-slate-400">Adicione seu nome</span>}<button type="button" onClick={() => { setDraft(name); setEditingName(true); }} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-tendi-teal hover:bg-tendi-tealsoft"><PenLine size={12} />editar</button></p>}
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
-          <Field icon={Mail} label="E-mail de acesso" value={user?.email ?? '—'} hint="É com ele que você entra no TendiDesk." />
-          <Field icon={UserRound} label="Seu papel nesta empresa" value={roleLabel} hint={role ? ROLE_INFO[role].description : undefined} />
-          <Field icon={KeyRound} label="Conta criada em" value={user?.createdAt ? new Date(user.createdAt).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }) : '—'} />
+          <Field icon={Mail} label="E-mail de acesso" value={!loaded ? null : user?.email ?? '—'} hint="É com ele que você entra no TendiDesk." />
+          <Field icon={UserRound} label="Seu papel nesta empresa" value={role === undefined && !superAdmin ? null : roleLabel} hint={role ? ROLE_INFO[role].description : undefined} />
+          <Field icon={KeyRound} label="Conta criada em" value={!loaded ? null : user?.createdAt ? new Date(user.createdAt).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }) : '—'} />
         </div>
         {changingPassword
           ? <form onSubmit={savePassword} className="mt-4 grid max-w-xl gap-2 sm:grid-cols-[1fr_1fr_auto]">
@@ -89,10 +91,15 @@ export function AccountCard({ role, superAdmin }: { role?: Role | null; superAdm
   </section>;
 }
 
-function Field({ icon: Icon, label, value, hint }: { icon: typeof Mail; label: string; value: string; hint?: string }) {
-  return <div className="td-subtle p-3">
+function Skeleton({ className }: { className: string }) {
+  return <span aria-hidden="true" className={`inline-block animate-pulse rounded-md bg-tendi-line/70 ${className}`} />;
+}
+
+/** value null = ainda carregando. */
+function Field({ icon: Icon, label, value, hint }: { icon: typeof Mail; label: string; value: string | null; hint?: string }) {
+  return <div className="td-subtle p-3" aria-busy={value === null}>
     <p className="flex items-center gap-1.5 td-eyebrow"><Icon size={12} />{label}</p>
-    <p className="mt-1 break-all text-sm font-semibold text-slate-800">{value}</p>
+    <p className="mt-1 break-all text-sm font-semibold text-slate-800">{value === null ? <Skeleton className="h-4 w-32" /> : value}</p>
     {hint && <p className="mt-0.5 text-[11px] leading-4 text-slate-400">{hint}</p>}
   </div>;
 }

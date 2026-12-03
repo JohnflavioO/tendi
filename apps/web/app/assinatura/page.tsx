@@ -57,6 +57,8 @@ export default function SubscriptionPage() {
       setOrgs(list);
       setPlans((planList ?? []) as Plan[]);
       const selected = current.organization?.id ?? '';
+      // Período escolhido no cadastro (Mensal | Anual no site): já vem marcado na hora de assinar.
+      if (auth.user.user_metadata?.billing_period === 'annual') setPeriod('annual');
       setOrgId(selected);
       if (selected) await loadSubscription(selected);
       setConfirming(params.get('checkout') === 'concluido');
@@ -133,8 +135,18 @@ export default function SubscriptionPage() {
 
     <div className="mx-auto max-w-5xl animate-fade-up px-4 pb-[calc(env(safe-area-inset-bottom)+40px)] pt-8 sm:px-6 sm:pt-12">
       <p className="td-eyebrow !text-tendi-magenta">Assinatura</p>
-      <h1 className="mt-2 text-[28px] font-semibold tracking-tight text-tendi-navy sm:text-[32px]">{hasSubscription ? 'Sua assinatura' : blocked ? 'Escolha um plano para continuar' : 'Escolha seu plano'}</h1>
+      <h1 className="mt-2 text-[28px] font-semibold tracking-tight text-tendi-navy sm:text-[32px]">{hasSubscription ? 'Sua assinatura' : blocked ? 'Escolha um plano para continuar' : 'Plano e assinatura'}</h1>
       {orgs.length > 1 && <label className="mt-4 block max-w-xs text-xs font-semibold text-slate-500">Workspace<select value={orgId} onChange={e => { setOrgId(e.target.value); window.history.replaceState(null, '', withOrganization('/assinatura', e.target.value)); void loadSubscription(e.target.value); }} className="td-input mt-1">{orgs.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+
+      {!hasSubscription && org && <section aria-label="Seu plano agora" className="mt-6 td-card p-5 sm:p-6">
+        <p className="td-eyebrow">Seu plano agora</p>
+        <div className="mt-2 grid gap-3 sm:grid-cols-3">
+          <Info label="Plano" value={currentPlan?.name ?? 'Plano TendiDesk'} />
+          <Info label="Situação" value={org.status === 'suspended' ? 'Acesso pausado' : complimentary ? 'Cortesia da equipe TendiDesk' : blocked ? (isComplimentaryExpired(org) ? 'Cortesia encerrada' : 'Teste gratuito encerrado') : daysLeft !== null ? 'Teste gratuito ativo' : 'Ativo'} />
+          <Info label={complimentary ? 'Cortesia até' : blocked ? 'Encerrou em' : 'Teste termina em'} value={complimentary ? date(org.complimentary_until ?? null) : date(org.trial_ends_at)} />
+        </div>
+        <p className="mt-3 text-xs text-slate-500">Nenhuma cobrança foi feita até agora. Ao assinar, a primeira cobrança acontece na hora e as próximas no mesmo dia, a cada {period === 'annual' ? 'ano' : 'mês'}.</p>
+      </section>}
 
       {error && <p role="alert" className="mt-5 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
 
@@ -204,7 +216,7 @@ export default function SubscriptionPage() {
           const available = Boolean(price && (annual ? plan.pagarme_annual_plan_id : plan.pagarme_plan_id));
           const discount = annualDiscountPercent(plan.monthly_price, plan.annual_price);
           return <article key={plan.code} className="td-card td-card-hover relative flex flex-col overflow-hidden p-6 sm:p-7"><span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-tendi-indigo via-tendi-lilac to-tendi-magenta opacity-80" />
-            <h2 className="text-xl font-semibold tracking-tight text-tendi-navy">{plan.name}{annual ? ' Anual' : ''}</h2>
+            <h2 className="flex flex-wrap items-center gap-2 text-xl font-semibold tracking-tight text-tendi-navy">{plan.name}{annual ? ' Anual' : ''}{plan.code === org?.plan_code && <span className="rounded-full bg-tendi-tealsoft px-2 py-0.5 text-[11px] font-semibold text-tendi-teal">Seu plano atual</span>}</h2>
             <p className="mt-2 min-h-12 text-sm leading-6 text-slate-500">{plan.description}</p>
             {annual && price && plan.monthly_price
               ? <div className="mt-4">

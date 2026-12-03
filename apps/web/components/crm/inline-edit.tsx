@@ -65,7 +65,8 @@ export function AmountEditor({ value, onSave, size = 'md', label = 'Valor da opo
 }
 
 /** Título da oportunidade com edição no lugar (ex.: "Consórcio imóvel · Pro"). */
-export function TitleEditor({ value, onSave }: { value: string; onSave: (title: string) => Promise<string | null> }) {
+/** label: o que aparece fora da edição (ex.: "Lead (85) 99999-0000" quando o título é só o número). */
+export function TitleEditor({ value, label, onSave }: { value: string; label?: string; onSave: (title: string) => Promise<string | null> }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const [busy, setBusy] = useState(false);
@@ -86,7 +87,7 @@ export function TitleEditor({ value, onSave }: { value: string; onSave: (title: 
 
   if (!editing) {
     return <button type="button" onClick={() => { setDraft(value); setError(''); setEditing(true); }} title="Editar título" className="group flex w-full items-start gap-1.5 text-left text-xs font-semibold text-slate-700">
-      <span className="min-w-0 flex-1 break-words">{value}</span>
+      <span className="min-w-0 flex-1 break-words">{label ?? value}</span>
       <PenLine size={11} className="mt-0.5 shrink-0 opacity-0 transition group-hover:opacity-60 group-focus-visible:opacity-60" />
     </button>;
   }

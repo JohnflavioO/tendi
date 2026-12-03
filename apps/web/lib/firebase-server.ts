@@ -50,7 +50,7 @@ export async function sendTestPush(fcmToken: string) {
         data: {
           title: 'Teste de notificação TendiDesk',
           body: 'Seu dispositivo está preparado para receber lembretes.',
-          path: '/agenda',
+          path: '/agendar',
           tag: 'tendidesk-push-test',
         },
         webpush: { headers: { Urgency: 'high', TTL: '300' } },
@@ -76,7 +76,7 @@ export async function sendReminderPush(fcmToken: string, title: string, body: st
         data: {
           title: title.slice(0, 120),
           body: body.slice(0, 240),
-          path: `/agenda?tab=settings&reminder=${encodeURIComponent(reminderId)}`,
+          path: `/agendar?tab=settings&reminder=${encodeURIComponent(reminderId)}`,
           tag: `reminder-${reminderId}`,
         },
         webpush: { headers: { Urgency: 'high', TTL: '3600' } },

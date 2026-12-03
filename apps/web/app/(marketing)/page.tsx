@@ -5,6 +5,7 @@ import {
   ArrowRight, CalendarCheck, CheckCircle2, ChevronDown, Instagram, MessageCircle, ReceiptText, Send, Workflow,
 } from 'lucide-react';
 import { siteContent, features, steps, getFaqs } from '@/content/marketing/site';
+import { testimonials } from '@/content/marketing/testimonials';
 import { getTrialDays } from '@/lib/trial-days';
 import { trialDaysLabel } from '@/lib/trial';
 import { Pricing } from '@/components/marketing/pricing';
@@ -38,7 +39,7 @@ function PipelinePreview() {
         <div className="rounded-xl bg-[#F7F8FC] p-4"><p className="text-[10px] font-semibold text-slate-500">Em acompanhamento</p><p className="mt-1 text-2xl font-extrabold text-[#25275B]">25</p></div>
         <div className="rounded-xl bg-[#F7F8FC] p-4"><p className="text-[10px] font-semibold text-slate-500">Etapas organizadas</p><p className="mt-1 text-2xl font-extrabold text-[#25275B]">03</p></div>
       </div>
-      <p className="mt-4 text-[10px] text-slate-400">Exemplo visual ilustrativo, sem dados de clientes.</p>
+      <p className="mt-4 text-[11px] font-medium text-slate-500">Exemplo ilustrativo: números e nomes fictícios, não são dados de clientes.</p>
     </div>
   );
 }
@@ -86,7 +87,7 @@ function BoletoAutomationPreview() {
           {providers.map(provider => <span key={provider} className="rounded-full bg-[#F7F8FC] px-2.5 py-1 text-[10px] font-semibold text-[#2F316B]">{provider}</span>)}
         </div>
       </div>
-      <p className="mt-3 text-center text-[10px] text-slate-400">Exemplo visual ilustrativo, sem dados de clientes.</p>
+      <p className="mt-3 text-center text-[11px] font-medium text-slate-500">Exemplo ilustrativo: números e nomes fictícios, não são dados de clientes.</p>
     </div>
   );
 }
@@ -110,7 +111,7 @@ function HeroProductScene() {
         <div className="flex items-center gap-2 border-b border-[#EDEAF2] px-4 py-3 sm:px-5">
           <ChannelBadge channel="whatsapp" className="size-6" />
           <span className="text-sm font-bold">WhatsApp</span>
-          <span className="ml-auto text-xs text-slate-600">Exemplo de atendimento</span>
+          <span className="ml-auto text-xs text-slate-600">Exemplo ilustrativo</span>
         </div>
         <div className="space-y-2 px-4 py-3 text-sm leading-5 sm:px-5 sm:py-4">
           <p className="w-fit rounded-lg bg-[#F2EFF7] px-3 py-2">Vocês atendem aos sábados?</p>
@@ -128,6 +129,65 @@ function HeroProductScene() {
         </div>
       </figcaption>
     </figure>
+  );
+}
+
+/** Integrações concretas e os dois jeitos de conectar o WhatsApp, em linguagem simples. */
+const INTEGRATIONS: Array<{ name: string; what: string; plan?: string }> = [
+  { name: 'WhatsApp', what: 'Conversas, áudios, fotos e documentos no Inbox, com IA e lembretes do Agendar. Por QR Code ou pela API oficial da Meta.' },
+  { name: 'Instagram Direct', what: 'Mensagens do Direct no mesmo Inbox. Automação de comentários e Direct nos planos Pro e Business.' },
+  { name: 'Facebook Messenger', what: 'Mensagens da sua Página do Facebook no mesmo Inbox.' },
+  { name: 'Chat do site', what: 'Um balão de conversa para colar no seu site, com IA e passagem para a equipe.' },
+  { name: 'Asaas, Pagar.me (Stone) e Vindi', what: 'A IA envia a 2ª via de boleto ao cliente que pedir.', plan: 'Plano Pro' },
+  { name: 'Página de agendamento', what: 'Link público para o cliente marcar horário sozinho, com confirmação pelo WhatsApp.' },
+];
+
+const CONNECTION_MODES = [
+  {
+    title: 'QR Code', subtitle: 'Planos Start e Pro',
+    how: 'Você abre o WhatsApp no celular da empresa e lê o QR Code no TendiDesk, como no WhatsApp Web.',
+    pros: ['Fica pronto em minutos, sem cadastro na Meta', 'Usa o número que a empresa já tem', 'O celular continua recebendo as mensagens normalmente'],
+    cons: ['Não é um canal oficial da Meta: envio em massa ou para quem não tem seu número salvo pode levar ao bloqueio do número', 'Se o celular ficar muitos dias desligado ou sem internet, a conexão cai e é preciso ler o QR Code de novo'],
+  },
+  {
+    title: 'API oficial da Meta', subtitle: 'Plano Business, com implantação assistida',
+    how: 'O número é cadastrado na Meta (dona do WhatsApp) e ligado ao TendiDesk pela nossa equipe, sem QR Code.',
+    pros: ['Canal oficial, com menos risco de bloqueio', 'Não depende de um celular ligado', 'Indicado para volume maior de atendimento'],
+    cons: ['Ativação mais demorada: exige conta empresarial verificada na Meta', 'Mensagens livres só até 24 h depois da última mensagem do cliente; depois disso, só modelos aprovados pela Meta', 'A Meta pode cobrar à parte pelas mensagens, pela tabela dela'],
+  },
+];
+
+function WhatsappConnectionModes() {
+  return (
+    <section id="integracoes" aria-labelledby="integracoes-title" className="scroll-mt-24 border-b border-[#DADBCF] bg-white py-16 md:py-20">
+      <div className="mx-auto max-w-[1200px] px-5 md:px-6">
+        <p className="text-sm font-semibold text-[#8B1A73]">Integrações</p>
+        <h2 id="integracoes-title" className="mt-4 text-3xl font-bold leading-tight text-[#25275B] md:text-4xl">O que conecta com o TendiDesk</h2>
+        <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {INTEGRATIONS.map(item => (
+            <li key={item.name} className="rounded-2xl border border-[#E8E5F0] bg-[#FCFBFE] p-5">
+              <p className="flex flex-wrap items-center gap-2 font-bold text-[#25275B]">{item.name}{item.plan && <span className="rounded-md bg-[#F5E9F5] px-1.5 py-0.5 text-[11px] font-semibold text-[#93236F]">{item.plan}</span>}</p>
+              <p className="mt-1.5 text-sm leading-6 text-slate-600">{item.what}</p>
+            </li>
+          ))}
+        </ul>
+        <h3 className="mt-14 text-2xl font-bold text-[#25275B]">Dois jeitos de conectar o WhatsApp</h3>
+        <p className="mt-2 max-w-2xl text-base leading-7 text-slate-600">As conversas chegam no mesmo Inbox nos dois casos. A diferença está em como o número se liga ao TendiDesk.</p>
+        <div className="mt-6 grid gap-5 md:grid-cols-2">
+          {CONNECTION_MODES.map(mode => (
+            <article key={mode.title} className="rounded-2xl border border-[#E3DFE9] p-6">
+              <p className="text-xl font-bold text-[#25275B]">{mode.title}</p>
+              <p className="text-sm font-semibold text-[#004751]">{mode.subtitle}</p>
+              <p className="mt-3 text-sm leading-6 text-slate-600">{mode.how}</p>
+              <p className="mt-5 text-xs font-bold uppercase tracking-wider text-slate-400">Vantagens</p>
+              <ul className="mt-2 space-y-2 text-sm text-slate-700">{mode.pros.map(item => <li key={item} className="flex gap-2"><CheckCircle2 size={17} aria-hidden="true" className="mt-0.5 shrink-0 text-emerald-600" />{item}</li>)}</ul>
+              <p className="mt-5 text-xs font-bold uppercase tracking-wider text-slate-400">Limites</p>
+              <ul className="mt-2 space-y-2 text-sm text-slate-700">{mode.cons.map(item => <li key={item} className="flex gap-2"><span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-amber-500" />{item}</li>)}</ul>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -196,6 +256,8 @@ export default async function MarketingHome() {
           </ul>
         </div>
       </section>
+
+      <WhatsappConnectionModes />
 
       <section id="recursos" className="scroll-mt-24 bg-[#F8F7F1] py-16 md:py-24">
         <div className="mx-auto grid max-w-[1280px] items-start gap-8 px-5 sm:px-8 lg:grid-cols-[.75fr_1.25fr] lg:gap-20">
@@ -279,7 +341,7 @@ export default async function MarketingHome() {
             </a>
           </div>
           <div className="rounded-3xl border border-[#E8DFF0] bg-[#EEE8F6] p-4 sm:p-7">
-            <p className="mb-4 text-sm font-bold text-[#25275B]">Exemplo em um post</p>
+            <p className="mb-4 text-sm font-bold text-[#25275B]">Exemplo ilustrativo em um post</p>
             <ol className="space-y-3 border-l-2 border-[#C5AECF] pl-3 sm:pl-5">
               {[
                 { icon: MessageCircle, title: 'Comentário no post', message: 'QUERO', style: 'bg-[#F5E9F5] text-[#93236F]' },
@@ -298,6 +360,21 @@ export default async function MarketingHome() {
           </div>
         </div>
       </section>
+
+      {/* Prova social: só aparece quando houver depoimentos reais em content/marketing/testimonials.ts. */}
+      {testimonials.length > 0 && <section id="clientes" aria-labelledby="clientes-title" className="scroll-mt-24 bg-white py-16 md:py-24">
+        <div className="mx-auto max-w-[1200px] px-5 md:px-6">
+          <p className="text-sm font-semibold text-[#8B1A73]">Quem já usa</p>
+          <h2 id="clientes-title" className="mt-4 text-3xl font-bold leading-tight text-[#25275B] md:text-4xl">Negócios reais atendendo com o TendiDesk</h2>
+          <div className="mt-10 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {testimonials.map(item => <figure key={item.name + item.business} className="flex flex-col rounded-2xl border border-[#E8E5F0] bg-[#FCFBFE] p-6">
+              {item.result && <p className="text-sm font-bold text-[#004751]">{item.result}</p>}
+              <blockquote className="mt-3 flex-1 text-base leading-7 text-slate-700">“{item.quote}”</blockquote>
+              <figcaption className="mt-5 text-sm"><span className="font-bold text-[#25275B]">{item.name}</span><span className="block text-slate-500">{item.business}{item.city ? ` · ${item.city}` : ''}</span></figcaption>
+            </figure>)}
+          </div>
+        </div>
+      </section>}
 
       <section id="planos" className="scroll-mt-24 bg-[#F8F7F1] py-16 md:py-24">
         <div className="mx-auto max-w-[1200px] px-5 md:px-6">
