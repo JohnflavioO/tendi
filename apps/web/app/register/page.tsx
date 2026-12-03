@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useTrialDays } from '@/lib/use-trial-days';
 import { rememberPendingSignupEmail } from '@/lib/pending-signup';
 import { trialDaysLabel } from '@/lib/trial';
+import { MetaPixel, trackMeta } from '@/components/meta-pixel';
 
 type Plan = {
   code: string;
@@ -94,6 +95,10 @@ export default function RegisterPage() {
       });
       if (signupError) throw signupError;
 
+      // Conversão dos anúncios: conta nova criada (com sessão já ou aguardando a confirmação do e-mail).
+      const isNewAccount = !(data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0);
+      if (isNewAccount) trackMeta('CompleteRegistration', { content_name: planCode, status: data.session ? 'ativa' : 'confirmar_email' });
+
       if (data.session) {
         const { error: provisionError } = await supabase.rpc('provision_customer_workspace', {
           p_organization_name: organizationName.trim(),
@@ -122,6 +127,7 @@ export default function RegisterPage() {
 
   return (
     <main className="min-h-screen bg-[#F6F7FB] text-slate-800">
+      <MetaPixel />
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <Link href="/login" className="flex items-center gap-3">
