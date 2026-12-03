@@ -105,14 +105,14 @@ export function Composer({ conversation, onSent, onError }: {
       <textarea ref={textareaRef} value={draft} disabled={audioPending} maxLength={pending ? MAX_CAPTION_LENGTH : metaLimit ?? undefined} onChange={e => setDraft(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
         onPaste={e => { if (textOnly) return; const image = Array.from(e.clipboardData?.files ?? []).find(file => file.type.startsWith('image/')); if (image) { e.preventDefault(); selectFile(image); } }}
-        placeholder={placeholder} rows={2} className="w-full resize-none bg-transparent px-1 py-1 text-[13px] leading-6 outline-none focus-visible:outline-none placeholder:text-slate-400 disabled:cursor-not-allowed" />
+        placeholder={placeholder} rows={3} className="min-h-[84px] w-full resize-none bg-transparent px-1 py-1.5 text-[15px] leading-[1.55] text-slate-800 outline-none focus-visible:outline-none placeholder:text-slate-500 disabled:cursor-not-allowed md:text-base" />
       <div className="flex items-center justify-between border-t border-tendi-line/70 pt-2">
         <div className="flex items-center gap-1 text-slate-400">
           {!textOnly && <><input ref={fileInputRef} type="file" accept={ATTACHMENT_ACCEPT} hidden aria-label="Escolher arquivo" onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) selectFile(file); }} />
           <button type="button" onClick={() => fileInputRef.current?.click()} disabled={sending || !!pending} aria-label="Anexar arquivo" title="Anexar imagem, vídeo, áudio ou documento" className="rounded-lg p-2 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><Paperclip size={16} /></button></>}
           <div className="relative"><button type="button" onClick={() => setEmojiOpen(v => !v)} aria-label="Emojis" aria-expanded={emojiOpen} disabled={audioPending} className="rounded-lg p-2 hover:bg-slate-100 disabled:opacity-40" title="Emojis"><Smile size={16} /></button>{emojiOpen && <EmojiPicker onClose={() => setEmojiOpen(false)} onPick={insertEmoji} />}</div>
           {!textOnly && <VoiceRecorder disabled={sending || !!pending} onError={onError} onRecorded={(audio: RecordedAudio) => selectFile(audio.file, audio.voice)} />}
-          <span className="ml-2 hidden text-[10px] sm:inline">Enter para enviar · Shift + Enter para nova linha</span>
+          <span className="ml-2 hidden text-[11.5px] text-slate-500 sm:inline">Enter para enviar · Shift + Enter para nova linha</span>
         </div>
         <button disabled={sending || (!draft.trim() && !pending)} className="td-btn td-btn-teal  disabled:cursor-not-allowed disabled:opacity-40">{sending ? <Loader2 className="animate-spin" size={15} /> : <Send size={15} />}Enviar</button>
       </div>

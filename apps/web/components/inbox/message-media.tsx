@@ -7,10 +7,11 @@ import { MEDIA_BUCKET } from '@/lib/inbox-attachments';
 import { AudioPlayer } from '@/components/inbox/audio-player';
 import { MEDIA_LABEL, safeMediaUrl } from '@/lib/inbox-utils';
 import { resolveMediaSource, type MediaSource } from '@/lib/inbox-media';
+import { textBlocks, withoutOptionLines } from '@/lib/inbox-text';
 
 type MediaMessage = { message_type: string; body: string | null; payload: Record<string, unknown> | null };
 
-const textClass = 'whitespace-pre-wrap text-[13px] leading-6';
+const textClass = 'whitespace-pre-wrap text-[15px] leading-[1.55] md:text-base';
 
 // Links assinados do Storage valem 1 h; guardamos por 50 min para não pedir de novo a cada renderização.
 const signedCache = new Map<string, { url: string; expiresAt: number }>();
@@ -74,12 +75,15 @@ export function MessageMedia({ message, onOpenImage }: { message: MediaMessage; 
     }
   }
 
-  const text = caption ?? (kind ? null : `[${message.message_type}]`);
   const buttons = message.message_type === 'interactive' ? interactiveButtonTitles(message.payload) : null;
+  const rawText = caption ?? (kind ? null : `[${message.message_type}]`);
+  // Com botões, a pergunta fica no texto e as opções só nos botões (sem repetir a lista embaixo).
+  const text = rawText && buttons ? withoutOptionLines(rawText, buttons) : rawText;
+  const blocks = text ? textBlocks(text) : [];
   return <>
     {media}
-    {text && <p className={textClass}>{text}</p>}
-    {buttons && <div className="mt-2 flex flex-wrap gap-1.5">{buttons.map((title, index) => <span key={index} className="rounded-full border border-current/20 bg-black/5 px-2.5 py-1 text-[11px] font-semibold">{title}</span>)}</div>}
+    {blocks.length > 0 && <div className="space-y-2.5">{blocks.map((block, index) => <p key={index} className={textClass}>{block}</p>)}</div>}
+    {buttons && <div className="mt-3.5 flex flex-col gap-2 border-t border-current/15 pt-3">{buttons.map((title, index) => <span key={index} className="block rounded-xl bg-white/15 px-4 py-2.5 text-center text-[14.5px] font-semibold leading-snug ring-1 ring-inset ring-white/30">{title}</span>)}</div>}
   </>;
 }
 
