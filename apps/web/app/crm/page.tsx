@@ -8,6 +8,8 @@ import { createClient } from '@/lib/supabase/client';
 import { WorkspaceShell } from '@/components/workspace-shell';
 import { AmountEditor, TitleEditor } from '@/components/crm/inline-edit';
 import { formatBRL } from '@/lib/money';
+import { currentOrganizationId, withOrganization } from '@/lib/current-organization';
+import { contactDisplayName, formatPhoneBR, isNamelessContact, phoneKey } from '@/lib/contact-duplicates';
 
 type Stage = { id: string; name: string; color: string; position: number; final_type: string | null };
 type Deal = { id: string; title: string; amount: number; stage_id: string; contact_id: string; contacts: { full_name: string; phone_e164: string | null; tags: string[] } | null; owner_id: string | null };
@@ -23,14 +25,15 @@ export default function CrmPage() {
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  // Arrastar e soltar entre etapas (no computador); no celular, "Mover para".
+  const [dragging, setDragging] = useState('');
+  const [dropStage, setDropStage] = useState('');
 
   async function load() {
-    const { data: u } = await supabase.auth.getUser();
-    if (!u.user) return;
-    const { data: orgs } = await supabase.from('organizations').select('id').order('name');
-    const requested = new URLSearchParams(window.location.search).get('organization');
-    const current = orgs?.find((o: { id: string }) => o.id === requested) ?? orgs?.[0];
-    if (!current) return;
+    // Mesma empresa do menu lateral (e das outras telas).
+    const currentId = await currentOrganizationId(supabase);
+    if (!currentId) return;
+    const current = { id: currentId };
     setOrg(current.id);
     const { data: p, error: pe } = await supabase.from('crm_pipelines').select('id,name').eq('organization_id', current.id).order('created_at');
     if (pe) throw pe;
@@ -65,6 +68,12 @@ export default function CrmPage() {
   const won = deals.filter(d => isWonStage(stageOf(d)));
   const sum = (list: Deal[]) => list.reduce((total, d) => total + Number(d.amount || 0), 0);
   const query = search.trim().toLowerCase();
+  // Mesmo telefone em contatos diferentes = provável pessoa duplicada (mesclar em Contatos).
+  const keyOf = (d: Deal) => phoneKey(d.contacts?.phone_e164 ?? (isNamelessContact(d.contacts?.full_name) ? d.contacts?.full_name : null));
+  const contactsByPhone = new Map<string, Set<string>>();
+  for (const d of deals) { const key = keyOf(d); if (key && d.contact_id) contactsByPhone.set(key, new Set([...(contactsByPhone.get(key) ?? []), d.contact_id])); }
+  const isDuplicate = (d: Deal) => { const key = keyOf(d); return Boolean(key && (contactsByPhone.get(key)?.size ?? 0) > 1); };
+  const dropOn = (stageId: string) => { const id = dragging; setDragging(''); setDropStage(''); const deal = deals.find(d => d.id === id); if (deal && deal.stage_id !== stageId) void move(id, stageId); };
 
   return <WorkspaceShell title="CRM" description="Pipeline comercial e gestão das oportunidades" actions={<Badge tone="indigo" className="hidden !px-3 !py-1.5 sm:inline-flex"><KanbanSquare size={13} />Pipeline de vendas</Badge>}>
     {loading ? <div className="grid h-64 place-items-center"><Loader2 className="animate-spin text-tendi-indigo" /></div> : <>
@@ -76,14 +85,14 @@ export default function CrmPage() {
       </div>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <label className="relative block w-full sm:max-w-sm"><span className="sr-only">Buscar oportunidade</span><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar por título, contato ou telefone" className="td-input min-w-0 pl-9 text-base sm:text-sm" /></label>
-        <p className="hidden text-xs text-slate-400 md:block">Use “Mover para” em cada card para trocar de etapa.</p>
+        <p className="hidden text-xs text-slate-500 md:block">Arraste o card para outra etapa ou use “Mover para”.{stages.length > 4 ? ` Role para o lado para ver as ${stages.length} etapas.` : ''}</p>
       </div>
       {error && <p role="alert" className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-xs text-rose-700 ring-1 ring-inset ring-rose-600/10">{error}</p>}
-      {!stages.length ? <div className="td-card"><EmptyState icon={KanbanSquare} title="Pipeline ainda não configurado" description="Configure as etapas do seu funil para começar a acompanhar oportunidades." /></div> : <div className="grid min-w-0 grid-cols-1 gap-4 pb-4 md:-mx-4 md:flex md:snap-x md:overflow-x-auto md:px-4 lg:mx-0 lg:px-0">{stages.map(stage => {
+      {!stages.length ? <div className="td-card"><EmptyState icon={KanbanSquare} title="Pipeline ainda não configurado" description="Configure as etapas do seu funil para começar a acompanhar oportunidades." /></div> : <div style={{ '--stages': stages.length } as React.CSSProperties} className="grid min-w-0 grid-cols-1 gap-4 pb-4 [scrollbar-width:thin] md:-mx-4 md:flex md:snap-x md:overflow-x-auto md:px-4 lg:mx-0 lg:px-0 2xl:grid 2xl:[grid-template-columns:repeat(var(--stages),minmax(220px,1fr))]">{stages.map(stage => {
         const inStage = deals.filter(d => d.stage_id === stage.id);
         const items = inStage.filter(d => !query || [d.title, d.contacts?.full_name ?? '', d.contacts?.phone_e164 ?? ''].some(v => v.toLowerCase().includes(query)));
         const total = sum(inStage);
-        return <section key={stage.id} className="flex min-w-0 w-full shrink-0 snap-start flex-col rounded-card md:w-[292px] bg-[#EEEFF6] p-2 ring-1 ring-inset ring-tendi-line/70">
+        return <section key={stage.id} onDragOver={event => { if (dragging) { event.preventDefault(); setDropStage(stage.id); } }} onDragLeave={() => setDropStage(current => current === stage.id ? '' : current)} onDrop={event => { event.preventDefault(); dropOn(stage.id); }} className={`flex min-w-0 w-full shrink-0 snap-start flex-col rounded-card md:w-[264px] 2xl:w-auto p-2 ring-inset transition ${dropStage === stage.id ? 'bg-tendi-mist ring-2 ring-tendi-indigo/50' : 'bg-[#EEEFF6] ring-1 ring-tendi-line/70'}`}>
           <header className="relative mb-2 overflow-hidden rounded-[14px] bg-white px-3.5 pb-3 pt-3.5 shadow-card">
             <span className="absolute inset-x-0 top-0 h-[3px]" style={{ backgroundColor: stage.color }} />
             <div className="flex items-center justify-between gap-2">
@@ -92,9 +101,10 @@ export default function CrmPage() {
             </div>
             <p className="mt-1 text-[12px] font-semibold tabular-nums text-slate-500">{formatBRL(total)}</p>
           </header>
-          <div className="space-y-2">{items.map(d => <article key={d.id} className="td-card-hover rounded-[14px] border border-tendi-line/70 bg-white p-3.5 shadow-card">
-            <TitleEditor value={d.title} onSave={title => patch(d.id, { title })} />
-            <p className="mt-0.5 truncate text-[11px] text-slate-400">{d.contacts?.full_name ?? 'Sem contato vinculado'}{d.contacts?.phone_e164 && d.contacts.phone_e164.replace(/\D/g, '') !== d.contacts.full_name.replace(/\D/g, '') ? ` · ${d.contacts.phone_e164}` : ''}</p>
+          <div className="space-y-2">{items.map(d => <article key={d.id} draggable onDragStart={event => { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', d.id); setDragging(d.id); }} onDragEnd={() => { setDragging(''); setDropStage(''); }} className={`td-card-hover cursor-grab rounded-[14px] border border-tendi-line/70 bg-white p-3.5 shadow-card active:cursor-grabbing ${dragging === d.id ? 'opacity-50' : ''}`}>
+            <TitleEditor value={d.title} label={isNamelessContact(d.title) ? contactDisplayName(d.title, d.contacts?.phone_e164) : undefined} onSave={title => patch(d.id, { title })} />
+            <p className="mt-0.5 truncate text-[11px] text-slate-400">{d.contacts ? contactDisplayName(d.contacts.full_name, d.contacts.phone_e164, 'Contato') : 'Sem contato vinculado'}{d.contacts?.phone_e164 && !isNamelessContact(d.contacts.full_name) ? ` · ${formatPhoneBR(d.contacts.phone_e164)}` : ''}</p>
+            {isDuplicate(d) && <Link href={withOrganization('/contatos', org)} className="mt-1.5 inline-flex rounded-md bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/20 hover:bg-amber-100" title="Outro contato tem o mesmo telefone. Mescle em Contatos.">Possível duplicado · mesclar</Link>}
             {(d.contacts?.tags ?? []).length > 0 && <div className="mt-2 flex flex-wrap gap-1">{(d.contacts?.tags ?? []).slice(0, 4).map(tag => <span key={tag} className="td-badge td-badge-indigo !text-[10px]">{tag}</span>)}</div>}
             <div className="mt-3"><AmountEditor value={d.amount} onSave={amount => patch(d.id, { amount })} /></div>
             <div className="mt-3 flex items-center gap-2 border-t border-tendi-line/60 pt-3">

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowRightLeft, Loader2, ShieldCheck, Users } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { WorkspaceShell } from '@/components/workspace-shell';
+import { currentOrganizationId } from '@/lib/current-organization';
 
 type Member = { userId: string; name: string; role: string; count: number };
 type Contact = { id: string; full_name: string; owner_id: string | null; created_at: string };
@@ -33,9 +34,7 @@ export default function PortfolioPage() {
     (async () => {
       try {
         const supabase = createClient() as any;
-        const { data: orgs } = await supabase.from('organizations').select('id').order('name');
-        const requested = new URLSearchParams(window.location.search).get('organization');
-        const orgId = (orgs ?? []).find((o: { id: string }) => o.id === requested)?.id ?? orgs?.[0]?.id;
+        const orgId = await currentOrganizationId(supabase);
         if (!orgId || !active) return;
         setOrganizationId(orgId);
         await reload(orgId);

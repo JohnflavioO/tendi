@@ -18,14 +18,23 @@ type Plan = {
   ai_enabled: boolean;
   boleto_second_copy_enabled: boolean;
   monthly_price: number | null;
+  annual_price: number | null;
   ai_monthly_replies: number | null;
 };
+
+type Period = 'monthly' | 'annual';
+const brl = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const perMonth = (annual: number) => Math.round((annual / 12) * 100) / 100;
+// Plano anual vale só quando sai mais barato que 12 meses do mensal.
+const hasAnnual = (plan: Plan | undefined) => Boolean(plan?.annual_price && plan.monthly_price && Number(plan.annual_price) < Number(plan.monthly_price) * 12);
 
 export default function RegisterPage() {
   const router = useRouter();
   const trialLabel = trialDaysLabel(useTrialDays());
   const [plans, setPlans] = useState<Plan[]>([]);
   const [planCode, setPlanCode] = useState('tendi_start');
+  // Período escolhido no site (Mensal | Anual): aparece aqui e vira o padrão na hora de assinar.
+  const [period, setPeriod] = useState<Period>('monthly');
   const [fullName, setFullName] = useState('');
   const [organizationName, setOrganizationName] = useState('');
   const [email, setEmail] = useState('');
@@ -39,14 +48,16 @@ export default function RegisterPage() {
       const supabase = createClient();
       const { data, error: queryError } = await supabase
         .from('subscription_plans')
-        .select('code,name,description,max_attendants,max_teams,ai_enabled,boleto_second_copy_enabled,monthly_price,ai_monthly_replies')
+        .select('code,name,description,max_attendants,max_teams,ai_enabled,boleto_second_copy_enabled,monthly_price,annual_price,ai_monthly_replies')
         .eq('is_active', true)
         .order('display_order', { ascending: true });
       if (queryError) setError('Não foi possível carregar os planos. Tente novamente em instantes.');
       const available = (data ?? []) as Plan[];
       setPlans(available);
       // Veio de "Começar teste grátis" de um plano no site: já deixa esse plano escolhido.
-      const requested = new URLSearchParams(window.location.search).get('plano');
+      const params = new URLSearchParams(window.location.search);
+      const requested = params.get('plano');
+      if (params.get('periodo') === 'anual' && available.some(hasAnnual)) setPeriod('annual');
       if (requested && available.some(plan => plan.code === requested)) setPlanCode(requested);
       else if (available.length && !available.some(plan => plan.code === planCode)) setPlanCode(available[0].code);
       setLoadingPlans(false);
@@ -72,6 +83,7 @@ export default function RegisterPage() {
             full_name: fullName.trim(),
             organization_name: organizationName.trim(),
             plan_code: planCode,
+            billing_period: period,
           },
           emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
@@ -153,18 +165,22 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <div className="mb-3 flex items-center justify-between"><label className="text-sm font-semibold text-slate-700">Escolha seu plano</label><span className="text-xs text-slate-400">Pode mudar depois</span></div>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><label className="text-sm font-semibold text-slate-700">Escolha seu plano</label>{plans.some(hasAnnual) ? <div role="radiogroup" aria-label="Período de cobrança" className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">{(['monthly', 'annual'] as const).map(value => <button key={value} type="button" role="radio" aria-checked={period === value} onClick={() => setPeriod(value)} className={period === value ? 'rounded-md bg-[#25275B] px-3 py-1.5 font-bold text-white' : 'rounded-md px-3 py-1.5 font-semibold text-slate-500 hover:text-[#25275B]'}>{value === 'monthly' ? 'Mensal' : 'Anual'}</button>)}</div> : <span className="text-xs text-slate-400">Pode mudar depois</span>}</div>
               {loadingPlans ? <div className="flex items-center gap-2 py-4 text-sm text-slate-400"><Loader2 className="animate-spin" size={16}/> Carregando planos...</div> : (
                 <div className="grid gap-3 sm:grid-cols-2">
                   {plans.map(plan => <button key={plan.code} type="button" onClick={() => setPlanCode(plan.code)} className={`rounded-xl border p-4 text-left transition ${planCode === plan.code ? 'border-[#004751] bg-[#004751]/[.04] ring-2 ring-[#004751]/10' : 'border-slate-200 hover:border-slate-300'}`}>
                     <div className="flex items-center justify-between"><span className="font-bold text-[#25275B]">{plan.name}</span>{planCode === plan.code && <Check className="text-[#00856A]" size={17}/>}</div>
-                    {plan.monthly_price ? <p className="mt-1 text-sm font-semibold text-[#25275B]">{Number(plan.monthly_price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}<span className="text-xs font-normal text-slate-400">/mês após o teste</span></p> : null}
+                    {period === 'annual' && hasAnnual(plan)
+                      ? <><p className="mt-1 text-sm font-semibold text-[#25275B]">{brl(perMonth(Number(plan.annual_price)))}<span className="text-xs font-normal text-slate-400">/mês no plano anual</span></p><p className="text-xs text-slate-400">{brl(Number(plan.annual_price))} por ano, após o teste</p></>
+                      : plan.monthly_price ? <p className="mt-1 text-sm font-semibold text-[#25275B]">{brl(Number(plan.monthly_price))}<span className="text-xs font-normal text-slate-400">/mês após o teste</span></p> : null}
                     <p className="mt-2 text-xs leading-5 text-slate-500">Até {plan.max_attendants} usuários{plan.max_teams ? ` · ${plan.max_teams} setores` : ''}</p>
                     <p className="mt-1 text-xs text-slate-500">{plan.ai_monthly_replies ? `IA no WhatsApp: ${Number(plan.ai_monthly_replies).toLocaleString('pt-BR')} respostas/mês` : 'Atendimento com IA'}</p>
                   </button>)}
                 </div>
               )}
             </div>
+
+            {!loadingPlans && <SelectedSummary plan={plans.find(plan => plan.code === planCode)} period={period} trialLabel={trialLabel} />}
 
             {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
@@ -177,4 +193,15 @@ export default function RegisterPage() {
       </div>
     </main>
   );
+}
+
+/** Resumo do que foi escolhido, logo antes de criar a conta: plano, período e o preço depois do teste. */
+function SelectedSummary({ plan, period, trialLabel }: { plan: Plan | undefined; period: Period; trialLabel: string }) {
+  if (!plan?.monthly_price) return null;
+  const annual = period === 'annual' && hasAnnual(plan);
+  return <p role="status" className="rounded-xl bg-[#F7F8FC] px-4 py-3 text-sm leading-6 text-slate-600">
+    Você escolheu o <b className="text-[#25275B]">{plan.name} {annual ? 'anual' : 'mensal'}</b>: {trialLabel} grátis e, se decidir assinar, {annual
+      ? <><b className="text-[#25275B]">{brl(Number(plan.annual_price))} por ano</b> (equivale a {brl(perMonth(Number(plan.annual_price)))}/mês)</>
+      : <b className="text-[#25275B]">{brl(Number(plan.monthly_price))} por mês</b>}. Nada é cobrado agora.
+  </p>;
 }

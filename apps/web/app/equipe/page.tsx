@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Loader2, MailPlus, ShieldCheck, Trash2, KeyRound, Ban, CheckCircle2, UserRound, UsersRound } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { WorkspaceShell } from '@/components/workspace-shell';
+import { currentOrganizationId } from '@/lib/current-organization';
 import { ROLE_INFO, ROLES, type Role } from '@/lib/team';
 
 type Member = { userId: string; name: string; email: string; avatarUrl: string | null; role: Role; status: string; invitedAt: string | null; teams: Array<{ id: string; name: string }>; canManage: boolean; isSelf: boolean };
@@ -29,7 +30,8 @@ export default function TeamPage() {
   const [form, setForm] = useState({ fullName: '', email: '', role: 'agent' as Role, teamId: '' });
 
   const load = useCallback(async (orgId: string) => {
-    const response = await fetch(`/api/team?organization=${orgId}`).catch(() => null);
+    // Sem resposta em 15 s, mostra o erro e o botão de tentar de novo (antes a tela podia girar para sempre).
+    const response = await fetch(`/api/team?organization=${orgId}`, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
     const json = await response?.json().catch(() => null);
     if (response?.ok) setData(json as TeamData);
     else setMessage({ ok: false, text: json?.error ?? 'Não foi possível carregar a equipe.' });
@@ -38,16 +40,16 @@ export default function TeamPage() {
   useEffect(() => {
     (async () => {
       const supabase = createClient() as any;
-      const { data: orgs } = await supabase.from('organizations').select('id').order('name');
-      const requested = new URLSearchParams(window.location.search).get('organization');
-      const orgId = (orgs ?? []).find((org: { id: string }) => org.id === requested)?.id ?? orgs?.[0]?.id;
-      if (!orgId) { setLoading(false); return; }
+      const orgId = await currentOrganizationId(supabase);
+      if (!orgId) return;
       setOrganizationId(orgId);
-      const { data: teamRows } = await supabase.from('teams').select('id,name').eq('organization_id', orgId).eq('is_active', true).order('name');
+      // Setores e membros em paralelo (antes era um depois do outro).
+      const [{ data: teamRows }] = await Promise.all([
+        supabase.from('teams').select('id,name').eq('organization_id', orgId).eq('is_active', true).order('name'),
+        load(orgId),
+      ]);
       setSectors((teamRows ?? []) as Sector[]);
-      await load(orgId);
-      setLoading(false);
-    })();
+    })().catch(() => setMessage({ ok: false, text: 'Não foi possível carregar a equipe.' })).finally(() => setLoading(false));
   }, [load]);
 
   useEffect(() => {
@@ -132,7 +134,7 @@ export default function TeamPage() {
   const full = Boolean(data?.seats.limit && data.seats.used >= data.seats.limit);
 
   return <WorkspaceShell title="Equipe" description="Convide pessoas e defina o que cada uma pode fazer">
-    {loading ? <div className="grid h-48 place-items-center"><Loader2 className="animate-spin text-tendi-indigo" /></div> : <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+    {loading ? <div role="status" className="td-card space-y-3 p-5"><p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 size={16} className="animate-spin text-tendi-indigo" />Carregando a equipe…</p>{[0, 1, 2].map(row => <div key={row} className="flex animate-pulse items-center gap-3"><span className="size-10 rounded-full bg-tendi-line/70" /><span className="h-4 w-48 rounded bg-tendi-line/70" /></div>)}</div> : <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
       <section className="td-card overflow-hidden">
         <div className="border-b border-tendi-line/70 px-5 py-3"><Link href={`/carteiras?organization=${encodeURIComponent(organizationId)}`} className="text-sm font-semibold text-tendi-indigo hover:underline">Gerenciar carteiras comerciais e transferências →</Link></div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-tendi-line/70 px-5 py-4">

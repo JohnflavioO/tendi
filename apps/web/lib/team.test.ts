@@ -193,3 +193,18 @@ describe('convite: reenvio e contas nunca ativadas', () => {
     expect(JSON.stringify(result.body)).toMatch(/Muitos e-mails/);
   });
 });
+
+describe('areaForPath (nome do menu no endereço)', () => {
+  it('abre a mesma área pelo endereço novo e pelo antigo', async () => {
+    const { areaForPath } = await import('./team');
+    expect(areaForPath('/conexoes')).toBe('chatbots');
+    expect(areaForPath('/chatbots')).toBe('chatbots');
+    expect(areaForPath('/agendar')).toBe('agenda');
+    expect(areaForPath('/agenda')).toBe('agenda');
+    expect(areaForPath('/inicio')).toBe('inicio');
+  });
+  it('a página pública de agendamento não é área do painel', async () => {
+    const { areaForPath } = await import('./team');
+    expect(areaForPath('/agendar/barbearia-do-ze')).toBeNull();
+  });
+});

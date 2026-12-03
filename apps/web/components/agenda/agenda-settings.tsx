@@ -358,7 +358,7 @@ export function AgendaSettings({ organization, professionals, services, hours, c
               <li key={professional.id} className={`flex flex-wrap items-center gap-3 p-3 transition-colors ${professional.is_active ? 'bg-white hover:bg-tendi-haze/30' : 'bg-tendi-haze/40'}`}>
                 <span className={`flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${professional.is_active ? '' : 'opacity-40 grayscale'}`} style={{ backgroundColor: professional.color }}>{professional.name.charAt(0).toUpperCase()}</span>
                 <div className="min-w-0 flex-1">
-                  <p className={`break-words text-sm font-semibold ${professional.is_active ? 'text-tendi-navy' : 'text-slate-400 line-through'}`}>{professional.name}</p>
+                  <p className={`break-words text-sm font-semibold ${professional.is_active ? 'text-tendi-navy' : 'text-slate-500'}`}>{professional.name}{!professional.is_active && <span className="ml-2 inline-flex rounded-full bg-slate-200 px-2 py-0.5 align-middle text-[10.5px] font-semibold text-slate-600" title="Não aparece para novos agendamentos">Inativo</span>}</p>
                   <p className="text-sm leading-5 text-slate-600">{days.filter(day => day.open).map(day => day.label.slice(0, 3)).join(' · ') || 'Sem horário de atendimento'}</p>
                 </div>
                 <div className="flex w-full flex-wrap gap-2 border-t border-slate-200 pt-2 sm:w-auto sm:border-0 sm:pt-0">
@@ -456,7 +456,7 @@ export function AgendaSettings({ organization, professionals, services, hours, c
             <li key={service.id} className={`flex flex-wrap items-center gap-3 p-3 transition-colors ${service.is_active ? 'bg-white hover:bg-tendi-haze/30' : 'bg-tendi-haze/40'}`}>
               <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${service.is_active ? segmentIconCls : 'bg-slate-100 text-slate-400'}`}><SegmentIcon size={16} /></span>
               <div className="min-w-0 flex-1">
-                <p className={`break-words text-sm font-semibold ${service.is_active ? 'text-tendi-navy' : 'text-slate-400 line-through'}`}>{service.name}</p>
+                <p className={`break-words text-sm font-semibold ${service.is_active ? 'text-tendi-navy' : 'text-slate-500'}`}>{service.name}{!service.is_active && <span className="ml-2 inline-flex rounded-full bg-slate-200 px-2 py-0.5 align-middle text-[10.5px] font-semibold text-slate-600" title="Não aparece para novos agendamentos">Inativo</span>}</p>
                 <p className="text-sm leading-5 text-slate-600">{formatDuration(service.duration_minutes)} · {service.price_cents !== null ? formatPrice(service.price_cents) : <span className="italic">Sob consulta</span>}</p>
               </div>
               <div className="flex w-full flex-wrap gap-2 border-t border-slate-200 pt-2 sm:w-auto sm:border-0 sm:pt-0">

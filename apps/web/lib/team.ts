@@ -20,9 +20,10 @@ export const ROLE_INFO: Record<Role, { label: string; description: string }> = {
   agent: { label: 'Atendente', description: 'Atende no Inbox e cuida de contatos e oportunidades.' },
 };
 
-export type Area = 'inbox' | 'agenda' | 'crm' | 'contatos' | 'chatbots' | 'integracoes' | 'relatorios' | 'configuracoes' | 'equipe' | 'assinatura' | 'ia';
+export type Area = 'inicio' | 'inbox' | 'agenda' | 'crm' | 'contatos' | 'chatbots' | 'integracoes' | 'relatorios' | 'configuracoes' | 'equipe' | 'assinatura' | 'ia';
 
 const AREA_MIN_ROLE: Record<Area, Role> = {
+  inicio: 'agent',
   inbox: 'agent',
   agenda: 'agent',
   crm: 'agent',
@@ -55,9 +56,14 @@ export function canAccessArea(role: Role | null | undefined, superAdmin: boolean
 }
 
 /** Área da rota (/crm/... -> crm). null = rota sem controle por papel. */
+/** Endereços com o nome do menu que abrem a mesma área (os antigos continuam valendo). */
+const PATH_ALIASES: Record<string, Area> = { conexoes: 'chatbots', agendar: 'agenda' };
+
 export function areaForPath(pathname: string): Area | null {
   const first = pathname.split('/')[1] ?? '';
-  return (Object.keys(AREA_MIN_ROLE) as Area[]).find(area => area === first) ?? null;
+  // /agendar/<slug> é a página pública de agendamento, não a área do painel.
+  if (first === 'agendar' && pathname.split('/').filter(Boolean).length > 1) return null;
+  return PATH_ALIASES[first] ?? (Object.keys(AREA_MIN_ROLE) as Area[]).find(area => area === first) ?? null;
 }
 
 /** Papéis que quem convida pode atribuir. Ninguém cria outro dono por convite. */

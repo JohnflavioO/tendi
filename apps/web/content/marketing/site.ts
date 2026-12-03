@@ -12,6 +12,7 @@ export const siteContent = {
 
 export const navigation = [
   { label: 'Recursos', href: '#recursos' },
+  { label: 'Integrações', href: '#integracoes' },
   { label: 'Como funciona', href: '#como-funciona' },
   { label: 'Planos', href: '#planos' },
   { label: 'Dúvidas', href: '#faq' },

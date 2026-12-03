@@ -9,6 +9,16 @@ export function mergeMessages<T extends MessageLike>(...lists: T[][]): T[] {
   return [...byId.values()].sort((a, b) => (a.created_at === b.created_at ? a.id.localeCompare(b.id) : a.created_at < b.created_at ? -1 : 1));
 }
 
+/**
+ * Recarga do Inbox: junta prévias e histórico novos ao que já está na tela, em vez de substituir.
+ * Sem isso, uma recarga que começou com a conversa A aberta e terminou depois de o atendente abrir a B
+ * apagava o histórico da B (ficava só a prévia, ou nada). Mensagens de conversas que saíram da lista são descartadas.
+ */
+export function refreshMessages<T extends MessageLike & { conversation_id: string }>(current: T[], conversationIds: string[], ...fresh: T[][]): T[] {
+  const listed = new Set(conversationIds);
+  return mergeMessages(current.filter(message => listed.has(message.conversation_id)), ...fresh);
+}
+
 /** Só aceita links http(s). Impede `javascript:` e similares vindos de dados externos. */
 export function safeMediaUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null;

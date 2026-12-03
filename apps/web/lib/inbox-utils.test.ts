@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_TAGS, addTag, mediaKind, mergeMessages, previewText, safeMediaUrl, statusLabel } from './inbox-utils';
+import { MAX_TAGS, addTag, mediaKind, mergeMessages, previewText, refreshMessages, safeMediaUrl, statusLabel } from './inbox-utils';
+
+describe('refreshMessages', () => {
+  const m = (id: string, conversation_id: string, created_at: string) => ({ id, conversation_id, created_at });
+  it('mantém o histórico já carregado da conversa aberta durante a recarga', () => {
+    const current = [m('b1', 'B', '1'), m('b2', 'B', '2'), m('b3', 'B', '3')];
+    const latest = [m('a9', 'A', '9'), m('b3', 'B', '3')];
+    const threadA = [m('a8', 'A', '8'), m('a9', 'A', '9')];
+    expect(refreshMessages(current, ['A', 'B'], latest, threadA).map(x => x.id)).toEqual(['b1', 'b2', 'b3', 'a8', 'a9']);
+  });
+  it('descarta mensagens de conversas que saíram da lista', () => {
+    expect(refreshMessages([m('x', 'X', '1')], ['A'], [m('a', 'A', '2')]).map(x => x.id)).toEqual(['a']);
+  });
+});
 
 describe('mergeMessages', () => {
   it('junta sem duplicar, a lista mais nova prevalece, e ordena por data', () => {

@@ -166,7 +166,7 @@ export default function AgendaPage() {
     : undefined;
 
   return (
-    <WorkspaceShell title={tab === 'day' ? 'Agenda' : 'Configurações da agenda'} description={tab === 'day' ? 'Horários marcados, confirmações e o movimento do dia' : 'Gerencie horários de atendimento, serviços e agendamento online'} actions={actions}>
+    <WorkspaceShell title={tab === 'day' ? 'Agendar' : 'Configurações do Agendar'} description={tab === 'day' ? 'Horários marcados, confirmações e o movimento do dia' : 'Gerencie horários de atendimento, serviços e agendamento online'} actions={actions}>
       {loading ? (
         <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 size={16} className="animate-spin" />Carregando agenda…</p>
       ) : !organization ? (

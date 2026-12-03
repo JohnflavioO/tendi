@@ -11,6 +11,7 @@ import { useWorkspaceRole } from '@/lib/use-workspace-role';
 import { WebchatSettingsCard } from '@/components/chatbots/webchat-settings';
 import { MetaConnectionCard } from '@/components/chatbots/meta-settings';
 import { InstagramAutomationsCard } from '@/components/chatbots/instagram-automations';
+import { rememberedOrganizationId } from '@/lib/current-organization';
 
 type Connection={id:string;channel:string;display_name:string;status:string;phone_number_id:string|null;provider_account_id:string|null;updated_at:string;settings?:Record<string,unknown>|null};
 type QrPayload={status:string;official?:boolean;waiting?:boolean;qrCode?:string|null;qrCodeImage?:string|null;qrCodeUpdatedAt?:string|null;displayName?:string;diagnostic?:{providerStatus?:string;qrCodePresent?:boolean;qrCodeImagePresent?:boolean;responseWrapped?:boolean;responseKeys?:string[];resourceKeys?:string[];providerError?:string|null;providerCode?:string|null}};
@@ -64,7 +65,7 @@ export default function ChatbotsPage(){
   if(!isPlatformAdmin)orgQuery=orgQuery.in('id',allowedIds);
   const {data:orgs,error:orgError}=await orgQuery.order('name');
   if(orgError)throw orgError;
-  const selected=orgs?.find((o:any)=>o.id===requested)??orgs?.[0];
+  const remembered=rememberedOrganizationId(u.user.id);const selected=orgs?.find((o:any)=>o.id===requested)??orgs?.find((o:any)=>o.id===remembered&&allowedIds.includes(o.id))??orgs?.find((o:any)=>allowedIds.includes(o.id))??orgs?.[0];
   if(!selected){setLoading(false);throw new Error('Nenhum workspace autorizado foi encontrado para sua conta.');}
   setWorkspace(selected.name);setOrganizationId(selected.id);
   const {data,error:e}=await supabase.from('channel_connections').select('id,channel,display_name,status,phone_number_id,provider_account_id,updated_at,settings').eq('organization_id',selected.id).order('created_at',{ascending:false});
@@ -244,7 +245,7 @@ export default function ChatbotsPage(){
  const official=isOfficial(whatsapp?.settings);
  const { role } = useWorkspaceRole(organizationId);
  const canManageChannels = role==='owner'||role==='admin';
- return <WorkspaceShell title="Canais e automações" description="Conecte seus canais e organize os atendimentos do workspace">
+ return <WorkspaceShell title="Conexões" description="Conecte o WhatsApp, o Instagram, o Messenger e o chat do site">
   <section className="mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-[#25275B] via-[#2F316B] to-tendi-teal p-6 text-white shadow-card md:p-8">
    <div className="flex flex-wrap items-start justify-between gap-5"><div className="max-w-2xl"><span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-white/80"><Bot size={13}/> Central de canais TendiDesk</span><h1 className="mt-4 text-2xl font-bold tracking-tight md:text-3xl">Seu atendimento, em um só lugar.</h1><p className="mt-2 max-w-xl text-sm leading-6 text-white/70">Conecte os canais da sua empresa para receber e responder mensagens pela equipe, com histórico centralizado no Inbox.</p></div><div className="rounded-2xl border border-white/15 bg-white/10 p-4"><MessageCircle size={30}/><p className="mt-3 text-[10px] font-semibold text-white/70">{workspace||'Workspace ativo'}</p></div></div>
   </section>

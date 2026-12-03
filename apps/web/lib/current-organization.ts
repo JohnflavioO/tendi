@@ -6,6 +6,8 @@
  * e escolhem a empresa da tela: a pedida em ?organization=, senão a primeira em que a pessoa tem acesso.
  */
 
+import { isFresh, readWorkspace } from './workspace-cache';
+
 type Db = { from: (table: string) => any };
 
 export type SupportSession = { organizationId: string; expiresAt: string };
@@ -28,10 +30,37 @@ export async function activeSupportSessions(db: Db, userId: string, now: Date = 
     .map(row => ({ organizationId: row.organization_id, expiresAt: row.access_expires_at }));
 }
 
-/** Escolhe a empresa da tela. Regra pura, para poder ser testada. */
-export function pickOrganization<T extends { id: string }>(visible: T[], accessibleIds: Set<string>, requestedId: string | null | undefined): T | null {
+/**
+ * Escolhe a empresa da tela. Regra pura, para poder ser testada:
+ * a pedida no endereço; senão a última usada (se a pessoa ainda trabalha nela);
+ * senão a primeira em que ela trabalha; senão a primeira que ela enxerga.
+ */
+export function pickOrganization<T extends { id: string }>(visible: T[], accessibleIds: Set<string>, requestedId: string | null | undefined, rememberedId?: string | null): T | null {
   const requested = requestedId ? visible.find(org => org.id === requestedId) : undefined;
-  return requested ?? visible.find(org => accessibleIds.has(org.id)) ?? visible[0] ?? null;
+  const remembered = rememberedId && accessibleIds.has(rememberedId) ? visible.find(org => org.id === rememberedId) : undefined;
+  return requested ?? remembered ?? visible.find(org => accessibleIds.has(org.id)) ?? visible[0] ?? null;
+}
+
+type KeyStore = { getItem(key: string): string | null; setItem(key: string, value: string): void };
+const LAST_ORG_KEY = 'tendidesk_last_org_v1';
+function localStore(): KeyStore | null {
+  try { return typeof window === 'undefined' ? null : window.localStorage; } catch { return null; }
+}
+
+/**
+ * Última empresa aberta por esta pessoa neste navegador. Assim um link sem ?organization=
+ * (ex.: "Voltar ao Inbox", atalho do app instalado) abre a mesma empresa, e não a primeira da lista.
+ * Guarda só ids; o acesso continua conferido pelo banco (RLS).
+ */
+export function rememberedOrganizationId(userId: string, store: KeyStore | null = localStore()): string | null {
+  try {
+    const saved = JSON.parse(store?.getItem(LAST_ORG_KEY) || 'null') as { userId?: string; organizationId?: string } | null;
+    return saved?.userId === userId && typeof saved.organizationId === 'string' ? saved.organizationId : null;
+  } catch { return null; }
+}
+
+export function rememberOrganization(userId: string, organizationId: string, store: KeyStore | null = localStore()): void {
+  try { store?.setItem(LAST_ORG_KEY, JSON.stringify({ userId, organizationId })); } catch { /* sem localStorage: segue sem lembrar */ }
 }
 
 export type CurrentOrganization<T> = { organization: T | null; accessible: T[]; support: SupportSession[] };
@@ -49,11 +78,28 @@ export async function resolveCurrentOrganization<T extends { id: string }>(db: D
   if (orgs.error) throw new Error(orgs.error.message);
   const visible = (orgs.data ?? []) as T[];
   const accessibleIds = new Set([...members, ...support.map(session => session.organizationId)]);
+  const organization = pickOrganization(visible, accessibleIds, requestedId, rememberedOrganizationId(userId));
+  if (organization && accessibleIds.has(organization.id)) rememberOrganization(userId, organization.id);
   return {
-    organization: pickOrganization(visible, accessibleIds, requestedId),
+    organization,
     accessible: visible.filter(org => accessibleIds.has(org.id)),
     support,
   };
+}
+
+/**
+ * Id da empresa da tela, pela mesma regra do menu lateral (WorkspaceShell). Toda tela do workspace
+ * usa esta função: assim Contatos, CRM, Relatórios, Equipe etc. sempre mostram a MESMA empresa.
+ */
+export async function currentOrganizationId(db: Db & { auth: { getSession(): Promise<{ data: { session: { user: { id: string } } | null } }> } }): Promise<string | null> {
+  const { data } = await db.auth.getSession();
+  const userId = data.session?.user.id;
+  if (!userId) return null;
+  // Troca de tela pelo menu: a empresa já está na memória da aba (mesma que o menu mostra).
+  const cached = readWorkspace(requestedOrganizationId());
+  if (cached?.userId === userId && cached.organization && isFresh(cached)) return cached.organization.id;
+  const { organization } = await resolveCurrentOrganization<{ id: string }>(db, userId, 'id', requestedOrganizationId());
+  return organization?.id ?? null;
 }
 
 export const requestedOrganizationId = (): string | null =>

@@ -52,7 +52,7 @@ export function Pricing({ plans, trialLabel }: { plans: PublicPlan[]; trialLabel
 
             <div className="mt-6 space-y-3"><p className="text-xs font-bold uppercase tracking-wider text-slate-400">O que está incluído</p>{planFeatures(plan).map(feature => <div key={feature} className="flex items-start gap-3 text-sm text-slate-700"><Check size={17} className="mt-0.5 shrink-0 text-emerald-600" />{feature}</div>)}</div>
 
-            <Link href={`/register?plano=${plan.code}`} className={`mt-8 inline-flex h-12 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold transition ${copy.featured ? 'bg-[#004751] text-white hover:bg-[#003943]' : 'border border-[#004751] text-[#004751] hover:bg-[#004751]/5'}`}>Começar teste grátis<ArrowRight size={16} /></Link>
+            <Link href={`/register?plano=${plan.code}${showAnnual ? '&periodo=anual' : ''}`} className={`mt-8 inline-flex h-12 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold transition ${copy.featured ? 'bg-[#004751] text-white hover:bg-[#003943]' : 'border border-[#004751] text-[#004751] hover:bg-[#004751]/5'}`}>Começar teste grátis<ArrowRight size={16} /></Link>
           </div>
         </article>;
       })}

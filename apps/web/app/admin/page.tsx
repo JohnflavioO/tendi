@@ -221,7 +221,7 @@ export default function AdminPage() {
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-gradient-to-r from-tendi-teal to-[#00A3A3] transition-all" style={{ width: `${(stepsDone / steps.length) * 100}%` }} /></div>
           <ul className="mt-4 space-y-1">{steps.map(step => <li key={step.label}><a href={step.href} onClick={step.href === '#nova' ? event => { event.preventDefault(); setCreating(true); } : undefined} className="group flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-tendi-haze">
             <span className={step.done ? 'flex size-6 items-center justify-center rounded-full bg-emerald-500 text-white' : 'flex size-6 items-center justify-center rounded-full border-2 border-tendi-line'}>{step.done && <Check size={13} strokeWidth={3} />}</span>
-            <span className="min-w-0 flex-1"><span className={step.done ? 'block text-sm text-slate-400 line-through' : 'block text-sm font-medium text-slate-700'}>{step.label}</span>{!step.done && <span className="block text-[11px] text-slate-400">{step.hint}</span>}</span>
+            <span className="min-w-0 flex-1"><span className={step.done ? 'block text-sm font-medium text-emerald-700' : 'block text-sm font-medium text-slate-700'}>{step.label}</span>{!step.done && <span className="block text-[11px] text-slate-400">{step.hint}</span>}</span>
             {!step.done && <ArrowRight size={14} className="text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />}
           </a></li>)}</ul>
         </section>}
