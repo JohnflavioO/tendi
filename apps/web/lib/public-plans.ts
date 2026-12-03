@@ -66,6 +66,35 @@ export async function getPublicPlans(): Promise<PublicPlan[]> {
   }
 }
 
+/** Limite de reserva do Business (o valor de verdade é o do banco, em Console › Consumo da IA). */
+export const BUSINESS_AI_REPLIES_FALLBACK = 5000;
+
+/** "Até 5.000 respostas do Agente de IA por mês" (ou só "Agente de IA" sem limite definido). */
+export function aiRepliesLabel(replies: number | null | undefined): string {
+  return replies && replies > 0
+    ? `Até ${Math.round(replies).toLocaleString('pt-BR')} respostas do Agente de IA por mês`
+    : 'Agente de IA no WhatsApp';
+}
+
+/** Limite mensal de respostas da IA do Business, para o cartão do site. Em falha, usa o de reserva. */
+export async function getBusinessAiReplies(): Promise<number> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) return BUSINESS_AI_REPLIES_FALLBACK;
+  try {
+    const response = await fetch(`${url}/rest/v1/subscription_plans?select=ai_monthly_replies&code=eq.tendi_business`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(3000),
+      next: { revalidate: 300 },
+    });
+    if (!response.ok) return BUSINESS_AI_REPLIES_FALLBACK;
+    const rows = (await response.json()) as Array<{ ai_monthly_replies?: unknown }>;
+    return num(rows[0]?.ai_monthly_replies) ?? BUSINESS_AI_REPLIES_FALLBACK;
+  } catch {
+    return BUSINESS_AI_REPLIES_FALLBACK;
+  }
+}
+
 /** Desconto do anual sobre 12 mensalidades (inteiro) e valores derivados para exibição. */
 export function annualOffer(plan: PublicPlan): { perMonth: number; total: number; savings: number; percent: number } | null {
   if (!plan.monthlyPrice || !plan.annualPrice) return null;

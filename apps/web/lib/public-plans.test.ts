@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { annualOffer, FALLBACK_PLANS, isTrialPlan, toPublicPlans } from './public-plans';
+import { aiRepliesLabel, annualOffer, BUSINESS_AI_REPLIES_FALLBACK, FALLBACK_PLANS, isTrialPlan, toPublicPlans } from './public-plans';
 import { comparisonRows, planFeatures } from '../content/marketing/plans';
 import { getFaqs } from '../content/marketing/site';
 
@@ -19,9 +19,15 @@ describe('planos do site', () => {
   it('lista de recursos usa os limites do plano', () => {
     const features = planFeatures(FALLBACK_PLANS[1]!);
     expect(features).toContain('Até 10 usuários na equipe');
-    expect(features).toContain('Agente de IA no WhatsApp: até 3.000 respostas por mês');
+    expect(features).toContain('Até 3.000 respostas do Agente de IA por mês');
     expect(features).toContain('Até 10 setores');
     expect(planFeatures(FALLBACK_PLANS[0]!)).not.toContain('Recursos de segunda via de boleto');
+  });
+
+  it('limite de IA por extenso, com o Business em 5.000', () => {
+    expect(aiRepliesLabel(BUSINESS_AI_REPLIES_FALLBACK)).toBe('Até 5.000 respostas do Agente de IA por mês');
+    expect(aiRepliesLabel(1000)).toBe('Até 1.000 respostas do Agente de IA por mês');
+    expect(aiRepliesLabel(null)).toBe('Agente de IA no WhatsApp');
   });
 
   it('comparação tem um valor por plano', () => {

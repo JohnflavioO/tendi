@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { aiRepliesLabel } from '@/lib/public-plans';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, ArrowLeft, Bot, Check, CheckCircle2, Clock3, CreditCard, Gift, Loader2, Lock, ShieldCheck, Users } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -10,7 +11,7 @@ import { annualDiscountPercent, type BillingPeriod } from '@/lib/billing-format'
 import { resolveCurrentOrganization, withOrganization } from '@/lib/current-organization';
 
 type Org = { id: string; name: string; status: string; plan_code: string | null; trial_ends_at: string | null; complimentary_since?: string | null; complimentary_until?: string | null };
-type Plan = { code: string; name: string; description: string; max_attendants: number; max_teams: number | null; ai_enabled: boolean; monthly_price: number | null; pagarme_plan_id: string | null; annual_price: number | null; pagarme_annual_plan_id: string | null };
+type Plan = { code: string; name: string; description: string; max_attendants: number; max_teams: number | null; ai_enabled: boolean; ai_monthly_replies: number | null; monthly_price: number | null; pagarme_plan_id: string | null; annual_price: number | null; pagarme_annual_plan_id: string | null };
 type Subscription = { status: 'active' | 'past_due' | 'canceled'; plan_code: string | null; billing_period: 'monthly' | 'annual' | null; next_billing_at: string | null; current_period_end: string | null; card_brand: string | null; card_last_digits: string | null };
 
 const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -51,7 +52,7 @@ export default function SubscriptionPage() {
       // começando pela pedida no endereço ou pela última aberta.
       const [current, { data: planList }] = await Promise.all([
         resolveCurrentOrganization<Org>(supabase, auth.user.id, 'id,name,status,plan_code,trial_ends_at,complimentary_since,complimentary_until', params.get('organization')),
-        supabase.from('subscription_plans').select('code,name,description,max_attendants,max_teams,ai_enabled,monthly_price,pagarme_plan_id,annual_price,pagarme_annual_plan_id').eq('is_active', true).order('display_order'),
+        supabase.from('subscription_plans').select('code,name,description,max_attendants,max_teams,ai_enabled,ai_monthly_replies,monthly_price,pagarme_plan_id,annual_price,pagarme_annual_plan_id').eq('is_active', true).order('display_order'),
       ]);
       const list = current.accessible.length ? current.accessible : current.organization ? [current.organization] : [];
       setOrgs(list);
@@ -182,7 +183,7 @@ export default function SubscriptionPage() {
               return <div key={plan.code} className="td-subtle p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div><p className="font-semibold text-tendi-navy">{plan.name}{subPeriod === 'annual' ? ' Anual' : ''}</p>
-                    <p className="text-sm text-slate-500">{price ? `${money(price)}/${unit}` : 'Indisponível'} · até {plan.max_attendants} atendentes{plan.ai_enabled ? ' · Agente de IA' : ''}</p></div>
+                    <p className="text-sm text-slate-500">{price ? `${money(price)}/${unit}` : 'Indisponível'} · até {plan.max_attendants} atendentes{plan.ai_enabled ? (plan.ai_monthly_replies ? ` · ${plan.ai_monthly_replies.toLocaleString('pt-BR')} respostas de IA/mês` : ' · Agente de IA') : ''}</p></div>
                   {!open && <button type="button" disabled={!switchable(plan) || changing} onClick={() => { setChangeTo(plan.code); setError(''); setNotice(''); }} className="td-btn td-btn-secondary td-btn-sm shrink-0">{plan.code === currentPlan?.code ? 'Manter este plano' : upgrade ? 'Fazer upgrade' : 'Mudar para este'}</button>}
                 </div>
                 {open && <div className="mt-3 rounded-xl border border-tendi-indigo/10 bg-white p-3 text-sm text-slate-600">
@@ -228,7 +229,7 @@ export default function SubscriptionPage() {
             <ul className="mb-7 mt-6 space-y-3 border-t border-tendi-line/70 pt-5 text-sm text-slate-600">
               <li className="flex items-center gap-2"><Users size={16} className="text-tendi-teal" /> Até {plan.max_attendants} atendentes</li>
               {plan.max_teams !== null && <li className="flex items-center gap-2"><Check size={16} className="text-tendi-teal" /> Até {plan.max_teams} setores</li>}
-              {plan.ai_enabled && <li className="flex items-center gap-2"><Bot size={16} className="text-tendi-teal" /> Agente de IA no WhatsApp</li>}
+              {plan.ai_enabled && <li className="flex items-center gap-2"><Bot size={16} className="text-tendi-teal" /> {aiRepliesLabel(plan.ai_monthly_replies)}</li>}
               <li className="flex items-center gap-2"><CreditCard size={16} className="text-tendi-teal" /> {period === 'annual' ? 'Cobrança anual à vista no cartão de crédito' : 'Cobrança mensal no cartão de crédito'}</li>
             </ul>
             <button type="button" disabled={!available || busyPlan !== '' || !orgId} onClick={() => void subscribe(plan.code)} className="td-btn td-btn-teal mt-auto h-11 w-full">{busyPlan === plan.code && <Loader2 size={16} className="animate-spin" />}{available ? `Assinar ${plan.name}` : 'Indisponível no momento'}</button>

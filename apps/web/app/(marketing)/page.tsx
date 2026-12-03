@@ -9,7 +9,7 @@ import { testimonials } from '@/content/marketing/testimonials';
 import { getTrialDays } from '@/lib/trial-days';
 import { trialDaysLabel } from '@/lib/trial';
 import { Pricing } from '@/components/marketing/pricing';
-import { getPublicPlans } from '@/lib/public-plans';
+import { getBusinessAiReplies, getPublicPlans } from '@/lib/public-plans';
 import { ProductPreview } from '@/components/marketing/product-preview';
 import { Reveal } from '@/components/marketing/reveal';
 import { ChannelBadge } from '@/components/inbox/channel-badge';
@@ -195,7 +195,7 @@ function WhatsappConnectionModes() {
 export const revalidate = 300;
 
 export default async function MarketingHome() {
-  const [trialDays, plans] = await Promise.all([getTrialDays(), getPublicPlans()]);
+  const [trialDays, plans, businessAiReplies] = await Promise.all([getTrialDays(), getPublicPlans(), getBusinessAiReplies()]);
   const trialLabel = trialDaysLabel(trialDays);
   const faqs = getFaqs(trialLabel, plans);
   // Preço de entrada no hero: o mensal; o anual aparece na mesma frase, dizendo que é do plano anual.
@@ -379,7 +379,7 @@ export default async function MarketingHome() {
       <section id="planos" className="scroll-mt-24 bg-[#F8F7F1] py-16 md:py-24">
         <div className="mx-auto max-w-[1200px] px-5 md:px-6">
           <div className="mx-auto max-w-2xl text-center"><h2 className="text-4xl font-bold tracking-tight text-[#25275B] md:text-5xl">Planos TendiDesk</h2><p className="mt-4 text-base leading-7 text-slate-600">Comece com {trialLabel} de teste grátis, sem cartão. Depois, escolha o plano mensal ou anual que acompanha o tamanho da sua equipe.</p></div>
-          <Pricing plans={plans} trialLabel={trialLabel} />
+          <Pricing plans={plans} trialLabel={trialLabel} businessAiReplies={businessAiReplies} />
         </div>
       </section>
 

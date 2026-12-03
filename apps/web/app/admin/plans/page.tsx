@@ -8,7 +8,7 @@ import { AdminShell } from '@/components/admin/admin-shell';
 type Plan = {
   id: string; code: string; name: string; description: string;
   max_attendants: number; max_teams: number | null;
-  ai_enabled: boolean; boleto_second_copy_enabled: boolean;
+  ai_enabled: boolean; ai_monthly_replies: number | null; boleto_second_copy_enabled: boolean;
   integrations: string[]; monthly_price: number | null; is_active: boolean;
 };
 
@@ -28,7 +28,7 @@ export default function PlansPage() {
       if (!admin) { setAuthorized(false); setLoading(false); return; }
       setAuthorized(true);
       const { data, error: queryError } = await supabase.from('subscription_plans')
-        .select('id,code,name,description,max_attendants,max_teams,ai_enabled,boleto_second_copy_enabled,integrations,monthly_price,is_active')
+        .select('id,code,name,description,max_attendants,max_teams,ai_enabled,ai_monthly_replies,boleto_second_copy_enabled,integrations,monthly_price,is_active')
         .order('display_order', { ascending: true });
       if (queryError) setError('O catálogo de planos ainda não está disponível. A migration desta etapa precisa ser aplicada.');
       setPlans((data ?? []) as Plan[]);
@@ -48,7 +48,7 @@ export default function PlansPage() {
   const features = (plan: Plan) => [
     { icon: Users, label: plan.max_attendants + ' atendentes', enabled: true },
     { icon: Building2, label: plan.max_teams === null ? 'Setores: definição pendente' : plan.max_teams + ' setores', enabled: plan.max_teams !== null },
-    { icon: Bot, label: 'Inteligência artificial', enabled: plan.ai_enabled },
+    { icon: Bot, label: plan.ai_enabled ? (plan.ai_monthly_replies ? `IA: até ${plan.ai_monthly_replies.toLocaleString('pt-BR')} respostas/mês` : 'IA: limite padrão da plataforma') : 'Inteligência artificial', enabled: plan.ai_enabled },
     { icon: FileText, label: 'Segunda via de boleto', enabled: plan.boleto_second_copy_enabled },
     { icon: Plug, label: plan.integrations.length ? plan.integrations.length + ' integrações configuradas' : 'Integrações adicionais sob definição', enabled: plan.integrations.length > 0 },
   ];

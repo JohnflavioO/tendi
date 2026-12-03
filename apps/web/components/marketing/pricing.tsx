@@ -3,13 +3,13 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Check, CreditCard, ShieldCheck } from 'lucide-react';
-import { BUSINESS_CONTACT_URL, annualOffer, type PublicPlan } from '@/lib/public-plans';
+import { BUSINESS_AI_REPLIES_FALLBACK, BUSINESS_CONTACT_URL, aiRepliesLabel, annualOffer, type PublicPlan } from '@/lib/public-plans';
 import { comparisonRows, fallbackCopy, planCopy, planFeatures } from '@/content/marketing/plans';
 
 const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 /** Planos do site com seletor Mensal | Anual. Preços e limites vêm do banco (revalidados a cada 5 min). */
-export function Pricing({ plans, trialLabel }: { plans: PublicPlan[]; trialLabel: string }) {
+export function Pricing({ plans, trialLabel, businessAiReplies = BUSINESS_AI_REPLIES_FALLBACK }: { plans: PublicPlan[]; trialLabel: string; businessAiReplies?: number }) {
   const offers = plans.map(annualOffer);
   const hasAnnual = offers.some(Boolean);
   const bestPercent = Math.max(0, ...offers.map(offer => offer?.percent ?? 0));
@@ -70,7 +70,7 @@ export function Pricing({ plans, trialLabel }: { plans: PublicPlan[]; trialLabel
           </div>
           <div className="mt-6 space-y-3">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400">O que está incluído</p>
-            {['Conexão com a API oficial do WhatsApp da Meta', 'Implantação completa e configuração assistida', 'Número novo opcional ou utilização de número elegível do cliente', 'Inbox compartilhado, CRM e equipe', 'Automação e IA conforme proposta comercial', 'Suporte prioritário na implantação'].map(feature => <div key={feature} className="flex items-start gap-3 text-sm text-slate-700"><Check size={17} className="mt-0.5 shrink-0 text-emerald-600" />{feature}</div>)}
+            {['Conexão com a API oficial do WhatsApp da Meta', 'Implantação completa e configuração assistida', 'Número novo opcional ou utilização de número elegível do cliente', 'Inbox compartilhado, CRM e equipe', aiRepliesLabel(businessAiReplies), 'Suporte prioritário na implantação'].map(feature => <div key={feature} className="flex items-start gap-3 text-sm text-slate-700"><Check size={17} className="mt-0.5 shrink-0 text-emerald-600" />{feature}</div>)}
           </div>
           <a href={BUSINESS_CONTACT_URL}
             className="mt-8 inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-[#004751] px-5 text-sm font-bold text-[#004751] transition hover:bg-[#004751]/5">
