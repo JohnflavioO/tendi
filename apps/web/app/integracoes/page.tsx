@@ -16,6 +16,10 @@ type Integration = {
 type State = { planAllowed: boolean; ready: boolean; integration: Integration | null };
 type TestResult = { document: string; count: number; boletos: Array<{ amount: number; dueDate: string; overdue: boolean; hasDigitableLine: boolean; hasPdf: boolean }> };
 
+/** Nome da agente configurado na conta (Duda, Bia, Sofia…). Sem agente configurada: "a IA". */
+const agentLabel = (name: unknown) => (typeof name === 'string' && name.trim() ? name.trim() : 'a IA');
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 const brl = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const brDate = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
 
@@ -47,11 +51,11 @@ function ConversationPreview() {
   </div>;
 }
 
-function Steps() {
+function Steps({ agent }: { agent: string }) {
   const items = [
     { icon: KeyRound, title: 'Conecte o seu sistema de cobrança', text: 'Cole a chave de API uma vez. Ela fica guardada com criptografia.' },
-    { icon: MessageCircle, title: 'O cliente pede a 2ª via', text: 'No WhatsApp, no Instagram ou no chat do site. A Duda pede o CPF ou CNPJ.' },
-    { icon: FileText, title: 'A Duda envia na hora', text: 'Linha digitável e PDF dos boletos em aberto, sem ninguém da equipe parar.' },
+    { icon: MessageCircle, title: 'O cliente pede a 2ª via', text: `No WhatsApp, no Instagram ou no chat do site. ${capitalize(agent)} pede o CPF ou CNPJ.` },
+    { icon: FileText, title: `${capitalize(agent)} envia na hora`, text: 'Linha digitável e PDF dos boletos em aberto, sem ninguém da equipe parar.' },
   ];
   return <ol className="grid gap-3 sm:grid-cols-3">
     {items.map(({ icon: Icon, title, text }, index) => <li key={title} className="rounded-2xl border border-tendi-line/80 bg-white p-4">
@@ -81,6 +85,7 @@ export default function IntegrationsPage() {
   const [document, setDocument] = useState('');
   const [testing, setTesting] = useState(false);
   const [test, setTest] = useState<TestResult | null>(null);
+  const [agent, setAgent] = useState('a IA');
 
   useEffect(() => {
     void (async () => {
@@ -90,6 +95,8 @@ export default function IntegrationsPage() {
       const { organization } = await resolveCurrentOrganization<Org>(supabase, auth.user.id, 'id,name', requestedOrganizationId());
       if (!organization) { setError('Empresa não encontrada.'); return; }
       setOrg(organization);
+      void supabase.from('ai_agents').select('name').eq('organization_id', organization.id).maybeSingle()
+        .then(({ data }: { data: { name?: string } | null }) => setAgent(agentLabel(data?.name)));
       setState(await api('GET', undefined, `?organizationId=${organization.id}`));
     })().catch(err => setError(err instanceof Error ? err.message : 'Falha ao carregar.'));
   }, []);
@@ -104,18 +111,18 @@ export default function IntegrationsPage() {
     const result = await api('POST', { organizationId: org.id, provider, apiKey });
     setApiKey(''); setReplacing(false); setTest(null);
     setState(current => current ? { ...current, integration: result.integration } : current);
-    setNotice('Pronto! A Duda já pode enviar a 2ª via de boleto aos seus clientes.');
+    setNotice(`Pronto! ${capitalize(agent)} já pode enviar a 2ª via de boleto aos seus clientes.`);
   });
 
   const toggle = (isEnabled: boolean) => run(async () => {
     if (!org) return;
     const result = await api('PATCH', { organizationId: org.id, isEnabled });
     setState(current => current ? { ...current, integration: result.integration } : current);
-    setNotice(isEnabled ? 'A Duda voltou a enviar a 2ª via.' : 'A 2ª via pela Duda está pausada. A chave continua guardada.');
+    setNotice(isEnabled ? `${capitalize(agent)} voltou a enviar a 2ª via.` : `A 2ª via por ${agent} está pausada. A chave continua guardada.`);
   });
 
   const disconnect = () => run(async () => {
-    if (!org || !window.confirm('Desconectar o sistema de cobrança? A chave guardada será apagada e a Duda deixa de enviar boletos.')) return;
+    if (!org || !window.confirm(`Desconectar o sistema de cobrança? A chave guardada será apagada e ${agent} deixa de enviar boletos.`)) return;
     await api('DELETE', { organizationId: org.id });
     setState(current => current ? { ...current, integration: null } : current);
     setTest(null);
@@ -152,7 +159,7 @@ export default function IntegrationsPage() {
         {!state && !error && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 size={16} className="animate-spin" />Carregando…</p>}
 
         {state && !state.planAllowed && <div className="space-y-5">
-          <Steps />
+          <Steps agent={agent} />
           <div className="flex flex-col items-start gap-4 rounded-2xl border border-tendi-magenta/20 bg-gradient-to-br from-tendi-magenta/5 to-tendi-lilac/10 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
               <span className="td-icon td-icon-magenta !size-9 shrink-0"><Lock size={16} /></span>
@@ -169,7 +176,7 @@ export default function IntegrationsPage() {
 
         {state && state.planAllowed && state.ready && (!integration || replacing) && <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
           <div className="space-y-4">
-            {!integration && <Steps />}
+            {!integration && <Steps agent={agent} />}
             <div>
               <p className="td-label">Sistema de cobrança</p>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -197,8 +204,8 @@ export default function IntegrationsPage() {
             <div className="rounded-2xl border border-tendi-line/80 p-4"><p className="td-eyebrow">Sistema</p><p className="mt-1.5 text-sm font-semibold text-tendi-navy">{providerInfo.label}{integration.environment === 'sandbox' && <Badge tone="warning" className="ml-2">Teste</Badge>}</p>{integration.account_label && <p className="mt-0.5 truncate text-xs text-slate-500">{integration.account_label}</p>}</div>
             <div className="rounded-2xl border border-tendi-line/80 p-4"><p className="td-eyebrow">Chave</p><p className="mt-1.5 font-mono text-sm text-tendi-navy">•••• {integration.key_hint ?? ''}</p><p className="mt-0.5 text-xs text-slate-500">Guardada com criptografia</p></div>
             <div className="flex items-start justify-between gap-3 rounded-2xl border border-tendi-line/80 p-4">
-              <div><p className="td-eyebrow">Duda envia a 2ª via</p><p className="mt-1.5 text-xs leading-5 text-slate-500">{integration.is_enabled ? 'Ligado em todos os canais com IA.' : 'Pausado.'}</p></div>
-              <Switch checked={integration.is_enabled} disabled={busy || integration.status !== 'connected'} onChange={value => void toggle(value)} label="Duda envia a 2ª via" />
+              <div><p className="td-eyebrow">{capitalize(agent)} envia a 2ª via</p><p className="mt-1.5 text-xs leading-5 text-slate-500">{integration.is_enabled ? 'Ligado em todos os canais com IA.' : 'Pausado.'}</p></div>
+              <Switch checked={integration.is_enabled} disabled={busy || integration.status !== 'connected'} onChange={value => void toggle(value)} label={`${capitalize(agent)} envia a 2ª via`} />
             </div>
           </div>
 
@@ -206,7 +213,7 @@ export default function IntegrationsPage() {
 
           <div className="rounded-2xl bg-tendi-haze p-4">
             <p className="text-sm font-semibold text-tendi-navy">Testar com um CPF ou CNPJ</p>
-            <p className="mt-0.5 text-xs text-slate-500">Confere o que a Duda encontraria. Nada é enviado ao cliente.</p>
+            <p className="mt-0.5 text-xs text-slate-500">Confere o que {agent} encontraria. Nada é enviado ao cliente.</p>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">
               <input inputMode="numeric" value={document} onChange={event => setDocument(event.target.value)} placeholder="CPF ou CNPJ" className="td-input sm:max-w-xs" />
               <button type="button" onClick={() => void runTest()} disabled={testing || document.replace(/\D/g, '').length < 11} className="td-btn td-btn-secondary disabled:opacity-50">{testing ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}Buscar boletos</button>
