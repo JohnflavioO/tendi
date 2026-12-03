@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { annualOffer, FALLBACK_PLANS, toPublicPlans } from './public-plans';
+import { annualOffer, FALLBACK_PLANS, isTrialPlan, toPublicPlans } from './public-plans';
 import { comparisonRows, planFeatures } from '../content/marketing/plans';
 import { getFaqs } from '../content/marketing/site';
 
@@ -39,5 +39,17 @@ describe('planos do site', () => {
     expect(text).toContain('1.000 no TendiDesk Start');
     expect(text).toContain('até 10 usuários');
     expect(text).toContain('Pagar.me');
+  });
+});
+
+describe('isTrialPlan', () => {
+  it('teste grátis só no Start e no Pro; Business é sob consulta', () => {
+    expect(isTrialPlan('tendi_start')).toBe(true);
+    expect(isTrialPlan('tendi_pro')).toBe(true);
+    expect(isTrialPlan('tendi_business')).toBe(false);
+    expect(isTrialPlan(undefined)).toBe(false);
+  });
+  it('o site não lista o Business como plano de teste', () => {
+    expect(toPublicPlans([{ code: 'tendi_business', name: 'Business', monthly_price: 489 }])).toEqual([]);
   });
 });

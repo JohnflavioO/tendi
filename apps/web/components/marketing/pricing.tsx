@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Check, CreditCard, ShieldCheck } from 'lucide-react';
-import { annualOffer, type PublicPlan } from '@/lib/public-plans';
+import { BUSINESS_CONTACT_URL, annualOffer, type PublicPlan } from '@/lib/public-plans';
 import { comparisonRows, fallbackCopy, planCopy, planFeatures } from '@/content/marketing/plans';
 
 const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -72,7 +72,7 @@ export function Pricing({ plans, trialLabel }: { plans: PublicPlan[]; trialLabel
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400">O que está incluído</p>
             {['Conexão com a API oficial do WhatsApp da Meta', 'Implantação completa e configuração assistida', 'Número novo opcional ou utilização de número elegível do cliente', 'Inbox compartilhado, CRM e equipe', 'Automação e IA conforme proposta comercial', 'Suporte prioritário na implantação'].map(feature => <div key={feature} className="flex items-start gap-3 text-sm text-slate-700"><Check size={17} className="mt-0.5 shrink-0 text-emerald-600" />{feature}</div>)}
           </div>
-          <a href="mailto:suporte@tendidesk.com.br?subject=Interesse%20no%20TendiDesk%20Business%20-%20WhatsApp%20Oficial"
+          <a href={BUSINESS_CONTACT_URL}
             className="mt-8 inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-[#004751] px-5 text-sm font-bold text-[#004751] transition hover:bg-[#004751]/5">
             Falar com o atendimento<ArrowRight size={16} />
           </a>
