@@ -29,7 +29,7 @@ import { provisionPendingWorkspace } from '@/lib/ensure-workspace';
 import { rememberOrganization, requestedOrganizationId, resolveCurrentOrganization, withOrganization } from '@/lib/current-organization';
 import { SupportBanner } from '@/components/support-banner';
 import { channelSupportsAi } from '@/lib/ai-agent';
-import { mergeMessages, previewText, statusLabel } from '@/lib/inbox-utils';
+import { mergeMessages, previewText, refreshMessages, statusLabel } from '@/lib/inbox-utils';
 import { channelLabel } from '@/lib/channels';
 import { playNotificationSound } from '@/lib/notification-sound';
 import { planBadge, type PlanBadge } from '@/lib/complimentary';
@@ -207,7 +207,7 @@ export default function InboxPage() {
     if (recent.error) throw recent.error;
     if (thread.error) throw thread.error;
     const latest = ((recent.data ?? []) as Array<{ last: Message[] | null }>).flatMap(row => row.last ?? []);
-    setMessages(mergeMessages(latest, (thread.data ?? []) as Message[]));
+    setMessages(current => refreshMessages(current, ids, latest, (thread.data ?? []) as Message[]));
   }, [organizationId, supabase]);
 
   // Troca de empresa no menu: a próxima tela aberta sem ?organization= continua nela.
