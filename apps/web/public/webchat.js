@@ -19,6 +19,7 @@
   var POLL_CLOSED_MS = 12000;
   var TYPING_TIMEOUT_MS = 45000;
   var TEASER_DELAY_MS = 5000;
+  var TEASER_VISIBLE_MS = 8000;
 
   var state = { open: false, config: null, token: null, after: null, messages: [], sending: false, typingSince: 0, unread: 0, lastPoll: 0, chat: null, confirmEnd: false, ended: false, draft: null, formError: '' };
   function readStore(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } }
@@ -557,7 +558,13 @@
     render();
     if (state.token) poll();
     if (!readStore(teaserKey) && !state.token) {
-      setTimeout(function () { if (!state.open) teaser.className = 'tz show'; }, TEASER_DELAY_MS);
+      // Convite aparece uma vez por visitante e se recolhe sozinho: não fica cobrindo a página.
+      setTimeout(function () {
+        if (state.open) return;
+        teaser.className = 'tz show';
+        writeStore(teaserKey, '1');
+        setTimeout(function () { if (!state.open) hideTeaser(false); }, TEASER_VISIBLE_MS);
+      }, TEASER_DELAY_MS);
     }
   }).catch(function () { /* widget desligado ou chave inválida: não mostra nada */ });
 

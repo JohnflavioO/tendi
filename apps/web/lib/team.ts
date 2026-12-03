@@ -20,9 +20,10 @@ export const ROLE_INFO: Record<Role, { label: string; description: string }> = {
   agent: { label: 'Atendente', description: 'Atende no Inbox e cuida de contatos e oportunidades.' },
 };
 
-export type Area = 'inbox' | 'agenda' | 'crm' | 'contatos' | 'chatbots' | 'integracoes' | 'relatorios' | 'configuracoes' | 'equipe' | 'assinatura' | 'ia';
+export type Area = 'inicio' | 'inbox' | 'agenda' | 'crm' | 'contatos' | 'chatbots' | 'integracoes' | 'relatorios' | 'configuracoes' | 'equipe' | 'assinatura' | 'ia';
 
 const AREA_MIN_ROLE: Record<Area, Role> = {
+  inicio: 'agent',
   inbox: 'agent',
   agenda: 'agent',
   crm: 'agent',

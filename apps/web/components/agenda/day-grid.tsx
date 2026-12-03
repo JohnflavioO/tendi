@@ -117,6 +117,7 @@ function AppointmentCard({ placed, onOpen, onQuickStatus }: {
         <div className="flex items-start justify-between gap-2">
           <span className="text-sm font-bold tabular-nums text-tendi-navy">{formatMinutes(start)}</span>
           {wantsReschedule && <span className="td-badge td-badge-warning shrink-0 !text-[10px]">Pediu p/ remarcar</span>}
+          {appointment.status === 'cancelled' && <span className="td-badge shrink-0 !text-[10px]">Cancelado</span>}
         </div>
         <p className={`mt-0.5 truncate text-sm font-semibold ${appointment.status === 'cancelled' ? 'text-slate-400 line-through' : 'text-tendi-navy'}`}>{appointment.customer_name}</p>
         <p className="truncate text-xs text-slate-500">{detail} · {formatDuration(end - start)}</p>

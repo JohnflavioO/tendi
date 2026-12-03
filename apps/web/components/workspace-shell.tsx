@@ -21,10 +21,11 @@ import { ACCESS_COLUMNS, isOrganizationBlocked, isTrialExemptPath } from '@/lib/
 import { areaForPath, canAccessArea, type Area } from '@/lib/team';
 import {
   Inbox, CalendarDays, KanbanSquare, Users, Plug, ChartNoAxesCombined, Settings,
-  MoreHorizontal, UserRound, RefreshCw, CircleHelp, LogOut, Building2, UsersRound, Bot, Compass, Blocks,
+  MoreHorizontal, UserRound, LayoutDashboard, RefreshCw, CircleHelp, LogOut, Building2, UsersRound, Bot, Compass, Blocks,
 } from 'lucide-react';
 
 export const WORKSPACE_NAV: Array<{ label: string; href: string; icon: typeof Inbox; area: Area }> = [
+  { label: 'Início', href: '/inicio', icon: LayoutDashboard, area: 'inicio' },
   { label: 'Inbox', href: '/inbox', icon: Inbox, area: 'inbox' },
   { label: 'Agendar', href: '/agendar', icon: CalendarDays, area: 'agenda' },
   { label: 'CRM', href: '/crm', icon: KanbanSquare, area: 'crm' },

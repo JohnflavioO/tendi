@@ -164,7 +164,7 @@ export default function WorkspaceAiPage() {
         <ul className="space-y-2">{steps.map(step => (
           <li key={step.label} className="flex items-start gap-2 text-xs">
             {step.done ? <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" /> : <Circle size={15} className="mt-0.5 shrink-0 text-slate-300" />}
-            <span><span className={step.done ? 'font-semibold text-slate-500 line-through' : 'font-semibold text-slate-700'}>{step.label}</span><span className="ml-1.5 text-slate-400">{step.hint}</span></span>
+            <span><span className={step.done ? 'font-semibold text-emerald-700' : 'font-semibold text-slate-700'}>{step.label}</span>{step.done && <span className="ml-1.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">Concluído</span>}<span className="ml-1.5 text-slate-400">{step.hint}</span></span>
           </li>
         ))}</ul>
       </section>
