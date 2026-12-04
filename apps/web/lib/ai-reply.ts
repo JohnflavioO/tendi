@@ -16,6 +16,7 @@ import {
 } from './boleto';
 import type { BoletoService } from './boleto-server';
 import { closureHistoryText, closurePromptInstructions, extractCloseRequest, type ClosureReason } from './closure';
+import { sendClosureSurvey } from './closure-survey-server';
 
 /**
  * Resposta automática do agente de IA no WhatsApp, no Webchat e no Instagram (o Messenger fica
@@ -530,9 +531,18 @@ export async function runAiAutoReply(db: Db, trigger: AiTrigger, deps: AiReplyDe
     .eq('id', conversationId);
   await logUsage(db, { ...usage, provider, model, ...tokens, outcome: parsed.handoff ? 'handoff' : 'replied' });
   if (closureOn && closeAsk.close && !parsed.handoff && !boletoAsk.requested) {
-    await closeByAi(db, { organizationId, conversationId, agentName: agent.name, reason: closeAsk.close, now: now() }).catch(error => {
+    try {
+      const closureId = await closeByAi(db, { organizationId, conversationId, agentName: agent.name, reason: closeAsk.close, now: now() });
+      // Pergunta a nota ao cliente pelo mesmo canal (falha no envio não desfaz o encerramento).
+      const sendInstagram = deps.sendInstagram;
+      await sendClosureSurvey(db, closureId, {
+        send: deps.send,
+        sendMeta: sendInstagram ? input => sendInstagram({ connectionId: input.connectionId, accountId: input.accountId, recipientId: input.recipientId, text: input.text }) : undefined,
+        now,
+      });
+    } catch (error) {
       console.warn('[IA] não foi possível encerrar o atendimento', { conversationId, message: error instanceof Error ? error.message : String(error) });
-    });
+    }
   }
   return { status: parsed.handoff ? 'handoff' : 'replied' };
 }
@@ -541,7 +551,7 @@ export async function runAiAutoReply(db: Db, trigger: AiTrigger, deps: AiReplyDe
  * A IA concluiu o atendimento sozinha: grava a classificação (quem encerrou = o agente), fecha a
  * conversa e deixa o registro no histórico, como o banco faz quando a equipe encerra pela janela.
  */
-export async function closeByAi(db: Db, input: { organizationId: string; conversationId: string; agentName: string; reason: ClosureReason; now: Date }): Promise<void> {
+export async function closeByAi(db: Db, input: { organizationId: string; conversationId: string; agentName: string; reason: ClosureReason; now: Date }): Promise<string> {
   const name = input.agentName.trim().slice(0, 120) || 'Agente de IA';
   const closure = await db.from('conversation_closures').insert({
     organization_id: input.organizationId, conversation_id: input.conversationId, reason: input.reason,
@@ -555,4 +565,5 @@ export async function closeByAi(db: Db, input: { organizationId: string; convers
     body: closureHistoryText({ closedByName: name, reason: input.reason }), delivery_status: 'sent', sender_id: null,
     payload: { source: 'closure', kind: 'closure', closure_id: closureId, reason: input.reason, rating: null, comment: null, closed_by_type: 'ai', closed_by_name: name },
   });
+  return closureId;
 }

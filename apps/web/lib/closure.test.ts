@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closureHistoryText, extractCloseRequest, isClosureReason, normalizeRating, summarizeClosures } from './closure';
+import { closureHistoryText, extractCloseRequest, isClosureReason, normalizeRating, parseSurveyRating, summarizeClosures } from './closure';
 
 describe('extractCloseRequest', () => {
   it('tira o marcador e lê o motivo em português', () => {
@@ -46,5 +46,31 @@ describe('summarizeClosures', () => {
     expect(summary.byPerson).toEqual([{ name: 'Duda', ai: true, count: 2 }, { name: 'Ana', ai: false, count: 1 }]);
     expect(summary.averageRating).toBe(4.5);
     expect(summary.rated).toBe(2);
+  });
+});
+
+describe('parseSurveyRating', () => {
+  it('lê a nota do cliente nos formatos comuns', () => {
+    expect(parseSurveyRating('5')).toBe(5);
+    expect(parseSurveyRating(' Nota 4 ')).toBe(4);
+    expect(parseSurveyRating('3/5')).toBe(3);
+    expect(parseSurveyRating('2 estrelas')).toBe(2);
+    expect(parseSurveyRating('5!')).toBe(5);
+    expect(parseSurveyRating('⭐⭐⭐⭐')).toBe(4);
+    expect(parseSurveyRating('⭐️⭐️⭐️⭐️⭐️')).toBe(5);
+  });
+  it('qualquer outra mensagem segue como conversa', () => {
+    for (const text of ['', '0', '6', '10', 'oi', 'quero remarcar para dia 5', '5 reais', null, undefined]) expect(parseSurveyRating(text)).toBeNull();
+  });
+});
+
+describe('summarizeClosures com nota do cliente', () => {
+  it('separa a média da equipe da média dos clientes', () => {
+    const summary = summarizeClosures([
+      { reason: 'sale', rating: 4, closed_by_type: 'user', closed_by_name: 'Ana', customer_rating: 5 },
+      { reason: 'resolved', rating: null, closed_by_type: 'ai', closed_by_name: 'Duda', customer_rating: 2 },
+      { reason: 'support', rating: 2, closed_by_type: 'user', closed_by_name: 'Ana' },
+    ]);
+    expect(summary).toMatchObject({ averageRating: 3, rated: 2, averageCustomerRating: 3.5, customerRated: 2 });
   });
 });

@@ -70,7 +70,7 @@ export function closurePromptInstructions(): string {
   ].join('\n');
 }
 
-export type ClosureRow = { reason: string; rating: number | null; closed_by_type: string; closed_by_name: string };
+export type ClosureRow = { reason: string; rating: number | null; closed_by_type: string; closed_by_name: string; customer_rating?: number | null };
 
 /** Resumo para o relatório: total, por motivo, por quem encerrou e nota média. */
 export function summarizeClosures(rows: ClosureRow[]) {
@@ -78,6 +78,8 @@ export function summarizeClosures(rows: ClosureRow[]) {
   const byPerson = new Map<string, { name: string; ai: boolean; count: number }>();
   let ratingSum = 0;
   let rated = 0;
+  let customerSum = 0;
+  let customerRated = 0;
   for (const row of rows) {
     byReason[isClosureReason(row.reason) ? row.reason : 'other'] += 1;
     const ai = row.closed_by_type === 'ai';
@@ -87,6 +89,8 @@ export function summarizeClosures(rows: ClosureRow[]) {
     byPerson.set(key, person);
     const rating = normalizeRating(row.rating);
     if (rating) { ratingSum += rating; rated += 1; }
+    const customer = normalizeRating(row.customer_rating);
+    if (customer) { customerSum += customer; customerRated += 1; }
   }
   return {
     total: rows.length,
@@ -94,5 +98,35 @@ export function summarizeClosures(rows: ClosureRow[]) {
     byPerson: [...byPerson.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
     averageRating: rated ? Math.round((ratingSum / rated) * 10) / 10 : null,
     rated,
+    averageCustomerRating: customerRated ? Math.round((customerSum / customerRated) * 10) / 10 : null,
+    customerRated,
   };
+}
+
+// Nota do cliente -----------------------------------------------------------------------------------
+
+/** Pergunta enviada ao cliente quando o atendimento é encerrado (pela equipe ou pela IA). */
+export const CLOSURE_SURVEY_TEXT = 'Seu atendimento foi encerrado. De 1 a 5, que nota você dá para o atendimento? Responda só com o número (5 = ótimo).';
+export const CLOSURE_THANKS_TEXT = 'Obrigado pela sua avaliação! Se precisar de algo, é só mandar mensagem.';
+/** Até quando uma resposta do cliente ainda vale como nota da pesquisa. */
+export const SURVEY_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Lê a nota que o cliente respondeu: "4", "nota 4", "4/5", "4 estrelas" ou "⭐⭐⭐⭐".
+ * Qualquer outra mensagem não é nota (segue como conversa normal).
+ */
+export function parseSurveyRating(text: string | null | undefined): number | null {
+  const value = (text ?? '').trim();
+  if (!value) return null;
+  const stars = value.replace(/\uFE0F/g, '');
+  if (/^(?:⭐|🌟|★)+$/u.test(stars)) {
+    const count = [...stars].length;
+    return count >= 1 && count <= 5 ? count : null;
+  }
+  const match = plain(value).match(/^(?:nota\s*)?([1-5])\s*(?:\/\s*5|de\s*5)?\s*(?:estrelas?)?\s*[.!]*$/);
+  return match ? Number(match[1]) : null;
+}
+
+export function customerRatingText(rating: number): string {
+  return `Cliente avaliou o atendimento: ${rating}/5`;
 }

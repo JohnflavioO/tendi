@@ -2,6 +2,8 @@ import { agentChannelEnabled } from './ai-agent';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ensureLeadForContact } from './crm-lead';
 import { parseReminderReply } from './agenda-reminders';
+import { parseSurveyRating } from './closure';
+import { findPendingSurvey, recordCustomerRating, type PendingSurvey } from './closure-survey-server';
 
 /**
  * Processamento dos webhooks da D-API (Fase 3).
@@ -35,6 +37,8 @@ export type ProcessResult = {
   aiTrigger?: { organizationId: string; conversationId: string; messageId: string };
   /** Mensagem curta do cliente que pode ser a resposta a um lembrete da agenda. */
   reminderReply?: { organizationId: string; contactId: string; conversationId: string; text: string };
+  /** O cliente respondeu a pesquisa de satisfação com uma nota: o chamador agradece. */
+  surveyReply?: PendingSurvey;
 };
 
 export const DAPI_PROVIDER = 'd-api';
@@ -285,7 +289,14 @@ async function handleMessageReceived(
   const nowIso = new Date().toISOString();
   const contact = await ensureContact(db, organizationId, phone, contactName);
   const contactId = contact.id;
-  const conversation = await ensureConversation(db, organizationId, contactId, sentAt);
+  // Nota da pesquisa de satisfação ("1" a "5") logo depois de um encerramento: a mensagem fica na
+  // conversa encerrada e vira a nota do cliente, sem reabrir o atendimento nem chamar a IA.
+  const freshEarly = Date.now() - Date.parse(sentAt) < HISTORY_WINDOW_MS;
+  const rating = !fromMe && freshEarly && mapMessageType(type) === 'text' ? parseSurveyRating(extractBody(type, data)) : null;
+  const pendingSurvey = rating ? await findPendingSurvey(db, { organizationId, contactId, channel: 'whatsapp' }) : null;
+  const conversation: ConversationRow = pendingSurvey
+    ? { id: pendingSurvey.conversationId, status: 'closed', unread_count: 0, last_message_at: null, ai_mode: 'off' }
+    : await ensureConversation(db, organizationId, contactId, sentAt);
 
   const media = isRecord(data.media_data) ? data.media_data : {};
   const context = isRecord(data.context_info) ? data.context_info : {};
@@ -320,6 +331,11 @@ async function handleMessageReceived(
   if (inserted.error) throw new Error(`messages.insert: ${inserted.error.message}`);
   if (!inserted.data || inserted.data.length === 0) return { handled: true, reason: 'duplicate' };
   const insertedId = (inserted.data[0] as { id?: string } | undefined)?.id ?? null;
+
+  if (pendingSurvey && rating) {
+    await recordCustomerRating(db, { organizationId, closureId: pendingSurvey.closureId, conversationId: pendingSurvey.conversationId, rating });
+    return { handled: true, reason: 'survey_rating', surveyReply: pendingSurvey };
+  }
 
   // Atualiza a conversa. Mensagens antigas (sincronização de histórico) não contam como "não lidas".
   const isFresh = Date.now() - Date.parse(sentAt) < HISTORY_WINDOW_MS;
