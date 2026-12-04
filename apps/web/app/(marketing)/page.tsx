@@ -283,6 +283,61 @@ export default async function MarketingHome() {
         </div>
       </section>
 
+      <section id="novidades" aria-labelledby="novidades-title" className="scroll-mt-24 border-y border-[#E8E5F0] bg-white py-12 md:py-14">
+        <div className="mx-auto max-w-[1200px] px-5 md:px-6">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="text-xs font-bold uppercase tracking-[.16em] text-[#8B1A73]">Novidades</p>
+            <h2 id="novidades-title" className="mt-2 text-3xl font-bold tracking-tight text-[#25275B] md:text-4xl">Novidades no TendiDesk</h2>
+          </div>
+
+          <div className="mt-7 grid gap-4 md:grid-cols-2 md:gap-5">
+            <article className="grid min-w-0 grid-cols-[minmax(0,1fr)_112px] items-center gap-3 rounded-2xl border border-[#E8E5F0] bg-[#FCFBFE] p-4 sm:grid-cols-[minmax(0,1fr)_148px] sm:gap-5 sm:p-5">
+              <div className="min-w-0">
+                <h3 className="text-lg font-bold text-[#25275B]">Meu dia</h3>
+                <p className="mt-2 text-sm leading-5 text-slate-600">Abra o TendiDesk e saiba o que fazer hoje, sem caçar em cada tela.</p>
+              </div>
+              <div aria-label="Resumo do Meu dia: 6 mensagens sem resposta, 0 agendamentos hoje, 8 follow-ups atrasados e 9 oportunidades abertas" className="rounded-xl border border-[#E5E7F0] bg-white p-2.5 shadow-[0_4px_14px_rgba(37,39,91,.05)] sm:p-3">
+                <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Meu dia</p>
+                <div className="mt-2 grid grid-cols-2 gap-1.5">
+                  {[
+                    { value: '6', label: 'Sem resposta' },
+                    { value: '0', label: 'Agendamentos' },
+                    { value: '8', label: 'Follow-ups' },
+                    { value: '9', label: 'Oportunidades' },
+                  ].map(item => (
+                    <div key={item.label} className="min-w-0 rounded-lg bg-[#F6F5FA] px-1.5 py-2">
+                      <p className="text-lg font-extrabold leading-none tabular-nums text-[#25275B]">{item.value}</p>
+                      <p className="mt-1 truncate text-[8px] font-medium leading-tight text-slate-500">{item.label}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </article>
+
+            <article className="grid min-w-0 grid-cols-[minmax(0,1fr)_112px] items-center gap-3 rounded-2xl border border-[#E8E5F0] bg-[#FCFBFE] p-4 sm:grid-cols-[minmax(0,1fr)_148px] sm:gap-5 sm:p-5">
+              <div className="min-w-0">
+                <h3 className="text-lg font-bold text-[#25275B]">Avaliação do atendimento</h3>
+                <p className="mt-2 text-sm leading-5 text-slate-600">Saiba como cada atendimento terminou e quem resolveu, com a avaliação salva no histórico.</p>
+              </div>
+              <div aria-label="Atendimento encerrado, avaliação de cinco estrelas em cinco" className="rounded-xl border border-[#E5E7F0] bg-white p-2.5 shadow-[0_4px_14px_rgba(37,39,91,.05)] sm:p-3">
+                <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Histórico</p>
+                <div className="mt-3 flex items-center gap-0.5 text-[#E7A72B]" aria-label="5 de 5 estrelas">
+                  {Array.from({ length: 5 }, (_, index) => <span key={index} className="text-base leading-none">★</span>)}
+                </div>
+                <p className="mt-2 text-[10px] font-bold leading-snug text-[#25275B]">Atendimento encerrado</p>
+                <p className="mt-1 text-[10px] font-semibold text-[#004751]">5/5</p>
+              </div>
+            </article>
+          </div>
+
+          <div className="mt-6 text-center">
+            <Link href="/register" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#25275B] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#181A43] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#25275B]">
+              Começar teste grátis por 7 dias <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
       <section id="como-funciona" className="scroll-mt-24 bg-[#004751] py-16 text-white md:py-20">
         <div className="mx-auto max-w-[1280px] px-5 sm:px-8">
           <h2 className="text-4xl font-bold tracking-tight md:text-5xl">Como começar</h2>
