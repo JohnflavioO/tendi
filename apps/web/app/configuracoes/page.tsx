@@ -11,6 +11,7 @@ import { AccountCard } from '@/components/settings/account-card';
 import { ImageUpload } from '@/components/settings/image-upload';
 import { SignatureSettingsCard } from '@/components/settings/signature-settings';
 import { SupportAccessCard } from '@/components/settings/support-access';
+import { ClosureSettingsCard } from '@/components/settings/closure-settings';
 import { useWorkspaceRole } from '@/lib/use-workspace-role';
 import { canAccess, ROLE_INFO } from '@/lib/team';
 import { planStatus, type PlanStatus } from '@/lib/plan-status';
@@ -109,6 +110,7 @@ export default function SettingsPage() {
 
       {org?.id && <SignatureSettingsCard organizationId={org.id} />}
       {org?.id && <SupportAccessCard organizationId={org.id} />}
+      {org?.id && <ClosureSettingsCard organizationId={org.id} canEdit={canEditCompany} />}
 
       <section className={`${card} xl:col-span-2`}>
         <div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 shrink-0 text-tendi-teal" size={20} /><div>

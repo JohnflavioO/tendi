@@ -36,7 +36,7 @@ const STATUS_OPTIONS = [
  * etiquetas do contato e posição no funil do CRM. Tudo grava direto no Supabase
  * (as regras de acesso do banco valem para o usuário logado).
  */
-export function ContactPanel({ conversation, userId, onChanged, onClose }: { conversation: PanelConversation; userId: string; onChanged: () => void; onClose: () => void }) {
+export function ContactPanel({ conversation, userId, onChanged, onClose, onRequestClose }: { conversation: PanelConversation; userId: string; onChanged: () => void; onClose: () => void; /** Com o encerramento classificado ligado, "Encerrada" abre a janela de encerramento. */ onRequestClose?: () => void }) {
   const contact = conversation.contacts;
   const [tags, setTags] = useState<string[]>(contact?.tags ?? []);
   const [tagDraft, setTagDraft] = useState('');
@@ -111,7 +111,11 @@ export function ContactPanel({ conversation, userId, onChanged, onClose }: { con
     setTagDraft('');
   }
 
-  const setStatus = (status: string) => void run(async () => {
+  const setStatus = (status: string) => {
+    if (status === 'closed' && onRequestClose) { onRequestClose(); return; }
+    changeStatus(status);
+  };
+  const changeStatus = (status: string) => void run(async () => {
     const supabase = createClient() as any;
     return supabase.from('conversations').update({ status, closed_at: status === 'closed' ? new Date().toISOString() : null }).eq('id', conversation.id).eq('organization_id', conversation.organization_id);
   });

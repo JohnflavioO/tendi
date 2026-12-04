@@ -1,12 +1,15 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ChartNoAxesCombined, MessageCircle, Users, Target, CheckCircle2, Clock3, Loader2, Download, Info } from 'lucide-react';
+import { Bot, ChartNoAxesCombined, ClipboardCheck, MessageCircle, Users, Target, CheckCircle2, Clock3, Loader2, Download, Info, Star } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { currentOrganizationId } from '@/lib/current-organization';
 import { WorkspaceShell } from '@/components/workspace-shell';
 import { Card, Metric } from '@/components/ui';
-import { REPORT_PERIODS, reportCsv, summarizeReport, type ReportPeriod, type ReportRows } from '@/lib/reports';
+import { REPORT_PERIODS, periodStart, reportCsv, summarizeReport, type ReportPeriod, type ReportRows } from '@/lib/reports';
+import { CLOSURE_REASONS, CLOSURE_REASON_LABEL, isClosureReason, summarizeClosures } from '@/lib/closure';
+
+type Closure = { id: string; reason: string; rating: number | null; comment: string | null; closed_by_type: string; closed_by_name: string; created_at: string };
 
 const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -15,6 +18,8 @@ export default function ReportsPage() {
   const [period, setPeriod] = useState<ReportPeriod>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  // Encerramentos classificados (opção de Configurações). null = indisponível ou ainda sem nenhum.
+  const [closures, setClosures] = useState<Closure[] | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -29,12 +34,20 @@ export default function ReportsPage() {
       ]);
       for (const result of [contacts, conversations, opportunities]) if (result.error) throw result.error;
       setRows({ contacts: contacts.data ?? [], conversations: conversations.data ?? [], opportunities: opportunities.data ?? [] });
+      const closed = await supabase.from('conversation_closures').select('id,reason,rating,comment,closed_by_type,closed_by_name,created_at').eq('organization_id', id).order('created_at', { ascending: false }).limit(2000);
+      setClosures(!closed.error && closed.data?.length ? closed.data as Closure[] : null);
       setLoading(false);
     }
     void load().catch(e => { setError(e instanceof Error ? e.message : 'Não foi possível carregar os relatórios.'); setLoading(false); });
   }, []);
 
   const stats = useMemo(() => (rows ? summarizeReport(rows, period) : null), [rows, period]);
+  const closuresInPeriod = useMemo(() => {
+    if (!closures) return null;
+    const start = periodStart(period);
+    return start ? closures.filter(item => Date.parse(item.created_at) >= start.getTime()) : closures;
+  }, [closures, period]);
+  const closureStats = useMemo(() => closuresInPeriod ? summarizeClosures(closuresInPeriod) : null, [closuresInPeriod]);
   const periodLabel = REPORT_PERIODS.find(item => item.value === period)?.label ?? '';
 
   function exportCsv() {
@@ -85,6 +98,25 @@ export default function ReportsPage() {
           {stats.byChannel.length > 0 && <ul className="mt-4 space-y-1.5 text-[13px] text-slate-600">{stats.byChannel.map(item => <li key={item.channel} className="flex justify-between"><span>{item.label}</span><span className="font-semibold tabular-nums text-tendi-navy">{item.count}</span></li>)}</ul>}
         </Card>
       </div>
+      {closureStats && closuresInPeriod && <Card className="mt-6" title="Encerramentos classificados" description={`Atendimentos encerrados com motivo${scope}, pela equipe e pelo agente de IA`} icon={ClipboardCheck} tone="teal">
+        {closureStats.total === 0 ? <p className="text-sm text-slate-500">Nenhum encerramento classificado neste período.</p> : <div className="grid gap-5 lg:grid-cols-3">
+          <div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="td-subtle p-4"><p className="td-eyebrow">Encerrados</p><p className="mt-2 text-[28px] font-semibold leading-none tabular-nums text-tendi-teal">{closureStats.total}</p></div>
+              <div className="td-subtle p-4"><p className="td-eyebrow">Nota média</p><p className="mt-2 flex items-center gap-1.5 text-[28px] font-semibold leading-none tabular-nums text-tendi-navy">{closureStats.averageRating ?? '—'}{closureStats.averageRating !== null && <Star size={18} className="fill-amber-400 text-amber-400" />}</p><p className="mt-1 text-[11px] text-slate-400">{closureStats.rated} com nota</p></div>
+            </div>
+            <ul className="mt-4 space-y-1.5 text-[13px] text-slate-600">{CLOSURE_REASONS.map(reason => <li key={reason} className="flex justify-between"><span>{CLOSURE_REASON_LABEL[reason]}</span><span className="font-semibold tabular-nums text-tendi-navy">{closureStats.byReason[reason]}</span></li>)}</ul>
+          </div>
+          <div>
+            <p className="td-eyebrow mb-2">Quem encerrou</p>
+            <ul className="space-y-1.5 text-[13px] text-slate-600">{closureStats.byPerson.map(person => <li key={(person.ai ? 'ai:' : 'user:') + person.name} className="flex items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-1.5">{person.ai ? <Bot size={14} className="shrink-0 text-tendi-magenta" /> : <Users size={14} className="shrink-0 text-tendi-indigo" />}<span className="truncate">{person.name}</span>{person.ai && <span className="td-badge td-badge-magenta">IA</span>}</span><span className="font-semibold tabular-nums text-tendi-navy">{person.count}</span></li>)}</ul>
+          </div>
+          <div>
+            <p className="td-eyebrow mb-2">Últimos encerramentos</p>
+            <ul className="space-y-2 text-[13px]">{closuresInPeriod.slice(0, 6).map(item => <li key={item.id} className="rounded-xl bg-tendi-haze/60 px-3 py-2"><p className="font-semibold text-slate-700">{isClosureReason(item.reason) ? CLOSURE_REASON_LABEL[item.reason] : 'Outro'}{item.rating ? ` · ${item.rating}/5` : ''}</p><p className="text-[12px] text-slate-500">{item.closed_by_name}{item.closed_by_type === 'ai' ? ' (IA)' : ''} · {new Date(item.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</p>{item.comment && <p className="mt-0.5 line-clamp-2 text-[12px] text-slate-500">&ldquo;{item.comment}&rdquo;</p>}</li>)}</ul>
+          </div>
+        </div>}
+      </Card>}
       <div className="mt-6 flex items-start gap-3 rounded-2xl border border-tendi-line/80 bg-white p-4 text-[12.5px] leading-5 text-slate-500">
         <Info size={16} className="mt-0.5 shrink-0 text-tendi-indigo" />
         <p><b className="text-slate-700">Como contamos.</b> Contatos são todas as pessoas cadastradas, inclusive quem ainda não conversou. Conversas são os atendimentos do Inbox, abertos e encerrados, de todos os canais (uma mesma pessoa pode ter mais de uma conversa). Oportunidades são os cards do funil do CRM. Por isso os três números não precisam ser iguais entre si, mas cada um bate com a tela de origem.</p>
