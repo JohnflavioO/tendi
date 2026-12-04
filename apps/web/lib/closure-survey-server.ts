@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   CLOSURE_NOTICE_TEXT, CLOSURE_SURVEY_BUTTON, CLOSURE_SURVEY_FALLBACK_TEXT, CLOSURE_SURVEY_OPTIONS, CLOSURE_SURVEY_TEXT,
-  CLOSURE_THANKS_TEXT, SURVEY_COOLDOWN_MS, SURVEY_WINDOW_MS, customerRatingText,
+  CLOSURE_SURVEY_WEBCHAT_BODY, CLOSURE_THANKS_TEXT, SURVEY_COOLDOWN_MS, SURVEY_WINDOW_MS, customerRatingText,
 } from './closure';
 
 /**
@@ -20,7 +20,7 @@ export type SurveySendFn = (path: string, body: Json) => Promise<unknown>;
 export type SurveyMetaSendFn = (input: { channel: 'instagram' | 'messenger'; connectionId: string; accountId: string; recipientId: string; text: string; quickReplies?: string[] }) => Promise<unknown>;
 export type SurveyDeps = { send?: SurveySendFn; sendMeta?: SurveyMetaSendFn; now?: () => Date };
 
-export const SURVEY_CHANNELS = ['whatsapp', 'instagram', 'messenger'] as const;
+export const SURVEY_CHANNELS = ['whatsapp', 'instagram', 'messenger', 'webchat'] as const;
 const senderFor = (kind: SurveyKind) => ({ type: 'system', name: kind === 'closure_notice' ? 'Encerramento' : 'Pesquisa de satisfação' });
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 300);
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
@@ -29,7 +29,8 @@ type ConversationRow = { id: string; organization_id: string; contact_id: string
 type SurveyKind = 'closure_notice' | 'closure_survey' | 'closure_survey_thanks';
 type Target =
   | { channel: 'whatsapp'; send: SurveySendFn; sessionId: string; phone: string }
-  | { channel: 'instagram' | 'messenger'; sendMeta: SurveyMetaSendFn; connectionId: string; accountId: string; recipientId: string };
+  | { channel: 'instagram' | 'messenger'; sendMeta: SurveyMetaSendFn; connectionId: string; accountId: string; recipientId: string }
+  | { channel: 'webchat' };
 
 async function loadConversation(db: Db, conversationId: string): Promise<ConversationRow | null> {
   const found = await db.from('conversations').select('id,organization_id,contact_id,channel,status,contacts(phone_e164,external_id)').eq('id', conversationId).maybeSingle();
@@ -39,6 +40,8 @@ async function loadConversation(db: Db, conversationId: string): Promise<Convers
 /** Para onde mandar: a sessão do WhatsApp ou a conta da Meta da empresa, e o cliente. Null quando não dá. */
 async function resolveTarget(db: Db, conversation: ConversationRow, deps: SurveyDeps): Promise<Target | { reason: string }> {
   if (!(SURVEY_CHANNELS as readonly string[]).includes(conversation.channel)) return { reason: 'channel_without_survey' };
+  // Chat do site: sem provedor externo, a mensagem só precisa ficar na conversa — o widget lê por polling.
+  if (conversation.channel === 'webchat') return { channel: 'webchat' };
   const contact = (Array.isArray(conversation.contacts) ? conversation.contacts[0] : conversation.contacts) as { phone_e164?: string | null; external_id?: string | null } | null;
   if (conversation.channel === 'whatsapp') {
     const phone = text(contact?.phone_e164).replace(/\D/g, '');
@@ -64,17 +67,23 @@ async function resolveTarget(db: Db, conversation: ConversationRow, deps: Survey
 async function deliverSurveyMessage(db: Db, conversation: ConversationRow, target: Target, input: { body: string; kind: SurveyKind; closureId: string; options?: boolean }, deps: SurveyDeps): Promise<{ ok: boolean; reason?: string }> {
   const now = deps.now ?? (() => new Date());
   const titles = CLOSURE_SURVEY_OPTIONS.map(option => option.title);
+  const isWebchat = target.channel === 'webchat';
+  // Chat do site: a lista numerada no corpo vira botões no widget (ver CLOSURE_SURVEY_WEBCHAT_BODY);
+  // sem o objeto "interactive" dos outros canais, que o widget não entende.
+  const body = input.options && isWebchat ? CLOSURE_SURVEY_WEBCHAT_BODY : input.body;
   const payload: Json = {
     source: 'closure', kind: input.kind, closure_id: input.closureId, sender: senderFor(input.kind),
-    ...(input.options ? { interactive: { type: target.channel === 'whatsapp' ? 'list' : 'quick_replies', buttons: CLOSURE_SURVEY_OPTIONS.map(option => ({ id: option.id, title: option.title })) } } : {}),
+    ...(input.options && !isWebchat ? { interactive: { type: target.channel === 'whatsapp' ? 'list' : 'quick_replies', buttons: CLOSURE_SURVEY_OPTIONS.map(option => ({ id: option.id, title: option.title })) } } : {}),
   };
   const inserted = await db.from('messages').insert({
     organization_id: conversation.organization_id, conversation_id: conversation.id, direction: 'outbound',
-    message_type: input.options ? 'interactive' : 'text', body: input.body, delivery_status: 'queued',
+    message_type: input.options && !isWebchat ? 'interactive' : 'text', body, delivery_status: isWebchat ? 'sent' : 'queued',
     provider: target.channel === 'whatsapp' ? 'd-api' : target.channel, sent_at: now().toISOString(), payload,
   }).select('id').single();
   if (inserted.error || !inserted.data) return { ok: false, reason: 'message_insert_failed' };
   const rowId = (inserted.data as { id: string }).id;
+  // Chat do site: não há provedor externo pra chamar, quem lê é o navegador do visitante por polling.
+  if (isWebchat) return { ok: true };
   try {
     if (target.channel === 'whatsapp') {
       if (input.options) {

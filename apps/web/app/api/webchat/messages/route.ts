@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { WEBCHAT_CORS_HEADERS, checkWebchatMessage } from '@/lib/webchat';
 import { endWebchat, loadWebchatSession, loadWebchatState, listWebchatMessagesSince, postWebchatMessage, requestWebchatHuman } from '@/lib/webchat-server';
+import { sendClosureSurvey, sendSurveyThanks } from '@/lib/closure-survey-server';
 import { runAiAutoReply } from '@/lib/ai-reply';
 import { generateReply } from '@/lib/ai-llm';
 import { resolveProviderKey } from '@/lib/ai-keys';
@@ -74,6 +75,10 @@ export async function POST(request: Request) {
     if (!actionSession) return json({ error: 'Sessão inválida ou vencida.' }, 401);
     const done = input.action === 'handoff' ? await requestWebchatHuman(admin, actionSession) : await endWebchat(admin, actionSession);
     if (!done.ok) return json({ error: done.error }, done.status);
+    if (done.closureId) {
+      const { waitUntil } = await import('@vercel/functions');
+      waitUntil(sendClosureSurvey(admin, done.closureId, {}));
+    }
     return json({ success: true, state: input.action === 'end' ? null : await loadWebchatState(admin, actionSession).catch(() => null) });
   }
 
@@ -86,7 +91,10 @@ export async function POST(request: Request) {
   const result = await postWebchatMessage(admin, session, checked.text);
   if (!result.ok) return json({ error: result.error }, result.status);
 
-  if (result.aiMode === 'on') {
+  if (result.surveyReply) {
+    const { waitUntil } = await import('@vercel/functions');
+    waitUntil(sendSurveyThanks(admin, result.surveyReply, {}));
+  } else if (result.aiMode === 'on') {
     const { waitUntil } = await import('@vercel/functions');
     waitUntil(replyWithAi(admin, { organizationId: session.organizationId, conversationId: session.conversationId, messageId: result.messageId }));
   }

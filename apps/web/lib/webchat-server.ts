@@ -6,6 +6,8 @@ import { WEBCHAT_SESSION_DAYS } from './webchat';
 import { canRequestHuman, normalizeWebchatSettings, webchatState, type VisitorIdentity, type WebchatSettings, type WebchatState } from './webchat-config';
 import { ensureLeadForContact } from './crm-lead';
 import { describeBusinessHours, isWithinBusinessHours, normalizeBusinessHours } from './ai-agent';
+import { closureHistoryText, parseSurveyRating } from './closure';
+import { findPendingSurvey, recordCustomerRating, type PendingSurvey } from './closure-survey-server';
 
 /**
  * Webchat no servidor: o visitante nunca fala direto com o Supabase, só com as rotas
@@ -138,7 +140,9 @@ async function recentInboundCount(admin: Db, conversationId: string): Promise<nu
   return count ?? 0;
 }
 
-export type PostWebchatMessageResult = { ok: true; messageId: string; aiMode: string } | { ok: false; status: number; error: string };
+export type PostWebchatMessageResult =
+  | { ok: true; messageId: string; aiMode: string; surveyReply?: PendingSurvey }
+  | { ok: false; status: number; error: string };
 
 /** Grava a mensagem do visitante e devolve se a conversa está com a IA ligada (para o chamador disparar a resposta). */
 export async function postWebchatMessage(admin: Db, session: WebchatSession, text: string): Promise<PostWebchatMessageResult> {
@@ -146,6 +150,11 @@ export async function postWebchatMessage(admin: Db, session: WebchatSession, tex
     return { ok: false, status: 429, error: 'Muitas mensagens em pouco tempo. Aguarde um instante.' };
   }
   const nowIso = new Date().toISOString();
+  // Nota do pedido de satisfação (1 a 5), tocada nos botões do encerramento: a mensagem fica salva
+  // normalmente (aparece no histórico da conversa encerrada), sem reabrir o atendimento nem chamar a IA.
+  const rating = parseSurveyRating(text);
+  const pendingSurvey = rating ? await findPendingSurvey(admin, { organizationId: session.organizationId, contactId: session.contactId, channel: 'webchat' }) : null;
+
   const inserted = await admin.from('messages').insert({
     organization_id: session.organizationId,
     conversation_id: session.conversationId,
@@ -158,12 +167,18 @@ export async function postWebchatMessage(admin: Db, session: WebchatSession, tex
     payload: { source: 'webchat' },
   }).select('id').single();
   if (inserted.error || !inserted.data) return { ok: false, status: 500, error: 'Não foi possível enviar a mensagem.' };
+  const messageId = (inserted.data as { id: string }).id;
+
+  if (pendingSurvey && rating) {
+    await recordCustomerRating(admin, { organizationId: session.organizationId, closureId: pendingSurvey.closureId, conversationId: pendingSurvey.conversationId, rating });
+    return { ok: true, messageId, aiMode: session.aiMode, surveyReply: pendingSurvey };
+  }
 
   await admin.from('conversations').update({ last_message_at: nowIso, unread_count: 1 }).eq('id', session.conversationId);
   await admin.from('webchat_sessions').update({ last_seen_at: nowIso }).eq('conversation_id', session.conversationId);
   await admin.from('contacts').update({ last_interaction_at: nowIso }).eq('id', session.contactId);
 
-  return { ok: true, messageId: (inserted.data as { id: string }).id, aiMode: session.aiMode };
+  return { ok: true, messageId, aiMode: session.aiMode };
 }
 
 export type WebchatMessageView = { id: string; direction: string; body: string | null; createdAt: string; status: string; mediaUrl: string | null; filename: string | null; senderName?: string | null };
@@ -238,7 +253,7 @@ async function internalNote(admin: Db, session: WebchatSession, body: string) {
   });
 }
 
-export type WebchatActionResult = { ok: true } | { ok: false; status: number; error: string };
+export type WebchatActionResult = { ok: true; closureId?: string } | { ok: false; status: number; error: string };
 
 /** Botão "Falar com atendente": tira a IA da conversa e coloca na fila da equipe. */
 export async function requestWebchatHuman(admin: Db, session: WebchatSession): Promise<WebchatActionResult> {
@@ -254,14 +269,36 @@ export async function requestWebchatHuman(admin: Db, session: WebchatSession): P
   return { ok: true };
 }
 
-/** Botão "Encerrar atendimento": fecha a conversa e invalida a sessão (a próxima mensagem abre outra). */
+/**
+ * Botão "Encerrar atendimento": fecha a conversa. A sessão continua valendo (pelo prazo normal,
+ * `WEBCHAT_SESSION_DAYS`) para o visitante poder receber o aviso de encerramento e, se a empresa
+ * tiver ligado o encerramento com classificação, o pedido de nota — "iniciar nova conversa" é quem
+ * descarta a sessão (ver restart() no widget), não o próprio encerramento.
+ */
 export async function endWebchat(admin: Db, session: WebchatSession): Promise<WebchatActionResult> {
   const settings = await loadWebchatSettings(admin, session.organizationId);
   if (!settings.endButton.enabled) return { ok: false, status: 403, error: 'Opção indisponível.' };
   const nowIso = new Date().toISOString();
   const update = await admin.from('conversations').update({ status: 'closed', closed_at: nowIso, unread_count: 0 }).eq('id', session.conversationId);
   if (update.error) return { ok: false, status: 500, error: 'Não foi possível encerrar o atendimento.' };
+
+  const { data: org } = await admin.from('organizations').select('closure_classification_enabled').eq('id', session.organizationId).maybeSingle();
+  if ((org as { closure_classification_enabled?: boolean } | null)?.closure_classification_enabled) {
+    const closedByName = 'Visitante';
+    const closure = await admin.from('conversation_closures').insert({
+      organization_id: session.organizationId, conversation_id: session.conversationId, reason: 'resolved',
+      closed_by_type: 'visitor', closed_by: null, closed_by_name: closedByName, created_at: nowIso,
+    }).select('id').single();
+    if (!closure.error && closure.data) {
+      const closureId = (closure.data as { id: string }).id;
+      await admin.from('messages').insert({
+        organization_id: session.organizationId, conversation_id: session.conversationId, direction: 'internal', message_type: 'system',
+        body: closureHistoryText({ closedByName, reason: 'resolved' }), delivery_status: 'sent', sender_id: null,
+        payload: { source: 'closure', kind: 'closure', closure_id: closureId, reason: 'resolved', rating: null, comment: null, closed_by_type: 'visitor', closed_by_name: closedByName },
+      });
+      return { ok: true, closureId };
+    }
+  }
   await internalNote(admin, session, 'O visitante encerrou o atendimento pelo chat do site.');
-  await admin.from('webchat_sessions').update({ expires_at: nowIso }).eq('conversation_id', session.conversationId);
   return { ok: true };
 }

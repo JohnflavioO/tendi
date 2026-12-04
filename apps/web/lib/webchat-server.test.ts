@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { hashWebchatToken, listWebchatMessagesSince, loadWebchatSession, newWebchatToken, postWebchatMessage, startWebchatSession } from './webchat-server';
+import { endWebchat, hashWebchatToken, listWebchatMessagesSince, loadWebchatSession, newWebchatToken, postWebchatMessage, startWebchatSession } from './webchat-server';
 
 type Row = Record<string, any>;
 class FakeDb {
-  t: Record<string, Row[]> = { contacts: [], conversations: [], webchat_sessions: [], messages: [], ai_agents: [] };
+  t: Record<string, Row[]> = { contacts: [], conversations: [], webchat_sessions: [], messages: [], ai_agents: [], organizations: [], conversation_closures: [], webchat_widgets: [] };
   n = 0;
   storage = { from: () => ({ createSignedUrl: async (path: string) => ({ data: { signedUrl: `https://signed.example/${path}` }, error: null }) }) };
   from(table: string) { return new Query(this, table); }
@@ -22,8 +22,10 @@ class Query {
   update(patch: Row) { this.mode = 'update'; this.payload = patch; return this; }
   eq(column: string, value: any) { this.preds.push(row => row[column] === value); return this; }
   neq(column: string, value: any) { this.preds.push(row => row[column] !== value); return this; }
+  in(column: string, values: any[]) { this.preds.push(row => values.includes(row[column])); return this; }
+  is(column: string, value: any) { this.preds.push(row => (value === null ? row[column] == null : row[column] === value)); return this; }
   gt(column: string, value: any) { this.preds.push(row => row[column] > value); return this; }
-  gte(column: string, value: any) { this.preds.push(row => row[column] >= value); return this; }
+  gte(column: string, value: any) { this.preds.push(row => row[column] != null && row[column] >= value); return this; }
   order(column: string, opts?: { ascending?: boolean }) { this.sort = column; this.asc = opts?.ascending !== false; return this; }
   limit(count: number) { this.max = count; return this; }
   private run(): { data: any; error: any; count?: number } {
@@ -107,6 +109,57 @@ describe('postWebchatMessage', () => {
     for (let i = 0; i < 20; i += 1) db.t.messages.push({ conversation_id: 'conv-1', direction: 'inbound', created_at: new Date().toISOString() });
     const result = await postWebchatMessage(db as any, session, 'Mais uma');
     expect(result).toEqual({ ok: false, status: 429, error: 'Muitas mensagens em pouco tempo. Aguarde um instante.' });
+  });
+
+  it('nota da pesquisa (1 a 5) pra uma pesquisa pendente: grava a nota e não reabre a conversa', async () => {
+    const db = seed();
+    const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    db.t.conversations.push({ id: 'conv-1', organization_id: 'org-1', contact_id: 'contact-1', channel: 'webchat', status: 'closed', closed_at: since, unread_count: 0, last_message_at: since });
+    db.t.contacts.push({ id: 'contact-1', last_interaction_at: since });
+    db.t.conversation_closures.push({ id: 'cl-1', conversation_id: 'conv-1', survey_sent_at: since, customer_rating: null });
+    const result = await postWebchatMessage(db as any, session, '4 - Bom');
+    expect(result).toMatchObject({ ok: true, surveyReply: { closureId: 'cl-1', conversationId: 'conv-1' } });
+    expect(db.t.conversation_closures[0]).toMatchObject({ customer_rating: 4 });
+    expect(db.t.messages.find(m => m.body === '4 - Bom')).toMatchObject({ direction: 'inbound' });
+    // Não bate "aconteceu algo novo" na conversa encerrada: fica como estava.
+    expect(db.t.conversations[0]!.unread_count).toBe(0);
+    expect(db.t.conversations[0]!.last_message_at).toBe(since);
+  });
+
+  it('número sem pesquisa pendente é mensagem normal, mesmo parecendo nota', async () => {
+    const db = seed();
+    db.t.conversations.push({ id: 'conv-1' });
+    db.t.contacts.push({ id: 'contact-1' });
+    const result = await postWebchatMessage(db as any, session, '4');
+    expect(result).toMatchObject({ ok: true });
+    expect((result as { surveyReply?: unknown }).surveyReply).toBeUndefined();
+    expect(db.t.conversations[0]!.unread_count).toBe(1);
+  });
+});
+
+describe('endWebchat', () => {
+  const session = { organizationId: 'org-1', contactId: 'contact-1', conversationId: 'conv-1', aiMode: 'off' };
+
+  it('encerramento com classificação desligado: fecha a conversa, sem encerramento registrado', async () => {
+    const db = seed();
+    db.t.conversations.push({ id: 'conv-1', status: 'open' });
+    db.t.organizations.push({ id: 'org-1', closure_classification_enabled: false });
+    const result = await endWebchat(db as any, session);
+    expect(result).toEqual({ ok: true });
+    expect(db.t.conversations[0]).toMatchObject({ status: 'closed' });
+    expect(db.t.conversation_closures).toHaveLength(0);
+    expect(db.t.messages.some(m => m.payload?.event === 'visitor_action')).toBe(true);
+  });
+
+  it('encerramento com classificação ligado: registra o encerramento do visitante e devolve o id', async () => {
+    const db = seed();
+    db.t.conversations.push({ id: 'conv-1', status: 'open' });
+    db.t.organizations.push({ id: 'org-1', closure_classification_enabled: true });
+    const result = await endWebchat(db as any, session);
+    expect(result.ok).toBe(true);
+    expect((result as { closureId?: string }).closureId).toBeDefined();
+    expect(db.t.conversation_closures[0]).toMatchObject({ organization_id: 'org-1', conversation_id: 'conv-1', reason: 'resolved', closed_by_type: 'visitor', closed_by: null });
+    expect(db.t.messages.find(m => m.payload?.kind === 'closure')).toMatchObject({ direction: 'internal', message_type: 'system' });
   });
 });
 

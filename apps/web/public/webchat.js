@@ -355,16 +355,20 @@
 
   function endChat() {
     state.confirmEnd = false;
+    // Mantém a sessão: o servidor ainda pode mandar o aviso de encerramento e o pedido de nota
+    // (se a empresa tiver ligado), e o visitante precisa continuar recebendo por polling. Só
+    // "Iniciar nova conversa" descarta a sessão de fato (ver restart()).
     action('end').then(function () {
       state.ended = true;
-      state.token = null; state.after = null; state.typingSince = 0; state.chat = null;
-      writeStore(storageKey, '');
+      state.typingSince = 0; state.chat = null;
       render();
     }).catch(function (error) { showError(error.message); renderChrome(); });
   }
 
   function restart() {
     state.ended = false; state.messages = []; state.chat = null; state.after = null;
+    state.token = null;
+    writeStore(storageKey, '');
     render();
     if (window.matchMedia('(pointer:fine)').matches) input.focus();
   }
@@ -396,14 +400,18 @@
     state.lastPoll = Date.now();
     var query = '?token=' + encodeURIComponent(state.token) + (state.after ? '&after=' + encodeURIComponent(state.after) : '');
     api('/api/webchat/messages' + query).then(function (data) {
+      var endedBefore = state.ended;
       if (data.state) {
         var before = JSON.stringify(state.chat);
         state.chat = data.state;
+        // Fechado pela equipe (não pelo próprio botão "Encerrar" do visitante): mostra o mesmo
+        // aviso de encerramento, pra sempre ter a chance de pedir a nota também nesse caso.
+        if (data.state.mode === 'closed') state.ended = true;
         if (data.state.mode !== 'ai') state.typingSince = 0;
         if (before !== JSON.stringify(state.chat)) renderChrome();
       }
       var incoming = (data.messages || []).filter(function (m) { return !state.messages.some(function (x) { return x.id === m.id; }); });
-      if (!incoming.length) { updateTyping(); return; }
+      if (!incoming.length) { if (state.ended && !endedBefore) render(); else updateTyping(); return; }
       state.messages = state.messages.concat(incoming);
       state.after = incoming[incoming.length - 1].createdAt;
       var replies = incoming.filter(function (m) { return m.direction !== 'inbound'; });

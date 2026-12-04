@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { parseSurveyRating } from './closure';
 import { findPendingSurvey, recordCustomerRating, sendClosureSurvey, sendSurveyThanks } from './closure-survey-server';
-import { CLOSURE_NOTICE_TEXT, CLOSURE_SURVEY_BUTTON, CLOSURE_SURVEY_FALLBACK_TEXT, CLOSURE_SURVEY_OPTIONS, CLOSURE_SURVEY_TEXT, CLOSURE_THANKS_TEXT } from './closure';
+import {
+  CLOSURE_NOTICE_TEXT, CLOSURE_SURVEY_BUTTON, CLOSURE_SURVEY_FALLBACK_TEXT, CLOSURE_SURVEY_OPTIONS, CLOSURE_SURVEY_TEXT,
+  CLOSURE_SURVEY_WEBCHAT_BODY, CLOSURE_THANKS_TEXT,
+} from './closure';
 
 // Banco em memória com só o que a pesquisa de satisfação usa do Supabase.
 type Row = Record<string, any>;
@@ -115,11 +118,20 @@ describe('sendClosureSurvey', () => {
     expect(await sendClosureSurvey(db as any, 'cl2', deps)).toEqual({ ok: true });
   });
 
-  it('chat do site fica sem aviso e sem pesquisa', async () => {
-    const { db, send, deps } = setup('webchat');
-    expect(await sendClosureSurvey(db as any, 'cl1', deps)).toEqual({ ok: false, reason: 'channel_without_survey' });
+  it('chat do site: aviso e pedido de nota ficam só na própria conversa, sem provedor externo', async () => {
+    const { db, send, sendMeta, deps } = setup('webchat');
+    expect(await sendClosureSurvey(db as any, 'cl1', deps)).toEqual({ ok: true });
     expect(send).not.toHaveBeenCalled();
-    expect(db.t.conversation_closures[0]!.survey_sent_at).toBeNull();
+    expect(sendMeta).not.toHaveBeenCalled();
+    expect(db.t.conversation_closures[0]!.survey_sent_at).toBe(NOW.toISOString());
+    expect(db.t.messages).toEqual([
+      expect.objectContaining({ direction: 'outbound', message_type: 'text', delivery_status: 'sent', provider: 'webchat', body: CLOSURE_NOTICE_TEXT, payload: expect.objectContaining({ kind: 'closure_notice' }) }),
+      expect.objectContaining({ direction: 'outbound', message_type: 'text', delivery_status: 'sent', provider: 'webchat', body: CLOSURE_SURVEY_WEBCHAT_BODY, payload: expect.objectContaining({ kind: 'closure_survey', closure_id: 'cl1' }) }),
+    ]);
+    // Sem o objeto "interactive": o widget usa a lista numerada no corpo pra desenhar os botões.
+    expect(db.t.messages[1]!.payload.interactive).toBeUndefined();
+    expect(CLOSURE_SURVEY_WEBCHAT_BODY).toContain('1. 1 - Péssimo');
+    expect(CLOSURE_SURVEY_WEBCHAT_BODY).toContain('5. 5 - Ótimo');
   });
 
   it('envio que falha libera a pesquisa e marca a mensagem como falha', async () => {
