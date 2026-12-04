@@ -20,7 +20,7 @@ import { canAccess } from '@/lib/team';
 import { FOLLOW_UP_DAYS, aiDaySummary, daysSince, formatWaiting, isOpenStage, isStalled, waitingSince, type ThreadMessage } from '@/lib/meu-dia';
 
 type Waiting = { id: string; channel: string; name: string; since: string };
-type Deal = { id: string; title: string; amount: number; contactId: string; contactName: string; stage: string; updatedAt: string };
+type Deal = { id: string; title: string; amount: number; contactId: string; contactName: string; contactPhone: string | null; stage: string; updatedAt: string };
 type Day = {
   waiting: Waiting[];
   appointments: Appointment[];
@@ -62,7 +62,7 @@ export default function HomePage() {
         .order('created_at', { referencedTable: 'messages', ascending: false }).limit(15, { referencedTable: 'messages' }),
       supabase.from('appointments').select(APPOINTMENT_COLUMNS).eq('organization_id', org.id)
         .gte('starts_at', today.from.toISOString()).lt('starts_at', today.to.toISOString()).neq('status', 'cancelled').order('starts_at'),
-      supabase.from('opportunities').select('id,title,amount,contact_id,updated_at,contacts(full_name),crm_stages(name,final_type)').eq('organization_id', org.id),
+      supabase.from('opportunities').select('id,title,amount,contact_id,updated_at,contacts(full_name,phone_e164),crm_stages(name,final_type)').eq('organization_id', org.id),
       supabase.from('ai_agents').select('name').eq('organization_id', org.id).maybeSingle(),
       withAi
         ? supabase.from('ai_usage_events').select('conversation_id,outcome').eq('organization_id', org.id).in('outcome', ['replied', 'handoff'])
@@ -78,7 +78,7 @@ export default function HomePage() {
       .map(row => {
         const contact = one(row.contacts as { full_name: string | null; phone_e164: string | null } | null);
         const since = waitingSince(row.last);
-        return since ? { id: row.id, channel: row.channel, name: contact?.full_name || contact?.phone_e164 || 'Cliente sem nome', since } : null;
+        return since ? { id: row.id, channel: row.channel, name: contact?.full_name?.trim() || contact?.phone_e164 || `${channelLabel(row.channel)} · contato sem número cadastrado`, since } : null;
       })
       .filter((row): row is Waiting => Boolean(row))
       .sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
@@ -91,7 +91,8 @@ export default function HomePage() {
       .filter(({ row }) => isStalled(row.updated_at, now))
       .map(({ row, stage }) => ({
         id: row.id, title: row.title, amount: Number(row.amount || 0), contactId: row.contact_id,
-        contactName: one(row.contacts as { full_name: string | null } | null)?.full_name || 'Contato sem nome',
+        contactName: one(row.contacts as { full_name: string | null } | null)?.full_name?.trim() || one(row.contacts as { phone_e164: string | null } | null)?.phone_e164 || 'Contato sem nome',
+        contactPhone: one(row.contacts as { phone_e164: string | null } | null)?.phone_e164 ?? null,
         stage: stage?.name ?? 'Sem etapa', updatedAt: row.updated_at,
       }))
       .sort((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt));
@@ -217,9 +218,9 @@ export default function HomePage() {
             {data.stalled.slice(0, SHOW).map(item => <Row key={item.id}
               lead={<span className="td-icon td-icon-magenta size-10"><Target size={18} /></span>}
               typeIcon={TrendingUp}
-              title={<>{item.contactName}<span className="font-normal text-slate-600"> · {item.title}</span></>}
-              detail={<><strong className="font-semibold text-tendi-navy">{formatBRL(item.amount)}</strong> · {item.stage} · parada há <strong className="font-semibold text-amber-700">{daysSince(item.updatedAt)} dias</strong></>}
-              action={<Link href={link(`/inbox?contact=${item.contactId}`)} className={`${bigButton} td-btn-primary`}><MessageCircle size={17} />Mandar mensagem</Link>}
+              title={item.title.trim().toLocaleLowerCase('pt-BR') === item.contactName.trim().toLocaleLowerCase('pt-BR') ? item.contactName : <>{item.contactName}<span className="font-normal text-slate-600"> · {item.title}</span></>}
+              detail={<>{item.contactPhone && <>{item.contactPhone} · </>}<strong className="font-semibold text-tendi-navy">{formatBRL(item.amount)}</strong> · {item.stage} · parada há <strong className="font-semibold text-amber-700">{daysSince(item.updatedAt)} dias</strong></>}
+              action={<Link href={link(`/inbox?contact=${item.contactId}`)} className={`${bigButton} td-btn-primary`}><MessageCircle size={17} />Abrir conversa</Link>}
             />)}
           </Section>
 
