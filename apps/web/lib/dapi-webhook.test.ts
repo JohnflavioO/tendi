@@ -5,13 +5,13 @@ import { ensureConversation, jidToPhone, mapMessageType, parseTimestamp, process
 type Row = Record<string, any>;
 const UNIQUE: Record<string, string[]> = { contacts: ['organization_id', 'phone_e164'], messages: ['provider', 'provider_message_id'] };
 class FakeDb {
-  t: Record<string, Row[]> = { channel_connections: [], contacts: [], conversations: [], messages: [], crm_pipelines: [], crm_stages: [], opportunities: [], ai_agents: [] };
+  t: Record<string, Row[]> = { channel_connections: [], contacts: [], conversations: [], messages: [], crm_pipelines: [], crm_stages: [], opportunities: [], ai_agents: [], conversation_closures: [] };
   n = 0;
   failTables = new Set<string>();
   from(table: string) { return new Query(this, table); }
 }
 class Query {
-  mode = 'select'; filters: Array<['eq' | 'neq' | 'in', string, any]> = []; payload: any; opts: any = {};
+  mode = 'select'; filters: Array<['eq' | 'neq' | 'in' | 'is' | 'gte', string, any]> = []; payload: any; opts: any = {};
   orders: Array<[string, boolean]> = []; max = Infinity;
   constructor(private db: FakeDb, private table: string) {}
   select(_columns?: string) { return this; }
@@ -21,9 +21,11 @@ class Query {
   eq(c: string, v: any) { this.filters.push(['eq', c, v]); return this; }
   neq(c: string, v: any) { this.filters.push(['neq', c, v]); return this; }
   in(c: string, values: any[]) { this.filters.push(['in', c, values]); return this; }
+  is(c: string, v: any) { this.filters.push(['is', c, v]); return this; }
+  gte(c: string, v: any) { this.filters.push(['gte', c, v]); return this; }
   order(c: string, o?: { ascending?: boolean }) { this.orders.push([c, o?.ascending !== false]); return this; }
   limit(n: number) { this.max = n; return this; }
-  private match(r: Row) { return this.filters.every(([op, c, v]) => op === 'eq' ? r[c] === v : op === 'neq' ? r[c] !== v : v.includes(r[c])); }
+  private match(r: Row) { return this.filters.every(([op, c, v]) => op === 'eq' ? r[c] === v : op === 'neq' ? r[c] !== v : op === 'is' ? (v === null ? r[c] == null : r[c] === v) : op === 'gte' ? r[c] != null && r[c] >= v : v.includes(r[c])); }
   private duplicate(r: Row) { const keys = UNIQUE[this.table]; return keys ? this.db.t[this.table].find(x => keys.every(k => x[k] === r[k])) : undefined; }
   private run(): { data: any; error: any } {
     if (this.db.failTables.has(this.table)) return { data: null, error: { message: `falha em ${this.table}` } };
@@ -35,7 +37,7 @@ class Query {
       }
       return { data: out.slice(0, this.max), error: null };
     }
-    if (this.mode === 'update') { rows.filter(r => this.match(r)).forEach(r => Object.assign(r, this.payload)); return { data: null, error: null }; }
+    if (this.mode === 'update') { const hit = rows.filter(r => this.match(r)); hit.forEach(r => Object.assign(r, this.payload)); return { data: hit, error: null }; }
     const row = { id: `${this.table}-${++this.db.n}`, created_at: new Date(2026, 10, 10, 12, 0, this.db.n).toISOString(), ...(this.table === 'conversations' ? { unread_count: 0 } : {}), ...this.payload };
     if (this.duplicate(row)) {
       if (this.mode === 'upsert' && this.opts?.ignoreDuplicates) return { data: [], error: null };
@@ -178,6 +180,23 @@ describe('CRM: lead automático para número novo', () => {
     expect(broken.db.t.messages).toHaveLength(1);
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
+  });
+});
+
+describe('nota da pesquisa de satisfação', () => {
+  it('a opção tocada na lista ("5 - Ótimo") vira a nota, sem reabrir a conversa encerrada', async () => {
+    const { db, run } = setup();
+    await run(envelope('messages.received', text('M1', 'Oi')));
+    const conversation = db.t.conversations[0]!;
+    Object.assign(conversation, { status: 'closed', closed_at: new Date().toISOString() });
+    db.t.conversation_closures.push({ id: 'cl1', organization_id: 'org1', conversation_id: conversation.id, survey_sent_at: new Date().toISOString(), customer_rating: null, closed_by_name: 'Ana' });
+    const answer = text('M2', '5 - Ótimo', { type: 'list_response', data: { selected_row_id: 'nota-5', selected_title: '5 - Ótimo' } });
+    const result = await run(envelope('messages.received', answer));
+    expect(result).toMatchObject({ handled: true, reason: 'survey_rating', surveyReply: { closureId: 'cl1', conversationId: conversation.id } });
+    expect(db.t.conversation_closures[0]).toMatchObject({ customer_rating: 5, closed_by_name: 'Ana' });
+    expect(db.t.conversations).toHaveLength(1);
+    expect(conversation.status).toBe('closed');
+    expect(db.t.messages.find(m => m.payload?.kind === 'closure_rating')).toMatchObject({ direction: 'internal', body: 'Cliente avaliou o atendimento: 5/5' });
   });
 });
 

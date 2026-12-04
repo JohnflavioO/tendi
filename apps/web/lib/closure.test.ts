@@ -56,6 +56,9 @@ describe('parseSurveyRating', () => {
     expect(parseSurveyRating('3/5')).toBe(3);
     expect(parseSurveyRating('2 estrelas')).toBe(2);
     expect(parseSurveyRating('5!')).toBe(5);
+    expect(parseSurveyRating('5 - Ótimo')).toBe(5);
+    expect(parseSurveyRating('1 - Péssimo')).toBe(1);
+    expect(parseSurveyRating('3 - Regular')).toBe(3);
     expect(parseSurveyRating('⭐⭐⭐⭐')).toBe(4);
     expect(parseSurveyRating('⭐️⭐️⭐️⭐️⭐️')).toBe(5);
   });

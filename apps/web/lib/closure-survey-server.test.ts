@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import { parseSurveyRating } from './closure';
 import { findPendingSurvey, recordCustomerRating, sendClosureSurvey, sendSurveyThanks } from './closure-survey-server';
-import { CLOSURE_SURVEY_TEXT, CLOSURE_THANKS_TEXT } from './closure';
+import { CLOSURE_NOTICE_TEXT, CLOSURE_SURVEY_BUTTON, CLOSURE_SURVEY_FALLBACK_TEXT, CLOSURE_SURVEY_OPTIONS, CLOSURE_SURVEY_TEXT, CLOSURE_THANKS_TEXT } from './closure';
 
 // Banco em memória com só o que a pesquisa de satisfação usa do Supabase.
 type Row = Record<string, any>;
@@ -46,30 +47,75 @@ function setup(channel: 'whatsapp' | 'instagram' | 'webchat' = 'whatsapp') {
   db.t.conversations.push({ id: 'c1', organization_id: 'org1', contact_id: 'k1', channel, status: 'closed', closed_at: '2026-12-01T14:00:00Z',
     contacts: { phone_e164: '+5585999990000', external_id: 'instagram:IGSID-9' } });
   db.t.conversation_closures.push({ id: 'cl1', organization_id: 'org1', conversation_id: 'c1', survey_sent_at: null, customer_rating: null });
-  const send = vi.fn(async () => ({ messageId: 'WA-9' }));
+  const send = vi.fn(async (_path: string, _body?: unknown) => ({ messageId: 'WA-9' }));
   const sendMeta = vi.fn(async () => ({ messageId: 'mid-9' }));
   return { db, send, sendMeta, deps: { send, sendMeta, now: () => NOW } };
 }
 
+const LIST_BODY = {
+  sessionId: 'sess-1', to: '5585999990000', description: CLOSURE_SURVEY_TEXT, buttonText: CLOSURE_SURVEY_BUTTON,
+  sections: [{ title: 'Nota do atendimento', rows: CLOSURE_SURVEY_OPTIONS.map(option => ({ rowId: option.id, title: option.title })) }],
+};
+
 describe('sendClosureSurvey', () => {
-  it('pergunta a nota pelo WhatsApp uma vez só e não reabre a conversa', async () => {
+  it('WhatsApp: primeiro o aviso de encerramento, depois, separado, o pedido de nota com a lista de 1 a 5', async () => {
     const { db, send, deps } = setup();
     expect(await sendClosureSurvey(db as any, 'cl1', deps)).toEqual({ ok: true });
     expect(await sendClosureSurvey(db as any, 'cl1', deps)).toEqual({ ok: false, reason: 'already_sent' });
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(send).toHaveBeenCalledWith('/messages/send/text', { sessionId: 'sess-1', to: '5585999990000', text: CLOSURE_SURVEY_TEXT });
+    expect(send.mock.calls).toEqual([
+      ['/messages/send/text', { sessionId: 'sess-1', to: '5585999990000', text: CLOSURE_NOTICE_TEXT }],
+      ['/interactive/send/list', LIST_BODY],
+    ]);
+    expect(CLOSURE_SURVEY_TEXT).not.toMatch(/só com o número/i);
     expect(db.t.conversation_closures[0]!.survey_sent_at).toBe(NOW.toISOString());
-    expect(db.t.messages).toEqual([expect.objectContaining({ direction: 'outbound', delivery_status: 'sent', body: CLOSURE_SURVEY_TEXT, payload: expect.objectContaining({ kind: 'closure_survey', closure_id: 'cl1' }) })]);
+    expect(db.t.messages).toEqual([
+      expect.objectContaining({ direction: 'outbound', message_type: 'text', delivery_status: 'sent', body: CLOSURE_NOTICE_TEXT, payload: expect.objectContaining({ kind: 'closure_notice' }) }),
+      expect.objectContaining({ direction: 'outbound', message_type: 'interactive', delivery_status: 'sent', body: CLOSURE_SURVEY_TEXT, payload: expect.objectContaining({ kind: 'closure_survey', closure_id: 'cl1', interactive: expect.objectContaining({ type: 'list' }) }) }),
+    ]);
+    expect(db.t.messages[1]!.payload.interactive.buttons.map((b: any) => b.title)).toEqual(['1 - Péssimo', '2 - Ruim', '3 - Regular', '4 - Bom', '5 - Ótimo']);
     expect(db.t.conversations[0]!.status).toBe('closed');
   });
 
-  it('Instagram vai pela Meta com o id do cliente', async () => {
-    const { db, sendMeta, deps } = setup('instagram');
+  it('WhatsApp sem lista (número oficial): o pedido vai como texto com as opções', async () => {
+    const { db, send, deps } = setup();
+    send.mockImplementation(async (path: string) => { if (path === '/interactive/send/list') throw new Error('D-API 404'); return { messageId: 'x' }; });
     expect(await sendClosureSurvey(db as any, 'cl1', deps)).toEqual({ ok: true });
-    expect(sendMeta).toHaveBeenCalledWith({ channel: 'instagram', connectionId: 'cc-ig', accountId: 'ig-acc', recipientId: 'IGSID-9', text: CLOSURE_SURVEY_TEXT });
+    expect(send).toHaveBeenLastCalledWith('/messages/send/text', { sessionId: 'sess-1', to: '5585999990000', text: CLOSURE_SURVEY_FALLBACK_TEXT });
+    expect(db.t.messages[1]).toMatchObject({ message_type: 'text', body: CLOSURE_SURVEY_FALLBACK_TEXT, delivery_status: 'sent', payload: expect.objectContaining({ buttons_fallback: true }) });
   });
 
-  it('chat do site fica sem pesquisa e a reserva é desfeita', async () => {
+  it('Instagram: aviso e pedido pela Meta, o pedido com respostas rápidas', async () => {
+    const { db, sendMeta, deps } = setup('instagram');
+    expect(await sendClosureSurvey(db as any, 'cl1', deps)).toEqual({ ok: true });
+    const base = { channel: 'instagram', connectionId: 'cc-ig', accountId: 'ig-acc', recipientId: 'IGSID-9' };
+    expect(sendMeta.mock.calls).toEqual([
+      [{ ...base, text: CLOSURE_NOTICE_TEXT }],
+      [{ ...base, text: CLOSURE_SURVEY_TEXT, quickReplies: CLOSURE_SURVEY_OPTIONS.map(option => option.title) }],
+    ]);
+  });
+
+  it('conversa reaberta (nova saudação): não manda nada', async () => {
+    const { db, send, deps } = setup();
+    db.t.conversations[0]!.status = 'open';
+    expect(await sendClosureSurvey(db as any, 'cl1', deps)).toEqual({ ok: false, reason: 'conversation_not_closed' });
+    expect(send).not.toHaveBeenCalled();
+    expect(db.t.conversation_closures[0]!.survey_sent_at).toBeNull();
+  });
+
+  it('quem já avaliou nos últimos 30 dias recebe só o aviso, sem novo pedido de nota', async () => {
+    const { db, send, deps } = setup();
+    db.t.conversations.push({ id: 'c0', organization_id: 'org1', contact_id: 'k1', channel: 'whatsapp', status: 'closed', closed_at: '2026-11-20T10:00:00Z' });
+    db.t.conversation_closures.push({ id: 'cl0', organization_id: 'org1', conversation_id: 'c0', survey_sent_at: '2026-11-20T10:00:00Z', customer_rating: 5, customer_rated_at: '2026-11-20T10:05:00Z' });
+    expect(await sendClosureSurvey(db as any, 'cl1', deps)).toEqual({ ok: false, reason: 'already_rated' });
+    expect(send.mock.calls).toEqual([['/messages/send/text', { sessionId: 'sess-1', to: '5585999990000', text: CLOSURE_NOTICE_TEXT }]]);
+    expect(db.t.conversation_closures.find(row => row.id === 'cl1')!.survey_sent_at).toBeNull();
+    // Avaliação antiga (mais de 30 dias) não impede o pedido.
+    db.t.conversation_closures[1]!.customer_rated_at = '2026-10-01T10:00:00Z';
+    db.t.conversation_closures.push({ id: 'cl2', organization_id: 'org1', conversation_id: 'c1', survey_sent_at: null, customer_rating: null });
+    expect(await sendClosureSurvey(db as any, 'cl2', deps)).toEqual({ ok: true });
+  });
+
+  it('chat do site fica sem aviso e sem pesquisa', async () => {
     const { db, send, deps } = setup('webchat');
     expect(await sendClosureSurvey(db as any, 'cl1', deps)).toEqual({ ok: false, reason: 'channel_without_survey' });
     expect(send).not.toHaveBeenCalled();
@@ -91,7 +137,7 @@ describe('nota recebida', () => {
     await sendClosureSurvey(db as any, 'cl1', deps);
     const pending = await findPendingSurvey(db as any, { organizationId: 'org1', contactId: 'k1', channel: 'whatsapp', now: NOW });
     expect(pending).toEqual({ closureId: 'cl1', conversationId: 'c1' });
-    expect(await recordCustomerRating(db as any, { organizationId: 'org1', closureId: 'cl1', conversationId: 'c1', rating: 4, now: NOW })).toBe(true);
+    expect(await recordCustomerRating(db as any, { organizationId: 'org1', closureId: 'cl1', conversationId: 'c1', rating: parseSurveyRating('4 - Bom')!, now: NOW })).toBe(true);
     expect(await recordCustomerRating(db as any, { organizationId: 'org1', closureId: 'cl1', conversationId: 'c1', rating: 1, now: NOW })).toBe(false);
     expect(db.t.conversation_closures[0]).toMatchObject({ customer_rating: 4, customer_rated_at: NOW.toISOString() });
     expect(db.t.messages.find(m => m.payload?.kind === 'closure_rating')).toMatchObject({ direction: 'internal', body: 'Cliente avaliou o atendimento: 4/5' });

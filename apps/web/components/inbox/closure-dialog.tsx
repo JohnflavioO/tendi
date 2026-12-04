@@ -76,7 +76,7 @@ export function ClosureDialog({ conversationId, customerName, onClose, onClosed 
         <textarea value={comment} onChange={event => setComment(event.target.value.slice(0, MAX_CLOSURE_COMMENT))} rows={3} className="td-input" placeholder="Ex.: cliente fechou o pacote mensal" />
       </label>
 
-      <p className="mt-4 rounded-lg bg-tendi-haze/70 px-3 py-2 text-xs leading-5 text-slate-600">Depois de encerrar, o cliente recebe a pergunta da nota de 1 a 5 (WhatsApp, Instagram e Messenger). A resposta dele aparece no histórico e em Relatórios.</p>
+      <p className="mt-4 rounded-lg bg-tendi-haze/70 px-3 py-2 text-xs leading-5 text-slate-600">Depois de encerrar, o cliente recebe o aviso de encerramento e, em seguida, o pedido de nota com as opções de 1 a 5 (WhatsApp, Instagram e Messenger). Quem já avaliou nos últimos 30 dias não recebe o pedido de novo. A nota aparece no histórico e em Relatórios.</p>
       {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
       <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button type="button" onClick={onClose} className="td-btn td-btn-secondary h-11">Cancelar</button>
