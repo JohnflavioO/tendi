@@ -9,7 +9,7 @@ import { Card, Metric } from '@/components/ui';
 import { REPORT_PERIODS, periodStart, reportCsv, summarizeReport, type ReportPeriod, type ReportRows } from '@/lib/reports';
 import { CLOSURE_REASONS, CLOSURE_REASON_LABEL, isClosureReason, summarizeClosures } from '@/lib/closure';
 
-type Closure = { id: string; reason: string; rating: number | null; comment: string | null; closed_by_type: string; closed_by_name: string; created_at: string };
+type Closure = { id: string; reason: string; rating: number | null; customer_rating: number | null; comment: string | null; closed_by_type: string; closed_by_name: string; created_at: string };
 
 const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -34,7 +34,7 @@ export default function ReportsPage() {
       ]);
       for (const result of [contacts, conversations, opportunities]) if (result.error) throw result.error;
       setRows({ contacts: contacts.data ?? [], conversations: conversations.data ?? [], opportunities: opportunities.data ?? [] });
-      const closed = await supabase.from('conversation_closures').select('id,reason,rating,comment,closed_by_type,closed_by_name,created_at').eq('organization_id', id).order('created_at', { ascending: false }).limit(2000);
+      const closed = await supabase.from('conversation_closures').select('id,reason,rating,customer_rating,comment,closed_by_type,closed_by_name,created_at').eq('organization_id', id).order('created_at', { ascending: false }).limit(2000);
       setClosures(!closed.error && closed.data?.length ? closed.data as Closure[] : null);
       setLoading(false);
     }
@@ -103,7 +103,8 @@ export default function ReportsPage() {
           <div>
             <div className="grid grid-cols-2 gap-3">
               <div className="td-subtle p-4"><p className="td-eyebrow">Encerrados</p><p className="mt-2 text-[28px] font-semibold leading-none tabular-nums text-tendi-teal">{closureStats.total}</p></div>
-              <div className="td-subtle p-4"><p className="td-eyebrow">Nota média</p><p className="mt-2 flex items-center gap-1.5 text-[28px] font-semibold leading-none tabular-nums text-tendi-navy">{closureStats.averageRating ?? '—'}{closureStats.averageRating !== null && <Star size={18} className="fill-amber-400 text-amber-400" />}</p><p className="mt-1 text-[11px] text-slate-400">{closureStats.rated} com nota</p></div>
+              <div className="td-subtle p-4"><p className="td-eyebrow">Nota da equipe</p><p className="mt-2 flex items-center gap-1.5 text-[28px] font-semibold leading-none tabular-nums text-tendi-navy">{closureStats.averageRating ?? '—'}{closureStats.averageRating !== null && <Star size={18} className="fill-amber-400 text-amber-400" />}</p><p className="mt-1 text-[11px] text-slate-400">{closureStats.rated} com nota</p></div>
+              <div className="td-subtle p-4"><p className="td-eyebrow">Nota dos clientes</p><p className="mt-2 flex items-center gap-1.5 text-[28px] font-semibold leading-none tabular-nums text-tendi-navy">{closureStats.averageCustomerRating ?? '—'}{closureStats.averageCustomerRating !== null && <Star size={18} className="fill-amber-400 text-amber-400" />}</p><p className="mt-1 text-[11px] text-slate-400">{closureStats.customerRated} responderam</p></div>
             </div>
             <ul className="mt-4 space-y-1.5 text-[13px] text-slate-600">{CLOSURE_REASONS.map(reason => <li key={reason} className="flex justify-between"><span>{CLOSURE_REASON_LABEL[reason]}</span><span className="font-semibold tabular-nums text-tendi-navy">{closureStats.byReason[reason]}</span></li>)}</ul>
           </div>
@@ -113,7 +114,7 @@ export default function ReportsPage() {
           </div>
           <div>
             <p className="td-eyebrow mb-2">Últimos encerramentos</p>
-            <ul className="space-y-2 text-[13px]">{closuresInPeriod.slice(0, 6).map(item => <li key={item.id} className="rounded-xl bg-tendi-haze/60 px-3 py-2"><p className="font-semibold text-slate-700">{isClosureReason(item.reason) ? CLOSURE_REASON_LABEL[item.reason] : 'Outro'}{item.rating ? ` · ${item.rating}/5` : ''}</p><p className="text-[12px] text-slate-500">{item.closed_by_name}{item.closed_by_type === 'ai' ? ' (IA)' : ''} · {new Date(item.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</p>{item.comment && <p className="mt-0.5 line-clamp-2 text-[12px] text-slate-500">&ldquo;{item.comment}&rdquo;</p>}</li>)}</ul>
+            <ul className="space-y-2 text-[13px]">{closuresInPeriod.slice(0, 6).map(item => <li key={item.id} className="rounded-xl bg-tendi-haze/60 px-3 py-2"><p className="font-semibold text-slate-700">{isClosureReason(item.reason) ? CLOSURE_REASON_LABEL[item.reason] : 'Outro'}{item.rating ? ` · equipe ${item.rating}/5` : ''}{item.customer_rating ? ` · cliente ${item.customer_rating}/5` : ''}</p><p className="text-[12px] text-slate-500">{item.closed_by_name}{item.closed_by_type === 'ai' ? ' (IA)' : ''} · {new Date(item.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</p>{item.comment && <p className="mt-0.5 line-clamp-2 text-[12px] text-slate-500">&ldquo;{item.comment}&rdquo;</p>}</li>)}</ul>
           </div>
         </div>}
       </Card>}

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MAX_AI_REPLIES_PER_DAY, extractQuickOptions, runAiAutoReply, splitHandoff, toChatTurns, withQuickOptions } from './ai-reply';
 import { normalizeTurns, supportsEffort } from './ai-llm';
 import { HANDOFF_MARKER } from './ai-agent';
+import { CLOSURE_SURVEY_TEXT } from './closure';
 
 // Banco em memória com só o que a resposta automática usa do Supabase.
 type Row = Record<string, any>;
@@ -21,6 +22,7 @@ class Query {
   insert(row: Row) { this.mode = 'insert'; this.payload = row; return this; }
   update(patch: Row) { this.mode = 'update'; this.payload = patch; return this; }
   eq(c: string, v: any) { this.preds.push(r => r[c] === v); return this; }
+  is(c: string, v: any) { this.preds.push(r => (v === null ? r[c] == null : r[c] === v)); return this; }
   neq(c: string, v: any) { this.preds.push(r => r[c] !== v); return this; }
   in(c: string, v: any[]) { this.preds.push(r => v.includes(r[c])); return this; }
   gte(c: string, v: any) { this.preds.push(r => r[c] >= v); return this; }
@@ -93,6 +95,11 @@ describe('runAiAutoReply', () => {
     const record = db.t.messages.find(m => m.direction === 'internal')!;
     expect(record).toMatchObject({ message_type: 'system', body: 'Atendimento encerrado por Bia · Motivo: Resolvido' });
     expect(record.payload).toMatchObject({ kind: 'closure', closed_by_type: 'ai', closed_by_name: 'Bia', reason: 'resolved' });
+    // Logo depois, o cliente recebe a pergunta da nota pelo mesmo canal (uma vez só).
+    expect(send).toHaveBeenLastCalledWith('/messages/send/text', { sessionId: 'sess-1', to: '5585999990000', text: CLOSURE_SURVEY_TEXT });
+    expect(db.t.conversation_closures[0]!.survey_sent_at).toBeTruthy();
+    expect(db.t.messages.find(m => m.payload?.kind === 'closure_survey')).toMatchObject({ direction: 'outbound', delivery_status: 'sent', body: CLOSURE_SURVEY_TEXT });
+    expect(db.t.conversations[0]).toMatchObject({ status: 'closed' });
   });
 
   it('encerramento desligado ou com transferência: a IA não encerra e o marcador não chega ao cliente', async () => {

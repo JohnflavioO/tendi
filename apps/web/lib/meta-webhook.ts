@@ -2,6 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { MetaChannel, MetaMessageEvent } from './meta';
 import { channelSupportsAi } from './ai-agent';
 import { initialAiMode } from './dapi-webhook';
+import { parseSurveyRating } from './closure';
+import { findPendingSurvey, recordCustomerRating, type PendingSurvey } from './closure-survey-server';
 
 /**
  * Processamento dos webhooks da Meta (Instagram/Messenger) no servidor.
@@ -20,6 +22,8 @@ export type MetaProcessResult = {
   reason?: string;
   /** Presente quando a IA deve responder esta mensagem (Instagram com a IA ligada). */
   aiTrigger?: { organizationId: string; conversationId: string; messageId: string };
+  /** O cliente respondeu a pesquisa de satisfação com uma nota: o chamador agradece. */
+  surveyReply?: PendingSurvey;
 };
 type MetaConversation = { id: string; unread_count: number; ai_mode: string | null };
 
@@ -81,7 +85,12 @@ export async function processMetaEvent(db: Db, channel: MetaChannel, event: Meta
   if (already.data) return { handled: true, reason: 'duplicate' };
 
   const contactId = await ensureMetaContact(db, connection.organization_id, channel, event.senderId);
-  const conversation = await ensureMetaConversation(db, connection.organization_id, contactId, channel, event.timestamp);
+  // Nota da pesquisa de satisfação logo depois de um encerramento: fica na conversa encerrada, sem reabrir.
+  const rating = event.kind === 'text' ? parseSurveyRating(event.text) : null;
+  const pendingSurvey = rating ? await findPendingSurvey(db, { organizationId: connection.organization_id, contactId, channel }) : null;
+  const conversation: MetaConversation = pendingSurvey
+    ? { id: pendingSurvey.conversationId, unread_count: 0, ai_mode: 'off' }
+    : await ensureMetaConversation(db, connection.organization_id, contactId, channel, event.timestamp);
 
   const inserted = await db.from('messages').upsert({
     organization_id: connection.organization_id,
@@ -97,6 +106,10 @@ export async function processMetaEvent(db: Db, channel: MetaChannel, event: Meta
   }, { onConflict: 'provider,provider_message_id', ignoreDuplicates: true }).select('id');
   if (inserted.error) throw new Error(`messages.insert: ${inserted.error.message}`);
   if (!inserted.data || inserted.data.length === 0) return { handled: true, reason: 'duplicate' };
+  if (pendingSurvey && rating) {
+    await recordCustomerRating(db, { organizationId: connection.organization_id, closureId: pendingSurvey.closureId, conversationId: pendingSurvey.conversationId, rating });
+    return { handled: true, reason: 'survey_rating', surveyReply: pendingSurvey };
+  }
 
   await db.from('conversations').update({ last_message_at: event.timestamp, unread_count: (conversation.unread_count ?? 0) + 1 }).eq('id', conversation.id);
   await db.from('contacts').update({ last_interaction_at: new Date().toISOString() }).eq('id', contactId);

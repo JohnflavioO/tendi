@@ -26,7 +26,7 @@ export function ClosureDialog({ conversationId, customerName, onClose, onClosed 
     event.preventDefault();
     if (!reason) { setError('Escolha o motivo do encerramento.'); return; }
     setSaving(true); setError('');
-    const { error: rpcError } = await (createClient() as any).rpc('close_conversation_with_classification', {
+    const { data: closureId, error: rpcError } = await (createClient() as any).rpc('close_conversation_with_classification', {
       p_conversation_id: conversationId,
       p_reason: reason,
       p_rating: rating,
@@ -34,6 +34,8 @@ export function ClosureDialog({ conversationId, customerName, onClose, onClosed 
     });
     setSaving(false);
     if (rpcError) { setError(rpcError.message || 'Não foi possível encerrar o atendimento.'); return; }
+    // Pergunta a nota ao cliente pelo mesmo canal (melhor esforço: o encerramento já está gravado).
+    if (typeof closureId === 'string') void fetch(`/api/inbox/closures/${closureId}/survey`, { method: 'POST' }).catch(() => undefined);
     onClosed();
   }
 
@@ -59,7 +61,7 @@ export function ClosureDialog({ conversationId, customerName, onClose, onClosed 
       </fieldset>
 
       <fieldset className="mt-4">
-        <legend className="td-label">Nota do atendimento <span className="font-normal text-slate-400">(opcional)</span></legend>
+        <legend className="td-label">Nota da equipe <span className="font-normal text-slate-400">(opcional)</span></legend>
         <div className="flex items-center gap-1">
           {[1, 2, 3, 4, 5].map(value => <button key={value} type="button" aria-label={`Nota ${value}`} aria-pressed={rating === value} onClick={() => setRating(current => current === value ? null : value)}
             className="inline-flex size-10 items-center justify-center rounded-lg transition hover:bg-amber-50">
@@ -74,6 +76,7 @@ export function ClosureDialog({ conversationId, customerName, onClose, onClosed 
         <textarea value={comment} onChange={event => setComment(event.target.value.slice(0, MAX_CLOSURE_COMMENT))} rows={3} className="td-input" placeholder="Ex.: cliente fechou o pacote mensal" />
       </label>
 
+      <p className="mt-4 rounded-lg bg-tendi-haze/70 px-3 py-2 text-xs leading-5 text-slate-600">Depois de encerrar, o cliente recebe a pergunta da nota de 1 a 5 (WhatsApp, Instagram e Messenger). A resposta dele aparece no histórico e em Relatórios.</p>
       {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
       <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button type="button" onClick={onClose} className="td-btn td-btn-secondary h-11">Cancelar</button>

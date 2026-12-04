@@ -9,6 +9,7 @@ import { runAiAutoReply, type AiTrigger } from '@/lib/ai-reply';
 import { generateReply } from '@/lib/ai-llm';
 import { resolveProviderKey } from '@/lib/ai-keys';
 import { createBoletoService } from '@/lib/boleto-server';
+import { sendSurveyThanks } from '@/lib/closure-survey-server';
 
 export const dynamic = 'force-dynamic';
 // A resposta da IA roda depois do 200 (waitUntil): espera curta + chamada ao modelo + envio.
@@ -130,6 +131,8 @@ export async function POST(request: Request, { params }: Context) {
     const db = adminClient();
     const result = await processDapiEvent(db, { event, sessionId, traceId, data });
     if (result.reminderReply || result.aiTrigger) waitUntil(afterMessage(db, result.reminderReply, result.aiTrigger));
+    // Nota da pesquisa de satisfação: agradece o cliente pelo WhatsApp.
+    if (result.surveyReply) waitUntil(sendSurveyThanks(db as any, result.surveyReply, { send: (path, body) => dapiRequest<unknown>(path, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) }) }));
     console.info('[D-API webhook]', {
       event,
       sessionId,

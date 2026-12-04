@@ -9,6 +9,7 @@ import { runAiAutoReply, type AiTrigger } from '@/lib/ai-reply';
 import { generateReply } from '@/lib/ai-llm';
 import { resolveProviderKey } from '@/lib/ai-keys';
 import { createBoletoService } from '@/lib/boleto-server';
+import { sendSurveyThanks, type PendingSurvey } from '@/lib/closure-survey-server';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -97,6 +98,7 @@ export async function POST(request: Request) {
 
   const events = parseMetaWebhookBody(body);
   const aiTriggers: AiTrigger[] = [];
+  const surveyReplies: PendingSurvey[] = [];
   const reasons: string[] = [];
   for (const event of events) {
     try {
@@ -104,6 +106,7 @@ export async function POST(request: Request) {
       reasons.push(result.handled ? 'ok' : (result.reason ?? 'ignorada'));
       console.info('[Meta webhook]', { channel, pageId: event.pageId, mid: event.mid, handled: result.handled, reason: result.reason, ai: Boolean(result.aiTrigger) });
       if (result.aiTrigger) aiTriggers.push(result.aiTrigger);
+      if (result.surveyReply) surveyReplies.push(result.surveyReply);
     } catch (error) {
       console.error('[Meta webhook failed]', { channel, pageId: event.pageId, mid: event.mid, message: error instanceof Error ? error.message : String(error) });
     }
@@ -124,6 +127,11 @@ export async function POST(request: Request) {
 
   await recordWebhook(admin, { signature_ok: true, ...webhookSummary(body), events: events.length, results: reasons.slice(0, 5), matched: !reasons.includes('connection_not_found') });
   // A IA responde depois do 200 (a Meta reentrega se demorarmos), igual ao webhook do WhatsApp.
+  // Nota da pesquisa de satisfação: agradece pelo mesmo canal, depois do 200.
+  if (surveyReplies.length) {
+    const { waitUntil } = await import('@vercel/functions');
+    for (const reply of surveyReplies) waitUntil(sendSurveyThanks(admin as any, reply, { sendMeta: createMetaSender(admin as any) }));
+  }
   if (aiTriggers.length) {
     const { waitUntil } = await import('@vercel/functions');
     for (const trigger of aiTriggers) waitUntil(replyWithAi(admin, trigger));
