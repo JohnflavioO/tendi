@@ -219,7 +219,7 @@ export default function HomePage() {
               lead={<span className="td-icon td-icon-magenta size-10"><Target size={18} /></span>}
               typeIcon={TrendingUp}
               title={item.title.trim().toLocaleLowerCase('pt-BR') === item.contactName.trim().toLocaleLowerCase('pt-BR') ? item.contactName : <>{item.contactName}<span className="font-normal text-slate-600"> · {item.title}</span></>}
-              detail={<>{item.contactPhone && item.contactName === item.contactPhone && <>{item.contactPhone} · </>}<strong className="font-semibold text-tendi-navy">{formatBRL(item.amount)}</strong> · {item.stage} · parada há <strong className="font-semibold text-amber-700">{daysSince(item.updatedAt)} dias</strong></>}
+              detail={<>{item.contactPhone && <>{item.contactPhone} · </>}<strong className="font-semibold text-tendi-navy">{formatBRL(item.amount)}</strong> · {item.stage} · parada há <strong className="font-semibold text-amber-700">{daysSince(item.updatedAt)} dias</strong></>}
               action={<Link href={link(`/inbox?contact=${item.contactId}`)} className={`${bigButton} td-btn-primary`}><MessageCircle size={17} />Abrir conversa</Link>}
             />)}
           </Section>
