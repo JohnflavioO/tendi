@@ -15,6 +15,7 @@ import {
   extractBoletoRequest, formatBoletoMessage, maskDocument, normalizeDocument, notFoundMessage, sortBoletos,
 } from './boleto';
 import type { BoletoService } from './boleto-server';
+import { closureHistoryText, closurePromptInstructions, extractCloseRequest, type ClosureReason } from './closure';
 
 /**
  * Resposta automática do agente de IA no WhatsApp, no Webchat e no Instagram (o Messenger fica
@@ -251,10 +252,10 @@ export async function runAiAutoReply(db: Db, trigger: AiTrigger, deps: AiReplyDe
   // 3) Agente liberado, plano com IA e empresa em dia.
   const [agentResult, orgResult] = await Promise.all([
     db.from('ai_agents').select('name,is_enabled,niche,tone,system_instructions,provider,model,monthly_reply_limit,whatsapp_buttons_enabled').eq('organization_id', organizationId).maybeSingle(),
-    db.from('organizations').select('name,status,plan_code,trial_ends_at,complimentary_since,complimentary_until').eq('id', organizationId).maybeSingle(),
+    db.from('organizations').select('name,status,plan_code,trial_ends_at,complimentary_since,complimentary_until,closure_classification_enabled').eq('id', organizationId).maybeSingle(),
   ]);
   const agent = agentResult.data as { name: string; is_enabled: boolean; niche: string; tone: string; system_instructions: string; provider: string | null; model: string | null; monthly_reply_limit?: number | null; whatsapp_buttons_enabled?: boolean } | null;
-  const org = orgResult.data as { name: string; status: string; plan_code: string | null; trial_ends_at: string | null; complimentary_since?: string | null; complimentary_until?: string | null } | null;
+  const org = orgResult.data as { name: string; status: string; plan_code: string | null; trial_ends_at: string | null; complimentary_since?: string | null; complimentary_until?: string | null; closure_classification_enabled?: boolean | null } | null;
   if (!agent?.is_enabled) return { status: 'skipped', reason: 'agent_disabled' };
   if (!org) return { status: 'skipped', reason: 'organization_not_found' };
   if (isOrganizationBlocked(org, now()) || ['canceled', 'cancelled', 'inactive'].includes(org.status)) {
@@ -358,7 +359,9 @@ export async function runAiAutoReply(db: Db, trigger: AiTrigger, deps: AiReplyDe
   // 2ª via de boleto: só com plano Pro e integração de cobrança ligada. Falha aqui não impede a resposta.
   const boletoEnabled = deps.boleto ? await deps.boleto.available(organizationId).catch(() => false) : false;
   const tone = (AI_TONES.some(item => item.value === agent.tone) ? agent.tone : 'cordial') as AiTone;
-  const system = buildSystemPrompt({
+  // Encerramento com classificação ligado: a IA também encerra (com motivo) quando conclui sozinha.
+  const closureOn = org.closure_classification_enabled === true;
+  const basePrompt = buildSystemPrompt({
     agentName: agent.name,
     companyName: org.name,
     niche: agent.niche ?? '',
@@ -377,6 +380,7 @@ export async function runAiAutoReply(db: Db, trigger: AiTrigger, deps: AiReplyDe
     customerName: (() => { const c = Array.isArray(conversation.contacts) ? conversation.contacts[0] : conversation.contacts; return customerFirstName(c?.full_name, c?.phone_e164); })(),
     now: now(),
   });
+  const system = closureOn ? [basePrompt, closurePromptInstructions()].join('\n\n') : basePrompt;
   const history = [...recentHistory((historyResult.data ?? []) as Array<{ direction: string; message_type: string; body: string | null; created_at?: string | null; sent_at?: string | null }>, now())].reverse();
 
   // 9) Chamada ao modelo.
@@ -393,7 +397,9 @@ export async function runAiAutoReply(db: Db, trigger: AiTrigger, deps: AiReplyDe
   };
   const handoffParsed = generated.refused ? { text: '', handoff: true } : splitHandoff(generated.text);
   // 2ª via: a IA devolve [[SEGUNDA_VIA: documento]] e o servidor monta a mensagem com o boleto.
-  const boletoAsk = extractBoletoRequest(handoffParsed.text);
+  // Marcador de encerramento ([[ENCERRAR: motivo]]) sai do texto; só vale com a opção ligada e sem transferência.
+  const closeAsk = extractCloseRequest(handoffParsed.text);
+  const boletoAsk = extractBoletoRequest(closeAsk.text);
   let replyText = boletoAsk.text;
   let boletoHandoff = false;
   let boletoMeta: Json | null = null;
@@ -523,5 +529,30 @@ export async function runAiAutoReply(db: Db, trigger: AiTrigger, deps: AiReplyDe
     .update({ last_message_at: now().toISOString(), status: 'open', ...(parsed.handoff ? { ai_mode: 'handoff' } : {}) })
     .eq('id', conversationId);
   await logUsage(db, { ...usage, provider, model, ...tokens, outcome: parsed.handoff ? 'handoff' : 'replied' });
+  if (closureOn && closeAsk.close && !parsed.handoff && !boletoAsk.requested) {
+    await closeByAi(db, { organizationId, conversationId, agentName: agent.name, reason: closeAsk.close, now: now() }).catch(error => {
+      console.warn('[IA] não foi possível encerrar o atendimento', { conversationId, message: error instanceof Error ? error.message : String(error) });
+    });
+  }
   return { status: parsed.handoff ? 'handoff' : 'replied' };
+}
+
+/**
+ * A IA concluiu o atendimento sozinha: grava a classificação (quem encerrou = o agente), fecha a
+ * conversa e deixa o registro no histórico, como o banco faz quando a equipe encerra pela janela.
+ */
+export async function closeByAi(db: Db, input: { organizationId: string; conversationId: string; agentName: string; reason: ClosureReason; now: Date }): Promise<void> {
+  const name = input.agentName.trim().slice(0, 120) || 'Agente de IA';
+  const closure = await db.from('conversation_closures').insert({
+    organization_id: input.organizationId, conversation_id: input.conversationId, reason: input.reason,
+    closed_by_type: 'ai', closed_by: null, closed_by_name: name, created_at: input.now.toISOString(),
+  }).select('id').single();
+  if (closure.error) throw new Error(closure.error.message);
+  const closureId = (closure.data as { id: string }).id;
+  await db.from('conversations').update({ status: 'closed', closed_at: input.now.toISOString(), unread_count: 0 }).eq('id', input.conversationId);
+  await db.from('messages').insert({
+    organization_id: input.organizationId, conversation_id: input.conversationId, direction: 'internal', message_type: 'system',
+    body: closureHistoryText({ closedByName: name, reason: input.reason }), delivery_status: 'sent', sender_id: null,
+    payload: { source: 'closure', kind: 'closure', closure_id: closureId, reason: input.reason, rating: null, comment: null, closed_by_type: 'ai', closed_by_name: name },
+  });
 }

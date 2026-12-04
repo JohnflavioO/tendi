@@ -8,7 +8,7 @@ type Row = Record<string, any>;
 class FakeDb {
   t: Record<string, Row[]> = {
     conversations: [], messages: [], ai_agents: [], organizations: [], subscription_plans: [], platform_settings: [],
-    ai_business_profiles: [], ai_knowledge_items: [], channel_connections: [], ai_usage_events: [],
+    ai_business_profiles: [], ai_knowledge_items: [], channel_connections: [], ai_usage_events: [], conversation_closures: [],
   };
   n = 0;
   from(table: string) { return new Query(this, table); }
@@ -80,6 +80,34 @@ describe('runAiAutoReply', () => {
     expect(sent.payload.sender).toEqual({ type: 'ai', name: 'Bia' });
     expect(db.t.ai_usage_events[0]).toMatchObject({ outcome: 'replied', input_tokens: 900, output_tokens: 40 });
     expect(db.t.conversations[0].ai_mode).toBe('on');
+  });
+
+  it('encerramento ligado: a IA conclui, encerra com motivo e deixa o registro no histórico com o nome dela', async () => {
+    const { db, run, send, generate } = setup({ reply: 'Fico feliz em ajudar, até mais! [[ENCERRAR: resolvido]]' });
+    db.t.organizations[0]!.closure_classification_enabled = true;
+    expect(await run()).toEqual({ status: 'replied' });
+    expect((generate.mock.calls[0]![0] as any).system).toContain('[[ENCERRAR: motivo]]');
+    expect(send).toHaveBeenCalledWith('/messages/send/text', { sessionId: 'sess-1', to: '5585999990000', text: '*Bia:*\nFico feliz em ajudar, até mais!' });
+    expect(db.t.conversation_closures).toEqual([expect.objectContaining({ organization_id: 'org1', conversation_id: 'c1', reason: 'resolved', closed_by_type: 'ai', closed_by: null, closed_by_name: 'Bia' })]);
+    expect(db.t.conversations[0]).toMatchObject({ status: 'closed', unread_count: 0 });
+    const record = db.t.messages.find(m => m.direction === 'internal')!;
+    expect(record).toMatchObject({ message_type: 'system', body: 'Atendimento encerrado por Bia · Motivo: Resolvido' });
+    expect(record.payload).toMatchObject({ kind: 'closure', closed_by_type: 'ai', closed_by_name: 'Bia', reason: 'resolved' });
+  });
+
+  it('encerramento desligado ou com transferência: a IA não encerra e o marcador não chega ao cliente', async () => {
+    const off = setup({ reply: 'Até mais! [[ENCERRAR: venda]]' });
+    expect(await off.run()).toEqual({ status: 'replied' });
+    expect((off.generate.mock.calls[0]![0] as any).system).not.toContain('[[ENCERRAR');
+    expect(off.send).toHaveBeenCalledWith('/messages/send/text', { sessionId: 'sess-1', to: '5585999990000', text: '*Bia:*\nAté mais!' });
+    expect(off.db.t.conversation_closures).toHaveLength(0);
+    expect(off.db.t.conversations[0].status).toBe('open');
+
+    const handoff = setup({ reply: 'Vou chamar a equipe. ' + HANDOFF_MARKER + ' [[ENCERRAR: suporte]]' });
+    handoff.db.t.organizations[0]!.closure_classification_enabled = true;
+    expect(await handoff.run()).toEqual({ status: 'handoff' });
+    expect(handoff.db.t.conversation_closures).toHaveLength(0);
+    expect(handoff.db.t.conversations[0]).toMatchObject({ status: 'open', ai_mode: 'handoff' });
   });
 
   it('opções rápidas viram botões nativos no WhatsApp quando o plano permite (Pro+)', async () => {
