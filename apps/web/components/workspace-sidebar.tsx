@@ -53,8 +53,8 @@ export function WorkspaceSidebar({ homeHref, organizationId, organizationName, p
   </div>;
 
   return <aside className="td-sidebar relative flex h-full w-[256px] shrink-0 flex-col overflow-y-auto overscroll-contain px-3 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-[calc(env(safe-area-inset-top)+20px)] text-white lg:pt-5">
-    <div className="mb-6 flex items-center justify-between px-3">
-      <Link href={homeHref} className="flex min-w-0 items-center gap-2.5 rounded-lg"><img src="/brand/tendidesk-logo-branca.png" alt="TendiDesk" width="1291" height="640" className="h-10 w-auto shrink-0 object-contain" />{planBadge && <span title="Plano da empresa" className={planBadge.tone === 'pro' ? 'whitespace-nowrap rounded-md bg-tendi-magenta/20 px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[.14em] text-[#F7A8E2] ring-1 ring-inset ring-tendi-magenta/30' : 'whitespace-nowrap rounded-md bg-white/10 px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[.14em] text-[#B9BBE0] ring-1 ring-inset ring-white/15'}>{planBadge.label}</span>}</Link>
+    <div className="mb-6 flex min-h-[58px] items-center justify-center px-2">
+      <Link href={homeHref} className="flex min-w-0 items-center justify-center gap-2.5 rounded-lg"><img src="/brand/tendidesk-logo-branca.png" alt="TendiDesk" width="1291" height="640" className="h-12 w-auto max-w-[190px] shrink-0 object-contain" />{planBadge && <span title="Plano da empresa" className={planBadge.tone === 'pro' ? 'whitespace-nowrap rounded-md bg-tendi-magenta/20 px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[.14em] text-[#F7A8E2] ring-1 ring-inset ring-tendi-magenta/30' : 'whitespace-nowrap rounded-md bg-white/10 px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[.14em] text-[#B9BBE0] ring-1 ring-inset ring-white/15'}>{planBadge.label}</span>}</Link>
       {onClose && <button type="button" onClick={onClose} aria-label="Fechar menu" className="rounded-lg p-2 text-[#B9BBE0] hover:bg-white/10 hover:text-white"><X size={18} /></button>}
     </div>
 
