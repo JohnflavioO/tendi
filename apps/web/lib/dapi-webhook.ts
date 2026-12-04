@@ -292,7 +292,9 @@ async function handleMessageReceived(
   // Nota da pesquisa de satisfação ("1" a "5") logo depois de um encerramento: a mensagem fica na
   // conversa encerrada e vira a nota do cliente, sem reabrir o atendimento nem chamar a IA.
   const freshEarly = Date.now() - Date.parse(sentAt) < HISTORY_WINDOW_MS;
-  const rating = !fromMe && freshEarly && mapMessageType(type) === 'text' ? parseSurveyRating(extractBody(type, data)) : null;
+  // A opção tocada na lista de notas chega como list_response (interactive), com o título no corpo.
+  const answerType = mapMessageType(type);
+  const rating = !fromMe && freshEarly && (answerType === 'text' || answerType === 'interactive') ? parseSurveyRating(extractBody(type, data)) : null;
   const pendingSurvey = rating ? await findPendingSurvey(db, { organizationId, contactId, channel: 'whatsapp' }) : null;
   const conversation: ConversationRow = pendingSurvey
     ? { id: pendingSurvey.conversationId, status: 'closed', unread_count: 0, last_message_at: null, ai_mode: 'off' }

@@ -105,14 +105,30 @@ export function summarizeClosures(rows: ClosureRow[]) {
 
 // Nota do cliente -----------------------------------------------------------------------------------
 
-/** Pergunta enviada ao cliente quando o atendimento é encerrado (pela equipe ou pela IA). */
-export const CLOSURE_SURVEY_TEXT = 'Seu atendimento foi encerrado. De 1 a 5, que nota você dá para o atendimento? Responda só com o número (5 = ótimo).';
+/** Primeira mensagem ao cliente quando o atendimento é encerrado (pela equipe ou pela IA). */
+export const CLOSURE_NOTICE_TEXT = 'Seu atendimento foi encerrado. Obrigado pelo contato!';
+/** Pedido de nota, numa mensagem separada, logo depois do aviso de encerramento, com as opções de 1 a 5. */
+export const CLOSURE_SURVEY_TEXT = 'Como você avalia o atendimento que recebeu?';
+/** Texto do botão que abre a lista de notas no WhatsApp (até 20 caracteres). */
+export const CLOSURE_SURVEY_BUTTON = 'Escolher nota';
+/** As opções de nota (título até 20 caracteres: cabe no WhatsApp e no Instagram). */
+export const CLOSURE_SURVEY_OPTIONS = [
+  { rating: 1, id: 'nota-1', title: '1 - Péssimo' },
+  { rating: 2, id: 'nota-2', title: '2 - Ruim' },
+  { rating: 3, id: 'nota-3', title: '3 - Regular' },
+  { rating: 4, id: 'nota-4', title: '4 - Bom' },
+  { rating: 5, id: 'nota-5', title: '5 - Ótimo' },
+] as const;
+/** Se o provedor recusar a lista, o pedido vai como texto com as opções, uma por linha. */
+export const CLOSURE_SURVEY_FALLBACK_TEXT = `${CLOSURE_SURVEY_TEXT}\n\n${CLOSURE_SURVEY_OPTIONS.map(option => option.title).join('\n')}`;
+/** Quem já avaliou um atendimento nesse período não recebe o pedido de novo. */
+export const SURVEY_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
 export const CLOSURE_THANKS_TEXT = 'Obrigado pela sua avaliação! Se precisar de algo, é só mandar mensagem.';
 /** Até quando uma resposta do cliente ainda vale como nota da pesquisa. */
 export const SURVEY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Lê a nota que o cliente respondeu: "4", "nota 4", "4/5", "4 estrelas" ou "⭐⭐⭐⭐".
+ * Lê a nota que o cliente respondeu: a opção tocada ("4 - Bom"), "4", "nota 4", "4/5", "4 estrelas" ou "⭐⭐⭐⭐".
  * Qualquer outra mensagem não é nota (segue como conversa normal).
  */
 export function parseSurveyRating(text: string | null | undefined): number | null {
@@ -123,7 +139,7 @@ export function parseSurveyRating(text: string | null | undefined): number | nul
     const count = [...stars].length;
     return count >= 1 && count <= 5 ? count : null;
   }
-  const match = plain(value).match(/^(?:nota\s*)?([1-5])\s*(?:\/\s*5|de\s*5)?\s*(?:estrelas?)?\s*[.!]*$/);
+  const match = plain(value).match(/^(?:nota\s*)?([1-5])\s*(?:\/\s*5|de\s*5)?\s*(?:estrelas?)?\s*(?:[-–]\s*(?:pessimo|ruim|regular|bom|otimo))?\s*[.!]*$/);
   return match ? Number(match[1]) : null;
 }
 

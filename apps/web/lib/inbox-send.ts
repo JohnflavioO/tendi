@@ -38,7 +38,7 @@ export type SignFn = (path: string) => Promise<string | null>;
  * Envio pela Graph API da Meta (Instagram ou Messenger). Quem implementa busca o token da página
  * no Vault (get_channel_secret, só com a chave de serviço). Devolve o JSON da Meta ({ message_id }).
  */
-export type MetaSendFn = (input: { channel: MetaInboxChannel; connectionId: string; accountId: string; recipientId: string; text: string }) => Promise<unknown>;
+export type MetaSendFn = (input: { channel: MetaInboxChannel; connectionId: string; accountId: string; recipientId: string; text: string; quickReplies?: string[] }) => Promise<unknown>;
 export type MetaInboxChannel = 'instagram' | 'messenger';
 
 export const MAX_TEXT_LENGTH = 4096;

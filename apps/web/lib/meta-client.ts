@@ -150,8 +150,14 @@ function envAppAccessToken(): string | null {
 }
 
 /** Envia texto pelo Messenger de uma página. */
-export async function sendMessengerText(pageAccessToken: string, recipientId: string, text: string): Promise<unknown> {
-  return metaPost('/me/messages', { access_token: pageAccessToken, recipient: JSON.stringify({ id: recipientId }), message: JSON.stringify({ text }) });
+/** Corpo da mensagem de texto; com quickReplies, vira os botões de resposta rápida (o toque chega como texto). */
+export function metaTextMessage(text: string, quickReplies?: string[]): string {
+  const replies = (quickReplies ?? []).slice(0, 13).map(title => ({ content_type: 'text', title: title.slice(0, 20), payload: title }));
+  return JSON.stringify(replies.length ? { text, quick_replies: replies } : { text });
+}
+
+export async function sendMessengerText(pageAccessToken: string, recipientId: string, text: string, quickReplies?: string[]): Promise<unknown> {
+  return metaPost('/me/messages', { access_token: pageAccessToken, recipient: JSON.stringify({ id: recipientId }), message: metaTextMessage(text, quickReplies) });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -223,8 +229,8 @@ export async function getInstagramAccount(userAccessToken: string, appAccessToke
 }
 
 /** Envia texto por uma conta do Instagram, usando o token da Página do Facebook vinculada a ela. */
-export async function sendInstagramText(pageAccessToken: string, instagramAccountId: string, recipientId: string, text: string): Promise<unknown> {
-  return metaPost(`/${instagramAccountId}/messages`, { access_token: pageAccessToken, recipient: JSON.stringify({ id: recipientId }), message: JSON.stringify({ text }) });
+export async function sendInstagramText(pageAccessToken: string, instagramAccountId: string, recipientId: string, text: string, quickReplies?: string[]): Promise<unknown> {
+  return metaPost(`/${instagramAccountId}/messages`, { access_token: pageAccessToken, recipient: JSON.stringify({ id: recipientId }), message: metaTextMessage(text, quickReplies) });
 }
 
 /**

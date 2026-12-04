@@ -61,7 +61,7 @@ export function recentHistory<T extends { created_at?: string | null; sent_at?: 
 
 export type AiTrigger = { organizationId: string; conversationId: string; messageId: string };
 /** Envio de texto pelo Instagram (Graph API da Meta). Quem implementa busca o token da página no Vault. */
-export type InstagramSendFn = (input: { connectionId: string; accountId: string; recipientId: string; text: string }) => Promise<unknown>;
+export type InstagramSendFn = (input: { connectionId: string; accountId: string; recipientId: string; text: string; quickReplies?: string[] }) => Promise<unknown>;
 export type AiReplyDeps = {
   generate: GenerateFn;
   send: SendFn;
@@ -537,7 +537,7 @@ export async function runAiAutoReply(db: Db, trigger: AiTrigger, deps: AiReplyDe
       const sendInstagram = deps.sendInstagram;
       await sendClosureSurvey(db, closureId, {
         send: deps.send,
-        sendMeta: sendInstagram ? input => sendInstagram({ connectionId: input.connectionId, accountId: input.accountId, recipientId: input.recipientId, text: input.text }) : undefined,
+        sendMeta: sendInstagram ? input => sendInstagram({ connectionId: input.connectionId, accountId: input.accountId, recipientId: input.recipientId, text: input.text, quickReplies: input.quickReplies }) : undefined,
         now,
       });
     } catch (error) {
