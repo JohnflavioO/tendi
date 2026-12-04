@@ -121,6 +121,11 @@ export const CLOSURE_SURVEY_OPTIONS = [
 ] as const;
 /** Se o provedor recusar a lista, o pedido vai como texto com as opções, uma por linha. */
 export const CLOSURE_SURVEY_FALLBACK_TEXT = `${CLOSURE_SURVEY_TEXT}\n\n${CLOSURE_SURVEY_OPTIONS.map(option => option.title).join('\n')}`;
+/**
+ * Pedido de nota no chat do site: lista numerada no fim do texto — o widget (webchat.js) já
+ * transforma esse formato em botões clicáveis, o mesmo mecanismo usado pelas opções da IA.
+ */
+export const CLOSURE_SURVEY_WEBCHAT_BODY = `${CLOSURE_SURVEY_TEXT}\n\n${CLOSURE_SURVEY_OPTIONS.map((option, index) => `${index + 1}. ${option.title}`).join('\n')}`;
 /** Quem já avaliou um atendimento nesse período não recebe o pedido de novo. */
 export const SURVEY_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
 export const CLOSURE_THANKS_TEXT = 'Obrigado pela sua avaliação! Se precisar de algo, é só mandar mensagem.';
