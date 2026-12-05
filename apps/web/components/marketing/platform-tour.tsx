@@ -145,7 +145,6 @@ export function PlatformTour() {
   const [scale, setScale] = useState(1);
   const [elapsed, setElapsed] = useState(0);
   const stageRef = useRef<HTMLDivElement>(null);
-  const touchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const duration = 7000;
   const go = useCallback((next: number) => { setActive((next + SLIDES.length) % SLIDES.length); setElapsed(0); }, []);
   useEffect(() => {
@@ -170,21 +169,16 @@ export function PlatformTour() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLElement && ['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName)) return;
-      if (event.key === 'ArrowRight') { go(active + 1); setPlaying(true); }
-      if (event.key === 'ArrowLeft') { go(active - 1); setPlaying(true); }
+      if (event.key === 'ArrowRight') { go(active + 1); setPlaying(false); }
+      if (event.key === 'ArrowLeft') { go(active - 1); setPlaying(false); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [active, go]);
-  useEffect(() => () => { if (touchTimer.current) clearTimeout(touchTimer.current); }, []);
   const progress = elapsed / duration;
   const current = SLIDES[active];
   const screens = [<InboxScreen key="inbox"/>,<CrmScreen key="crm"/>,<DudaScreen key="duda"/>,<MeuDiaScreen key="meudia"/>,<AgendaScreen key="agenda"/>,<ReportsScreen key="reports"/>];
-  const pauseForTouch = () => {
-    setHovering(true);
-    if (touchTimer.current) clearTimeout(touchTimer.current);
-    touchTimer.current = setTimeout(() => setHovering(false), 1800);
-  };
+  const pauseForTouch = () => setPlaying(false);
   return <section id="conheca-plataforma" aria-labelledby="platform-tour-title" className="scroll-mt-24 overflow-hidden bg-[#F4F5F8] py-14 md:py-20">
     <div className="mx-auto max-w-[1240px] px-4 sm:px-6">
       <header className="mx-auto max-w-3xl text-center">
@@ -193,7 +187,7 @@ export function PlatformTour() {
         <p className="mt-3 text-sm leading-6 text-[#3D435F] sm:text-base">Seis telas reais da plataforma — do primeiro “olá” no Inbox ao relatório do mês. Toque nos números, deixe rodar sozinho ou use as setas.</p>
       </header>
       <nav aria-label="Telas do tour" className="mx-auto mt-7 flex max-w-[900px] flex-wrap justify-center gap-2">
-        {SLIDES.map((slide,i)=><button key={slide.name} type="button" onClick={()=>go(i)} aria-current={active===i?'true':undefined} className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3.5 py-2 text-[13px] font-bold shadow-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#CB0A9F] ${active===i?'border-[#1D2148] bg-[#1D2148] text-white':'border-[#DDE0E9] bg-white text-[#131830] hover:border-[#CB0A9F] hover:text-[#A30882]'}`}><span className={`grid size-7 place-items-center rounded-full text-[12px] ${active===i?'bg-[#CB0A9F] text-white':'bg-[#1D2148] text-white'}`}>{i+1}</span>{slide.name}</button>)}
+        {SLIDES.map((slide,i)=><button key={slide.name} type="button" onClick={()=>{go(i);setPlaying(false);}} aria-current={active===i?'true':undefined} className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3.5 py-2 text-[13px] font-bold shadow-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#CB0A9F] ${active===i?'border-[#1D2148] bg-[#1D2148] text-white':'border-[#DDE0E9] bg-white text-[#131830] hover:border-[#CB0A9F] hover:text-[#A30882]'}`}><span className={`grid size-7 place-items-center rounded-full text-[12px] ${active===i?'bg-[#CB0A9F] text-white':'bg-[#1D2148] text-white'}`}>{i+1}</span>{slide.name}</button>)}
       </nav>
       <div className="mx-auto mt-5 flex max-w-[900px] gap-1.5" aria-label={`Progresso do tour: tela ${active+1} de 6`}>{SLIDES.map((slide,i)=><span key={slide.name} className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-[#E5E7EF]"><i className="absolute inset-y-0 left-0 rounded-full bg-[#CB0A9F]" style={{width:i<active?'100%':i===active?`${progress*100}%`:'0%'}}/></span>)}</div>
       <div className="mt-6" onPointerEnter={()=>setHovering(true)} onPointerLeave={()=>setHovering(false)} onFocus={()=>setHovering(true)} onBlur={()=>setHovering(false)} onTouchStart={pauseForTouch}>
@@ -212,10 +206,10 @@ export function PlatformTour() {
         <div className="mt-4 flex flex-wrap justify-center gap-2">{current.feats.map(item=><span key={item} className="rounded-full border border-[#DDE0E9] bg-white px-3 py-1.5 text-xs font-bold text-[#3D435F]">{item}</span>)}</div>
       </div>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-        <button type="button" onClick={()=>{go(active-1);setPlaying(true);}} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#DDE0E9] bg-white px-5 py-2.5 text-sm font-extrabold text-[#131830] shadow-sm hover:border-[#CB0A9F]"><ArrowLeft size={16}/>Anterior</button>
+        <button type="button" onClick={()=>{go(active-1);setPlaying(false);}} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#DDE0E9] bg-white px-5 py-2.5 text-sm font-extrabold text-[#131830] shadow-sm hover:border-[#CB0A9F]"><ArrowLeft size={16}/>Anterior</button>
         <button type="button" aria-pressed={playing} onClick={()=>setPlaying(v=>!v)} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#1D2148] bg-[#1D2148] px-5 py-2.5 text-sm font-extrabold text-white shadow-sm">{playing?'Ⅱ Pausar':'▶ Reproduzir'}</button>
         <span className="min-w-14 text-center text-sm font-extrabold text-[#6B7189]">{active+1} / 6</span>
-        <button type="button" onClick={()=>{go(active+1);setPlaying(true);}} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#DDE0E9] bg-white px-5 py-2.5 text-sm font-extrabold text-[#131830] shadow-sm hover:border-[#CB0A9F]">Próxima<ArrowRight size={16}/></button>
+        <button type="button" onClick={()=>{go(active+1);setPlaying(false);}} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#DDE0E9] bg-white px-5 py-2.5 text-sm font-extrabold text-[#131830] shadow-sm hover:border-[#CB0A9F]">Próxima<ArrowRight size={16}/></button>
       </div>
     </div>
   </section>;
