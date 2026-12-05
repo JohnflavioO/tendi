@@ -12,6 +12,7 @@ import { Pricing } from '@/components/marketing/pricing';
 import { getBusinessAiReplies, getPublicPlans } from '@/lib/public-plans';
 import { ProductPreview } from '@/components/marketing/product-preview';
 import { Reveal } from '@/components/marketing/reveal';
+import { PlatformTour } from '@/components/marketing/platform-tour';
 import { ChannelBadge } from '@/components/inbox/channel-badge';
 import { CHANNEL_ORDER, CHANNEL_INFO } from '@/lib/channels';
 
@@ -337,6 +338,8 @@ export default async function MarketingHome() {
           </div>
         </div>
       </section>
+
+      <PlatformTour />
 
       <section id="como-funciona" className="scroll-mt-24 bg-[#004751] py-16 text-white md:py-20">
         <div className="mx-auto max-w-[1280px] px-5 sm:px-8">
