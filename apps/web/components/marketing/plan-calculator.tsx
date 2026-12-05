@@ -14,6 +14,7 @@ const PLAN_DETAILS = {
 } as const;
 
 const formatNumber = (value: number) => value.toLocaleString('pt-BR');
+const formatMainPrice = (value: number) => Number.isInteger(value) ? formatNumber(value) : formatMoney(value);
 const formatMoney = (value: number) => value.toLocaleString('pt-BR', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
