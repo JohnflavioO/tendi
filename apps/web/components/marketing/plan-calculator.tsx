@@ -215,7 +215,7 @@ export function PlanCalculator() {
               ) : (
                 <>
                   <span className="text-base font-bold text-[#C9CCE8]">R$</span>
-                  <span className="text-4xl font-extrabold leading-none tracking-tight">{formatMoney(price!)}</span>
+                  <span className="text-4xl font-extrabold leading-none tracking-tight">{formatMainPrice(price!)}</span>
                   <span className="font-semibold text-[#C9CCE8]">/mês</span>
                 </>
               )}
