@@ -13,6 +13,7 @@ import { getBusinessAiReplies, getPublicPlans } from '@/lib/public-plans';
 import { ProductPreview } from '@/components/marketing/product-preview';
 import { Reveal } from '@/components/marketing/reveal';
 import { PlatformTour } from '@/components/marketing/platform-tour';
+import { PlanCalculator } from '@/components/marketing/plan-calculator';
 import { ChannelBadge } from '@/components/inbox/channel-badge';
 import { CHANNEL_ORDER, CHANNEL_INFO } from '@/lib/channels';
 
@@ -433,6 +434,8 @@ export default async function MarketingHome() {
           </div>
         </div>
       </section>}
+
+      <PlanCalculator />
 
       <section id="planos" className="scroll-mt-24 bg-[#F8F7F1] py-16 md:py-24">
         <div className="mx-auto max-w-[1200px] px-5 md:px-6">
