@@ -2,9 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, Bot, CalendarDays, Check, ChevronDown, CircleHelp,
-  Clock3, FileText, Instagram, MessageCircle, MoreHorizontal, Paperclip,
-  Phone, Search, Send, Settings, ShieldCheck, Smile, Users, BarChart3,
+  ArrowLeft, ArrowRight, Bot, MoreHorizontal, Paperclip, Phone, Search, Settings, Smile,
 } from 'lucide-react';
 
 const NAV = ['Início', 'Inbox', 'Agendar', 'CRM', 'Contatos', 'Conexões', 'Agente de IA', 'Integrações', 'Relatórios', 'Equipe', 'Configurações'];
@@ -168,7 +166,7 @@ export function PlatformTour() {
       else setElapsed(passed);
     }, 60);
     return () => clearInterval(timer);
-  }, [active, elapsed, go, hovering, playing]);
+  }, [active, go, hovering, playing]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLElement && ['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName)) return;
@@ -204,7 +202,7 @@ export function PlatformTour() {
             <WindowBar url={current.url}/>
             <div className="flex h-[700px] w-[1180px] bg-white text-[#131830]"><AppSidebar active={['Inbox','CRM','Agente de IA','Início','Agendar','Relatórios'][active]}/><main className="min-w-0 flex-1 overflow-hidden">{screens[active]}</main></div>
           </div>
-          <div aria-hidden="true" style={{height:700*scale}}/>
+          <div aria-hidden="true" style={{height:742*scale}}/>
         </div>
       </div>
       <div className="mx-auto mt-6 max-w-[860px] text-center" aria-live="polite">
