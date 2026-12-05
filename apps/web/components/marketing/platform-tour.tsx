@@ -191,12 +191,11 @@ export function PlatformTour() {
       </nav>
       <div className="mx-auto mt-5 flex max-w-[900px] gap-1.5" aria-label={`Progresso do tour: tela ${active+1} de 6`}>{SLIDES.map((slide,i)=><span key={slide.name} className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-[#E5E7EF]"><i className="absolute inset-y-0 left-0 rounded-full bg-[#CB0A9F]" style={{width:i<active?'100%':i===active?`${progress*100}%`:'0%'}}/></span>)}</div>
       <div className="mt-6" onPointerEnter={()=>setHovering(true)} onPointerLeave={()=>setHovering(false)} onFocus={()=>setHovering(true)} onBlur={()=>setHovering(false)} onTouchStart={pauseForTouch}>
-        <div ref={stageRef} className="mx-auto max-w-[1120px]" style={{perspective:'1700px'}}>
-          <div className="overflow-hidden rounded-2xl border border-[#DDE0E9] bg-white shadow-[0_24px_60px_rgba(19,24,48,.18)]" style={{transform:`scale(${scale}) rotateX(2deg) rotateY(-2deg)`,transformOrigin:'top center',width:'1180px',maxWidth:'none',marginLeft:'50%',translate:'-50% 0'}}>
+        <div ref={stageRef} className="relative mx-auto max-w-[1120px]" style={{perspective:'1700px',height:742*scale}}>
+          <div className="absolute top-0 overflow-hidden rounded-2xl border border-[#DDE0E9] bg-white shadow-[0_24px_60px_rgba(19,24,48,.18)]" style={{transform:`scale(${scale}) rotateX(2deg) rotateY(-2deg)`,transformOrigin:'top center',width:'1180px',maxWidth:'none',left:'50%',translate:'-50% 0'}}>
             <WindowBar url={current.url}/>
             <div className="flex h-[700px] w-[1180px] bg-white text-[#131830]"><AppSidebar active={['Inbox','CRM','Agente de IA','Início','Agendar','Relatórios'][active]}/><main className="min-w-0 flex-1 overflow-hidden">{screens[active]}</main></div>
           </div>
-          <div aria-hidden="true" style={{height:742*scale}}/>
         </div>
       </div>
       <div className="mx-auto mt-6 max-w-[860px] text-center" aria-live="polite">
