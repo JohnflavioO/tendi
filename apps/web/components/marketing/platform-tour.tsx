@@ -111,7 +111,7 @@ function MeuDiaScreen() {
 }
 
 function AgendaScreen() {
-  const days = [
+  const days: [string, string, [string, string, string][]][] = [
     ['SEG','1',[['09:00','Marina Costa','Avaliação · 30 min'],['14:30','Barbearia Corte Fino','Demonstração']]],
     ['TER','2',[['10:00','Rafael Almeida','Retorno · Proposta'],['16:00','Salão Bela Praça','Primeira conversa']]],
     ['QUA','3',[['11:00','Clínica Lume','Reunião de proposta']]],
