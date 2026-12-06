@@ -9,7 +9,7 @@ const STALE_CLAIM_MS = 3 * 60 * 1000;
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500);
 type ContactRow = { id:string; full_name:string; phone_e164:string; email:string|null; notes:string|null; tags:string[]; opt_in:boolean; marketing_opt_in:boolean; marketing_opt_out_at:string|null };
 function contactValue(contact: ContactRow, field: string) {
-  const first = contact.full_name.trim().split(/\\s+/)[0] || contact.full_name;
+  const first = contact.full_name.trim().split(/\s+/)[0] || contact.full_name;
   switch (field) {
     case 'full_name': case 'nome_completo': return contact.full_name;
     case 'first_name': case 'nome': case 'nome_cliente': return first;
@@ -38,7 +38,7 @@ function requireTemplateParts(template: SyncedWhatsAppTemplate) {
   const footer = template.components.find(item => String(item.type).toUpperCase() === 'FOOTER') as Record<string,unknown>|undefined;
   const buttons = template.components.find(item => String(item.type).toUpperCase() === 'BUTTONS') as Record<string,unknown>|undefined;
   const texts=[text,typeof header?.text==='string'?header.text:'',typeof footer?.text==='string'?footer.text:'', ...(Array.isArray(buttons?.buttons)?buttons.buttons.map(item=>{const b=item as Record<string,unknown>;return String(b.text??'')+' '+String(b.url??'');}):[])];
-  return { variables:[...new Set(texts.flatMap(value=>[...value.matchAll(/{{\\s*([a-zA-Z][a-zA-Z0-9_]*)\\s*}}/g)].map(match=>match[1]!).filter(Boolean)))] };
+  return { variables:[...new Set(texts.flatMap(value=>[...value.matchAll(/{{\s*([a-zA-Z][a-zA-Z0-9_]*)\s*}}/g)].map(match=>match[1]!).filter(Boolean)))] };
 }
 export type CreateTemplateCampaignInput = { organizationId:string; name:string; templateId:string; tag:string; variableMappings:Record<string,string>; headerMediaUrl?:string|null; scheduledAt?:string|null; audienceFilters?:Record<string,unknown>; createdBy:string|null };
 export type CreateTemplateCampaignResult = { ok:true; campaignId:string; totalRecipients:number } | { ok:false; status:number; error:string };
@@ -58,7 +58,7 @@ export async function createTemplateCampaign(db:Db,input:CreateTemplateCampaignI
   const {data:contacts,error:contactsError}=await query.order('created_at',{ascending:true}).limit(10000);
   if(contactsError) return {ok:false,status:500,error:'Não foi possível consultar o público: '+contactsError.message};
   const unique=new Map<string,ContactRow>();
-  for(const row of (contacts??[]) as ContactRow[]) {const phone=String(row.phone_e164??'').replace(/\\D/g,'');if(phone.length>=10&&!unique.has(phone)) unique.set(phone,{...row,phone_e164:phone});}
+  for(const row of (contacts??[]) as ContactRow[]) {const phone=String(row.phone_e164??'').replace(/\D/g,'');if(phone.length>=10&&!unique.has(phone)) unique.set(phone,{...row,phone_e164:phone});}
   const recipients=[...unique.values()];
   if(!recipients.length) return {ok:false,status:422,error:'Nenhum contato do público possui autorização de WhatsApp e consentimento de marketing ativos.'};
   const rows=[] as Array<Record<string,unknown>>;
@@ -116,7 +116,7 @@ export async function runTemplateCampaignBatch(db:Db,deps:{send:SendFn;sleep?:(m
         await db.from('campaigns').update({sent_count:Number(counts?.sent_count??0)+1}).eq('id',campaign.id);
         result.sent++;
       }catch(error){
-        const message=errorText(error); const code=message.match(/meta_\\d{5,}/)?.[0]??(message.includes('131047')?'meta_131047':null);
+        const message=errorText(error); const code=message.match(/meta_\d{5,}/)?.[0]??(message.includes('131047')?'meta_131047':null);
         await db.from('campaign_recipients').update({status:'failed',error:message,failure_code:code,failed_at:now().toISOString()}).eq('id',recipient.id);
         const {data:counts}=await db.from('campaigns').select('failed_count').eq('id',campaign.id).maybeSingle();
         await db.from('campaigns').update({failed_count:Number(counts?.failed_count??0)+1}).eq('id',campaign.id);
