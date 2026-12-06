@@ -39,6 +39,7 @@ export type ProcessResult = {
   reminderReply?: { organizationId: string; contactId: string; conversationId: string; text: string };
   /** O cliente respondeu a pesquisa de satisfação com uma nota: o chamador agradece. */
   surveyReply?: PendingSurvey;
+  optOutReply?: { organizationId:string; contactId:string; conversationId:string; sessionId:string; phone:string };
 };
 
 export const DAPI_PROVIDER = 'd-api';
@@ -96,6 +97,18 @@ export function parseTimestamp(value: unknown): string {
     if (!Number.isNaN(date.getTime())) return date.toISOString();
   }
   return new Date().toISOString();
+}
+
+function isMarketingOptOut(type:string,data:Json,body:string|null):boolean {
+  const normalized=(body??'').normalize('NFD').replace(/\\p{Diacritic}/gu,'').toUpperCase().trim();
+  const nested=isRecord(data.data)?data.data:{};
+  const payload=[asString(nested.selected_id),asString(nested.payload),asString(data.buttonId),asString(data.button_id)].filter(Boolean).join(' ').toUpperCase();
+  if(/\\b(OPT_OUT|UNSUBSCRIBE|STOP_MARKETING|PARAR_CAMPANHAS|NAO_RECEBER_MAIS)\\b/.test(payload)) return true;
+  if(type==='template_button_reply'||type==='list_response'||type==='button'||type==='interactive') {
+    const answer=(asString(nested.selected_title)??asString(nested.selected_display_text)??asString(nested.title)??'').normalize('NFD').replace(/\\p{Diacritic}/gu,'').toUpperCase();
+    if(answer.includes('NAO RECEBER MAIS')||answer==='PARAR') return true;
+  }
+  return normalized==='PARAR'||normalized.includes('NAO RECEBER MAIS')||normalized.includes('NAO QUERO RECEBER');
 }
 
 function extractBody(type: string, data: Json): string | null {
@@ -289,6 +302,14 @@ async function handleMessageReceived(
   const nowIso = new Date().toISOString();
   const contact = await ensureContact(db, organizationId, phone, contactName);
   const contactId = contact.id;
+  const inboundBody=extractBody(type,data);
+  const optedOut=!fromMe&&isMarketingOptOut(type,data,inboundBody);
+  if(optedOut){
+    const updated=await db.from('contacts').update({marketing_opt_in:false,marketing_opt_out_at:new Date().toISOString(),marketing_opt_out_source:'whatsapp',marketing_opt_out_reason:inboundBody??'PARAR'}).eq('id',contactId).eq('organization_id',organizationId).select('id').single();
+    if(updated.error||!updated.data) throw new Error('contacts.marketing_opt_out: '+(updated.error?.message??'contato não atualizado'));
+    const event=await db.from('contact_marketing_events').upsert({organization_id:organizationId,contact_id:contactId,event_type:'opt_out',source:'whatsapp',reason:inboundBody??'PARAR',source_message_id:messageId},{onConflict:'source_message_id',ignoreDuplicates:true});
+    if(event.error) throw new Error('contact_marketing_events.opt_out: '+event.error.message);
+  }
   // Nota da pesquisa de satisfação ("1" a "5") logo depois de um encerramento: a mensagem fica na
   // conversa encerrada e vira a nota do cliente, sem reabrir o atendimento nem chamar a IA.
   const freshEarly = Date.now() - Date.parse(sentAt) < HISTORY_WINDOW_MS;
@@ -352,7 +373,9 @@ async function handleMessageReceived(
   if (Object.keys(patch).length > 0) {
     must(await db.from('conversations').update(patch).eq('id', conversation.id), 'conversations.update');
   }
-  if (!fromMe && isFresh) {
+  if(optedOut){
+    return {handled:true,reason:'marketing_opt_out',optOutReply:freshEarly?{organizationId,contactId,conversationId:conversation.id,sessionId,phone}:undefined};
+  }  if (!fromMe && isFresh) {
     must(await db.from('contacts').update({ last_interaction_at: nowIso }).eq('id', contactId), 'contacts.touch');
   }
 
