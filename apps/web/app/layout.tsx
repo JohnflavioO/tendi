@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import { PwaRegister } from '@/components/pwa-register';
 import { CookieConsent } from '@/components/cookie-consent';
+import { ToastViewport } from '@/components/toast-viewport';
 import './globals.css';
 
 // Inter: tipografia de interface usada pelos principais produtos SaaS; carregada pelo Next (sem pedido externo no navegador).
@@ -35,5 +36,5 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="pt-BR" className={inter.variable}><body>{children}<PwaRegister /><CookieConsent /></body></html>;
+  return <html lang="pt-BR" className={inter.variable}><body>{children}<PwaRegister /><CookieConsent /><ToastViewport /></body></html>;
 }
