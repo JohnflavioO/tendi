@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BookOpen, Building2, Clock3, Loader2, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { notifyToast } from '@/lib/toast';
 import {
   BRAZIL_TIMEZONES,
   DEFAULT_BUSINESS_HOURS,
@@ -43,8 +44,6 @@ const inputClass = 'td-input mt-1';
 const labelClass = 'block text-xs font-semibold text-slate-600';
 const cardClass = 'td-card p-5 sm:p-6';
 
-type Notice = { kind: 'ok' | 'error'; text: string } | null;
-
 /**
  * Informações do negócio que alimentam o agente de IA: descrição, produtos, políticas,
  * horário de atendimento humano, mensagens de transferência e base de conhecimento.
@@ -54,7 +53,6 @@ export function BusinessEditor({ organizationId, onChange }: { organizationId: s
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<BusinessProfile>(EMPTY_PROFILE);
   const [items, setItems] = useState<KnowledgeRow[]>([]);
-  const [notice, setNotice] = useState<Notice>(null);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState({ title: '', content: '' });
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -62,14 +60,13 @@ export function BusinessEditor({ organizationId, onChange }: { organizationId: s
 
   const load = useCallback(async () => {
     setLoading(true);
-    setNotice(null);
     const supabase = createClient() as any;
     const [profileResult, itemsResult] = await Promise.all([
       supabase.from('ai_business_profiles').select('*').eq('organization_id', organizationId).maybeSingle(),
       supabase.from('ai_knowledge_items').select('id,title,content,is_active').eq('organization_id', organizationId).order('created_at', { ascending: true }),
     ]);
     if (profileResult.error || itemsResult.error) {
-      setNotice({ kind: 'error', text: 'Não foi possível carregar as informações do negócio. Confirme se a migração do agente de IA foi aplicada.' });
+      notifyToast('Não foi possível carregar as informações do negócio. Confirme se a migração do agente de IA foi aplicada.', 'error');
       setLoading(false);
       return;
     }
@@ -101,59 +98,85 @@ export function BusinessEditor({ organizationId, onChange }: { organizationId: s
 
   async function saveProfile() {
     const hoursError = validateBusinessHours(profile.business_hours);
-    if (hoursError) { setNotice({ kind: 'error', text: hoursError }); return; }
-    if (!isValidTimezone(profile.timezone)) { setNotice({ kind: 'error', text: 'Fuso horário inválido.' }); return; }
+    if (hoursError) { notifyToast(hoursError, 'error'); return; }
+    if (!isValidTimezone(profile.timezone)) { notifyToast('Fuso horário inválido.', 'error'); return; }
+
     setSaving(true);
-    setNotice(null);
-    const supabase = createClient() as any;
-    const { error } = await supabase.from('ai_business_profiles').upsert({ organization_id: organizationId, ...profile }, { onConflict: 'organization_id' });
-    setSaving(false);
-    if (error) { setNotice({ kind: 'error', text: error.message }); return; }
-    setNotice({ kind: 'ok', text: 'Informações do negócio salvas.' });
-    onChange?.({ profile, knowledge: items });
+    try {
+      const supabase = createClient() as any;
+      const { error } = await supabase.from('ai_business_profiles').upsert(
+        { organization_id: organizationId, ...profile },
+        { onConflict: 'organization_id' },
+      );
+      if (error) throw error;
+      notifyToast('Informações do negócio salvas com sucesso.');
+      onChange?.({ profile, knowledge: items });
+    } catch (err) {
+      notifyToast(err instanceof Error && err.message ? err.message : 'Não foi possível salvar as informações do negócio.', 'error');
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function addItem(event: React.FormEvent) {
     event.preventDefault();
     const title = draft.title.trim();
     const content = draft.content.trim();
-    if (!title || !content) { setNotice({ kind: 'error', text: 'Preencha o título e o conteúdo.' }); return; }
+    if (!title || !content) { notifyToast('Preencha o título e o conteúdo.', 'error'); return; }
+
     setSaving(true);
-    setNotice(null);
-    const supabase = createClient() as any;
-    const { data, error } = await supabase.from('ai_knowledge_items').insert({ organization_id: organizationId, title, content }).select('id,title,content,is_active').single();
-    setSaving(false);
-    if (error || !data) { setNotice({ kind: 'error', text: error?.message ?? 'Não foi possível adicionar.' }); return; }
-    const next = [...items, data as KnowledgeRow];
-    setItems(next);
-    setDraft({ title: '', content: '' });
-    onChange?.({ profile, knowledge: next });
+    try {
+      const supabase = createClient() as any;
+      const { data, error } = await supabase.from('ai_knowledge_items')
+        .insert({ organization_id: organizationId, title, content })
+        .select('id,title,content,is_active').single();
+      if (error || !data) throw new Error(error?.message ?? 'Não foi possível adicionar o item à base de conhecimento.');
+      const next = [...items, data as KnowledgeRow];
+      setItems(next);
+      setDraft({ title: '', content: '' });
+      onChange?.({ profile, knowledge: next });
+      notifyToast('Item adicionado à base de conhecimento.');
+    } catch (err) {
+      notifyToast(err instanceof Error && err.message ? err.message : 'Não foi possível adicionar o item.', 'error');
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function saveItem(id: string, patch: Partial<Pick<KnowledgeRow, 'title' | 'content' | 'is_active'>>) {
     setSaving(true);
-    setNotice(null);
-    const supabase = createClient() as any;
-    const { error } = await supabase.from('ai_knowledge_items').update(patch).eq('id', id).eq('organization_id', organizationId);
-    setSaving(false);
-    if (error) { setNotice({ kind: 'error', text: error.message }); return; }
-    const next = items.map(item => (item.id === id ? { ...item, ...patch } : item));
-    setItems(next);
-    setEditingId(null);
-    onChange?.({ profile, knowledge: next });
+    try {
+      const supabase = createClient() as any;
+      const { error } = await supabase.from('ai_knowledge_items').update(patch).eq('id', id).eq('organization_id', organizationId);
+      if (error) throw error;
+      const next = items.map(item => (item.id === id ? { ...item, ...patch } : item));
+      setItems(next);
+      setEditingId(null);
+      onChange?.({ profile, knowledge: next });
+      notifyToast('Item da base de conhecimento atualizado.');
+    } catch (err) {
+      notifyToast(err instanceof Error && err.message ? err.message : 'Não foi possível atualizar o item.', 'error');
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function removeItem(id: string) {
     if (!window.confirm('Remover este item da base de conhecimento?')) return;
     setSaving(true);
-    setNotice(null);
-    const supabase = createClient() as any;
-    const { error } = await supabase.from('ai_knowledge_items').delete().eq('id', id).eq('organization_id', organizationId);
-    setSaving(false);
-    if (error) { setNotice({ kind: 'error', text: error.message }); return; }
-    const next = items.filter(item => item.id !== id);
-    setItems(next);
-    onChange?.({ profile, knowledge: next });
+    try {
+      const supabase = createClient() as any;
+      const { error } = await supabase.from('ai_knowledge_items').delete().eq('id', id).eq('organization_id', organizationId);
+      if (error) throw error;
+      const next = items.filter(item => item.id !== id);
+      setItems(next);
+      onChange?.({ profile, knowledge: next });
+      notifyToast('Item removido da base de conhecimento.');
+    } catch (err) {
+      notifyToast(err instanceof Error && err.message ? err.message : 'Não foi possível remover o item.', 'error');
+    } finally {
+      setSaving(false);
+    }
   }
 
   if (loading) return <div className="grid h-40 place-items-center"><Loader2 className="animate-spin text-tendi-indigo" /></div>;
