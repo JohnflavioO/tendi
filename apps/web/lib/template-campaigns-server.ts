@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ensureConversation } from './dapi-webhook';
-import { buildMetaTemplateComponents, renderTemplatePreview, type SyncedWhatsAppTemplate, type MetaTemplateComponent } from './whatsapp-templates';
+import { buildMetaTemplateComponents, renderTemplatePreview, templateParts, type SyncedWhatsAppTemplate, type MetaTemplateComponent } from './whatsapp-templates';
 type Db = SupabaseClient<any, any, any>;
 const MAX_RECIPIENTS_PER_RUN = 20;
 const MAX_CAMPAIGNS_PER_RUN = 5;
@@ -24,7 +24,7 @@ function resolveVariables(template: SyncedWhatsAppTemplate, contact: ContactRow,
   const values: Record<string,string> = {};
   const { variables } = (requireTemplateParts(template));
   for (const name of variables) {
-    const field = mappings[name] ?? (['nome_cliente','nome','first_name'].includes(name) ? 'first_name' : name);
+    const field = mappings[name] ?? (['nome_cliente','nome','first_name'].includes(name) ? 'first_name' : 'fixed');
     const value = field === 'fixed' ? (fixedValues[name] ?? '') : contactValue(contact, field);
     if (!value) throw new Error('Não foi possível preencher {{' + name + '}} para ' + contact.full_name + '. Mapeie essa variável para um campo válido.');
     values[name] = value;
@@ -51,7 +51,8 @@ export async function createTemplateCampaign(db:Db,input:CreateTemplateCampaignI
   if(templateError) return {ok:false,status:500,error:templateError.message};
   if(!templateRow) return {ok:false,status:409,error:'O modelo não está aprovado na conta Meta desta empresa. Sincronize os modelos e tente novamente.'};
   const template:SyncedWhatsAppTemplate={id:templateRow.meta_template_id,name:templateRow.name,status:templateRow.status,category:templateRow.category,language:templateRow.language,components:Array.isArray(templateRow.components)?templateRow.components:[],parameter_format:templateRow.parameter_format,quality_score:templateRow.quality_score,message_send_ttl_seconds:templateRow.validity_seconds};
-  if(template.parameter_format && template.parameter_format !== 'NAMED') return {ok:false,status:422,error:'Este modelo não usa variáveis nomeadas. Recrie-o na Meta com parâmetros nomeados.'};
+  if(template.parameter_format !== 'NAMED' || templateParts(template).positional) return {ok:false,status:422,error:'Este modelo não usa variáveis nomeadas. Recrie-o na Meta com parâmetros nomeados.'};
+  if(['image','video','document'].includes(templateParts(template).headerType) && (!input.headerMediaUrl || !/^https:\/\//i.test(input.headerMediaUrl))) return {ok:false,status:422,error:'Informe uma URL HTTPS pública para a mídia do cabeçalho.'};
   if(tag && tag !== 'all' && !/^[a-zA-Z0-9_ -]{1,40}$/.test(tag)) return {ok:false,status:400,error:'Etiqueta inválida.'};
   let query=db.from('contacts').select('id,full_name,phone_e164,email,notes,tags,opt_in,marketing_opt_in,marketing_opt_out_at').eq('organization_id',input.organizationId).eq('opt_in',true).eq('marketing_opt_in',true).is('marketing_opt_out_at',null).not('phone_e164','is',null);
   if(tag && tag !== 'all') query=query.contains('tags',[tag]);
