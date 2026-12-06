@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Award, Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { notifyToast } from '@/lib/toast';
 import { LOYALTY_POINTS_OPTIONS, MAX_SERVICE_POINTS, normalizeLoyaltySettings } from '@/lib/loyalty';
 import { fieldClass, labelClass, type AgendaOrganization, type Service } from '@/components/agenda/types';
 
@@ -40,10 +41,11 @@ export function LoyaltySettingsCard({ organization, services, canManage, custome
     const next = { ...current, loyalty: { enabled, pointsPerVisit, servicePoints: configuredPoints } };
     const { data, error } = await supabase.from('organizations').update({ agenda_settings: next }).eq('id', organization.id).select('id');
     setSaving(false);
-    if (error) { setMessage({ ok: false, text: `Não foi possível salvar: ${error.message}` }); return; }
-    if (!(data ?? []).length) { setMessage({ ok: false, text: 'Só o dono ou um administrador pode alterar a fidelidade.' }); return; }
+    if (error) { setMessage({ ok: false, text: `Não foi possível salvar: ${error.message}` }); notifyToast(error.message, 'error'); return; }
+    if (!(data ?? []).length) { const message = 'Só o dono ou um administrador pode alterar a fidelidade.'; setMessage({ ok: false, text: message }); notifyToast(message, 'error'); return; }
     await onChanged();
     setMessage({ ok: true, text: enabled ? 'Fidelidade ligada. Marcar um atendimento como "Atendido" já credita os pontos.' : 'Fidelidade desligada.' });
+    notifyToast(enabled ? 'Fidelidade ligada com sucesso.' : 'Fidelidade desligada com sucesso.');
   }
 
   return (
