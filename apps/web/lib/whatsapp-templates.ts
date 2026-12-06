@@ -14,8 +14,8 @@ export function templateParts(template: SyncedWhatsAppTemplate) {
   const format = asText(header.format).toUpperCase();
   const buttons = Array.isArray(buttonsComponent.buttons) ? buttonsComponent.buttons.map(asRecord) : [];
   const texts = [asText(header.text), asText(body.text), asText(footer.text), ...buttons.map(button => asText(button.text) + ' ' + asText(button.url))];
-  const variables = [...new Set(texts.flatMap(text => [...text.matchAll(/{{\\s*([a-zA-Z][a-zA-Z0-9_]*)\\s*}}/g)].map(match => match[1]!).filter(Boolean)))];
-  const positional = texts.some(text => /{{\\s*\\d+\\s*}}/.test(text));
+  const variables = [...new Set(texts.flatMap(text => [...text.matchAll(/{{\s*([a-zA-Z][a-zA-Z0-9_]*)\s*}}/g)].map(match => match[1]!).filter(Boolean)))];
+  const positional = texts.some(text => /{{\s*\d+\s*}}/.test(text));
   return { headerType: format === 'IMAGE' ? 'image' : format === 'VIDEO' ? 'video' : format === 'DOCUMENT' ? 'document' : format === 'TEXT' ? 'text' : 'none', headerText: asText(header.text), bodyText: asText(body.text), footerText: asText(footer.text), buttons, variables, positional } as const;
 }
 export function buildMetaTemplateComponents(input: { template: SyncedWhatsAppTemplate; values: Record<string, string>; headerMediaUrl?: string | null }) {
@@ -29,16 +29,16 @@ export function buildMetaTemplateComponents(input: { template: SyncedWhatsAppTem
       if (parts.headerType === 'image') { result.push({ type: 'header', parameters: [{ type: 'image', image: { link: input.headerMediaUrl } }] }); continue; }
       if (parts.headerType === 'video') { result.push({ type: 'header', parameters: [{ type: 'video', video: { link: input.headerMediaUrl } }] }); continue; }
       if (parts.headerType === 'document') { result.push({ type: 'header', parameters: [{ type: 'document', document: { link: input.headerMediaUrl } }] }); continue; }
-      const names = [...asText(component.text).matchAll(/{{\\s*([a-zA-Z][a-zA-Z0-9_]*)\\s*}}/g)].map(match => match[1]!);
+      const names = [...asText(component.text).matchAll(/{{\s*([a-zA-Z][a-zA-Z0-9_]*)\s*}}/g)].map(match => match[1]!);
       if (names.length) result.push({ type: 'header', parameters: names.map(name => { const value = values[name]; if (value === undefined || value === '') throw new Error('Preencha a variável {{' + name + '}}.'); return { type: 'text', parameter_name: name, text: value }; }) });
     }
     if (type === 'BODY') {
-      const names = [...asText(component.text).matchAll(/{{\\s*([a-zA-Z][a-zA-Z0-9_]*)\\s*}}/g)].map(match => match[1]!);
+      const names = [...asText(component.text).matchAll(/{{\s*([a-zA-Z][a-zA-Z0-9_]*)\s*}}/g)].map(match => match[1]!);
       if (names.length) result.push({ type: 'body', parameters: names.map(name => { const value = values[name]; if (value === undefined || value === '') throw new Error('Preencha a variável {{' + name + '}}.'); return { type: 'text', parameter_name: name, text: value }; }) });
     }
     if (type === 'BUTTONS') {
       const buttons = Array.isArray(component.buttons) ? component.buttons.map(asRecord) : [];
-      buttons.forEach((button,index) => { if (asText(button.type).toUpperCase() !== 'URL') return; const names = [...asText(button.url).matchAll(/{{\\s*([a-zA-Z][a-zA-Z0-9_]*)\\s*}}/g)].map(match => match[1]!); if (!names.length) return; const name = names[0]!; const value = values[name]; if (value === undefined || value === '') throw new Error('Preencha a variável {{' + name + '}} do botão.'); result.push({ type:'button', sub_type:'url', index:String(index), parameters:[{type:'text',text:value}] }); });
+      buttons.forEach((button,index) => { if (asText(button.type).toUpperCase() !== 'URL') return; const names = [...asText(button.url).matchAll(/{{\s*([a-zA-Z][a-zA-Z0-9_]*)\s*}}/g)].map(match => match[1]!); if (!names.length) return; const name = names[0]!; const value = values[name]; if (value === undefined || value === '') throw new Error('Preencha a variável {{' + name + '}} do botão.'); result.push({ type:'button', sub_type:'url', index:String(index), parameters:[{type:'text',text:value}] }); });
     }
   }
   return result;
