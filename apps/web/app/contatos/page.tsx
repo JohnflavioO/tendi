@@ -9,46 +9,39 @@ import { WorkspaceShell } from '@/components/workspace-shell';
 import { notifyToast } from '@/lib/toast';
 import { currentOrganizationId } from '@/lib/current-organization';
 import { contactDisplayName, findPhoneDuplicates, formatPhoneBR, isNamelessContact } from '@/lib/contact-duplicates';
+import { renderTemplatePreview, type SyncedWhatsAppTemplate } from '@/lib/whatsapp-templates';
 
-type Contact = {id:string;full_name:string;phone_e164:string|null;email:string|null;tags:string[];opt_in:boolean;whatsapp_consent_source:string|null;whatsapp_consent_at:string|null;whatsapp_consent_note:string|null;created_at:string;owner_id:string|null;loyalty_points:number};
-type Campaign = {id:string;name:string;message:string;tag:string;status:string;total_recipients:number;sent_count:number;failed_count:number;created_at:string};
+type Contact = {id:string;full_name:string;phone_e164:string|null;email:string|null;tags:string[];opt_in:boolean;marketing_opt_in:boolean;marketing_opt_out_at:string|null;marketing_opt_out_source:string|null;marketing_opt_out_reason:string|null;whatsapp_consent_source:string|null;whatsapp_consent_at:string|null;whatsapp_consent_note:string|null;created_at:string;owner_id:string|null;loyalty_points:number};
+type Campaign = {id:string;name:string;message:string;tag:string;status:string;template_name:string|null;template_category:string|null;total_recipients:number;sent_count:number;failed_count:number;skipped_count:number;delivered_count:number;read_count:number;replied_count:number;created_at:string};
 export default function ContactsPage(){
  const supabase=createClient() as any;
  const [orgId,setOrgId]=useState(''); const [rows,setRows]=useState<Contact[]>([]);
  const [privateMode,setPrivateMode]=useState(false); const [claiming,setClaiming]=useState('');
- const [consentContact,setConsentContact]=useState<Contact|null>(null); const [consentGranted,setConsentGranted]=useState(false); const [consentSource,setConsentSource]=useState('attendance'); const [consentNote,setConsentNote]=useState(''); const [consentSaving,setConsentSaving]=useState(false);
+ const [consentContact,setConsentContact]=useState<Contact|null>(null); const [consentGranted,setConsentGranted]=useState(false); const [consentSource,setConsentSource]=useState('attendance'); const [consentNote,setConsentNote]=useState(''); const [marketingGranted,setMarketingGranted]=useState(false); const [marketingNote,setMarketingNote]=useState(''); const [consentSaving,setConsentSaving]=useState(false);
  const [search,setSearch]=useState(''); const [tagFilter,setTagFilter]=useState(''); const [modal,setModal]=useState(false); const [saving,setSaving]=useState(false); const [error,setError]=useState('');
  const [name,setName]=useState(''); const [phone,setPhone]=useState(''); const [email,setEmail]=useState('');
- const [campaigns,setCampaigns]=useState<Campaign[]>([]); const [campaignModal,setCampaignModal]=useState(false); const [campaignName,setCampaignName]=useState(''); const [campaignTag,setCampaignTag]=useState('agendar'); const [campaignMessage,setCampaignMessage]=useState(''); const [campaignSaving,setCampaignSaving]=useState(false); const [campaignError,setCampaignError]=useState(''); const [campaignNotice,setCampaignNotice]=useState('');
- async function load(){const {data:u}=await supabase.auth.getUser();if(!u.user)return;const currentId=await currentOrganizationId(supabase);if(!currentId)return;const org={id:currentId};setOrgId(org.id);const {data:settings}=await supabase.from('sales_portfolio_settings').select('private_mode_enabled').eq('organization_id',org.id).maybeSingle();setPrivateMode(Boolean(settings?.private_mode_enabled));const {data,error:e}=await supabase.from('contacts').select('id,full_name,phone_e164,email,tags,opt_in,whatsapp_consent_source,whatsapp_consent_at,whatsapp_consent_note,created_at,owner_id,loyalty_points').eq('organization_id',org.id).order('created_at',{ascending:false});if(e)throw e;setRows(data??[]);const {data:campaignRows}=await supabase.from('campaigns').select('id,name,message,tag,status,total_recipients,sent_count,failed_count,created_at').eq('organization_id',org.id).order('created_at',{ascending:false});setCampaigns(campaignRows??[]);}
- async function createCampaignSubmit(e:React.FormEvent) {
-  e.preventDefault();
-  setCampaignSaving(true);
-  setCampaignError('');
-  setCampaignNotice('');
-  try {
-    const response = await fetch('/api/campaigns', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ organizationId: orgId, name: campaignName, message: campaignMessage, tag: campaignTag }),
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error ?? 'Não foi possível criar a campanha.');
-    setCampaignName('');
-    setCampaignMessage('');
-    setCampaignModal(false);
-    const success = `Campanha criada para ${result.totalRecipients} contato${result.totalRecipients === 1 ? '' : 's'} com opt-in confirmado. O envio começa em instantes.`;
-    setCampaignNotice(success);
-    notifyToast(success);
-    await load();
-  } catch (err) {
-    const message = err instanceof Error && err.message ? err.message : 'Não foi possível criar a campanha.';
-    setCampaignError(message);
-    notifyToast(message, 'error');
-  } finally {
-    setCampaignSaving(false);
-  }
-}
+ const [campaigns,setCampaigns]=useState<Campaign[]>([]); const [campaignModal,setCampaignModal]=useState(false); const [campaignName,setCampaignName]=useState(''); const [campaignTag,setCampaignTag]=useState('all'); const [templates,setTemplates]=useState<Array<Record<string,any>>>([]); const [templateId,setTemplateId]=useState(''); const [variableMappings,setVariableMappings]=useState<Record<string,string>>({}); const [headerMediaUrl,setHeaderMediaUrl]=useState(''); const [scheduledAt,setScheduledAt]=useState(''); const [testNumber,setTestNumber]=useState(''); const [testSending,setTestSending]=useState(false); const [campaignSaving,setCampaignSaving]=useState(false); const [campaignError,setCampaignError]=useState(''); const [campaignNotice,setCampaignNotice]=useState('');
+ async function load(){const {data:u}=await supabase.auth.getUser();if(!u.user)return;const currentId=await currentOrganizationId(supabase);if(!currentId)return;const org={id:currentId};setOrgId(org.id);const {data:settings}=await supabase.from('sales_portfolio_settings').select('private_mode_enabled').eq('organization_id',org.id).maybeSingle();setPrivateMode(Boolean(settings?.private_mode_enabled));const {data,error:e}=await supabase.from('contacts').select('id,full_name,phone_e164,email,tags,opt_in,marketing_opt_in,marketing_opt_out_at,marketing_opt_out_source,marketing_opt_out_reason,whatsapp_consent_source,whatsapp_consent_at,whatsapp_consent_note,created_at,owner_id,loyalty_points').eq('organization_id',org.id).order('created_at',{ascending:false});if(e)throw e;setRows(data??[]);const {data:campaignRows}=await supabase.from('campaigns').select('id,name,message,tag,status,template_name,template_category,total_recipients,sent_count,failed_count,skipped_count,delivered_count,read_count,replied_count,created_at').eq('organization_id',org.id).order('created_at',{ascending:false});setCampaigns(campaignRows??[]);}
+ const selectedTemplate=templates.find(item=>item.id===templateId) as (Record<string,any>&{variables?:string[];header_type?:string;body_text?:string;name:string;language:string;category:string;status:string})|undefined;
+ const eligiblePreviewContact=rows.find(contact=>contact.opt_in&&contact.marketing_opt_in&&!contact.marketing_opt_out_at&&contact.phone_e164);
+ const previewValues=useMemo(()=>{const output:Record<string,string>={};for(const variable of selectedTemplate?.variables??[]){const field=variableMappings[variable]??(['nome_cliente','nome','first_name'].includes(variable)?'first_name':variable);const first=eligiblePreviewContact?.full_name?.trim().split(/\\s+/)[0]??'Ana';const contact=eligiblePreviewContact;output[variable]=field==='full_name'?contact?.full_name??'Ana Souza':field==='first_name'?first:field==='phone'?contact?.phone_e164??'+55 85 99999-0000':field==='email'?contact?.email??'ana@exemplo.com':field==='notes'?contact?.notes??'Informação de exemplo':field==='tags'?(contact?.tags??['cliente']).join(', '):'Exemplo';}return output;},[selectedTemplate,variableMappings,eligiblePreviewContact]);
+ async function openCampaign(){
+   setCampaignName('');setCampaignTag(tagFilter||'all');setTemplateId('');setVariableMappings({});setHeaderMediaUrl('');setScheduledAt('');setCampaignError('');setCampaignModal(true);
+   try{const response=await fetch('/api/whatsapp/templates?organizationId='+encodeURIComponent(orgId),{cache:'no-store'});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error??'Não foi possível sincronizar modelos.');setTemplates(result.templates??[]);}
+   catch(error){const message=error instanceof Error?error.message:'Não foi possível sincronizar modelos.';setCampaignError(message);notifyToast(message,'error');}
+ }
+ async function sendCampaignTest(){
+   if(!templateId||!testNumber.trim()){notifyToast('Escolha um modelo e informe seu número para teste.','error');return;}
+   setTestSending(true);
+   try{const response=await fetch('/api/campaigns/test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({organizationId:orgId,templateId,to:testNumber,variableValues:previewValues,headerMediaUrl})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error??'Falha ao enviar o teste.');notifyToast('Mensagem de teste enviada. Confira no WhatsApp.');}
+   catch(error){const message=error instanceof Error?error.message:'Falha ao enviar o teste.';setCampaignError(message);notifyToast(message,'error');}finally{setTestSending(false);}
+ }
+ async function createCampaignSubmit(e:React.FormEvent){
+   e.preventDefault();if(!selectedTemplate){setCampaignError('Escolha um modelo aprovado.');return;}
+   setCampaignSaving(true);setCampaignError('');setCampaignNotice('');
+   try{const response=await fetch('/api/campaigns',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({organizationId:orgId,name:campaignName,templateId,tag:campaignTag,variableMappings,headerMediaUrl:headerMediaUrl||null,scheduledAt:scheduledAt?new Date(scheduledAt).toISOString():null,audienceFilters:{tag:campaignTag}})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error??'Não foi possível criar a campanha.');setCampaignModal(false);const success=scheduledAt?'Campanha agendada para '+new Date(scheduledAt).toLocaleString('pt-BR')+'.':`Campanha criada para ${result.totalRecipients} contatos elegíveis. O envio seguirá a fila e o limite do número.`;setCampaignNotice(success);notifyToast(success);await load();}
+   catch(error){const message=error instanceof Error?error.message:'Não foi possível criar a campanha.';setCampaignError(message);notifyToast(message,'error');}finally{setCampaignSaving(false);}
+ }
  useEffect(()=>{void load().catch(e=>setError(e.message));},[]);
  const allTags=useMemo(()=>[...new Set(rows.flatMap(c=>c.tags??[]))].sort(),[rows]);
  const filtered=useMemo(()=>rows.filter(c=>[c.full_name,c.phone_e164??'',c.email??''].some(v=>v.toLowerCase().includes(search.toLowerCase()))&&(!tagFilter||(c.tags??[]).includes(tagFilter))),[rows,search,tagFilter]);
@@ -104,7 +97,7 @@ export default function ContactsPage(){
     setClaiming('');
   }
 }
- function openConsent(contact:Contact){setConsentContact(contact);setConsentGranted(contact.opt_in);setConsentSource(contact.whatsapp_consent_source??'attendance');setConsentNote(contact.whatsapp_consent_note??'');setError('');}
+ function openConsent(contact:Contact){setConsentContact(contact);setConsentGranted(contact.opt_in);setConsentSource(contact.whatsapp_consent_source??'attendance');setConsentNote(contact.whatsapp_consent_note??'');setMarketingGranted(Boolean(contact.marketing_opt_in&&!contact.marketing_opt_out_at));setMarketingNote('');setError('');}
  async function saveConsent(e: React.FormEvent) {
   e.preventDefault();
   if (!consentContact) return;
@@ -127,6 +120,12 @@ export default function ContactsPage(){
       whatsapp_consent_by: auth.user.id,
     }).eq('id', consentContact.id).eq('organization_id', orgId).select('id').single();
     if (updateError || !data) throw new Error(updateError?.message ?? 'Não foi possível atualizar a autorização.');
+    if(marketingGranted!==Boolean(consentContact.marketing_opt_in&&!consentContact.marketing_opt_out_at)){
+      if(marketingGranted&&!marketingNote.trim()) throw new Error('Registre como o cliente autorizou receber ofertas e campanhas.');
+      const marketingResponse=await fetch('/api/contacts/marketing-consent',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({organizationId:orgId,contactId:consentContact.id,optedIn:marketingGranted,source:marketingGranted?'manual_confirmed':'manual',note:marketingNote.trim()})});
+      const marketingResult=await marketingResponse.json().catch(()=>({}));
+      if(!marketingResponse.ok) throw new Error(marketingResult.error??'Não foi possível salvar a preferência de marketing.');
+    }
     setConsentContact(null);
     notifyToast('Autorização do contato atualizada.');
     await load();
