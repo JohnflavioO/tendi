@@ -58,7 +58,7 @@ export default function SettingsPage() {
     setTeams(t.data ?? []);
     setLoading(false);
   }
-  useEffect(() => { void load().catch(e => { setMessage(e.message); setLoading(false); }); }, []);
+  useEffect(() => { void load().catch(e => { setMessage(e.message); notifyToast(e instanceof Error ? e.message : 'Não foi possível carregar as configurações.', 'error'); setLoading(false); }); }, []);
 
   async function saveName() {
     if (!org || !name.trim()) return;
@@ -89,7 +89,7 @@ export default function SettingsPage() {
 
       <section className={card}>
         <div className="mb-5 flex items-center gap-3"><span className="td-icon"><Building2 size={20} /></span><div><h2 className="td-title">Dados da empresa</h2><p className="text-xs text-slate-400">Nome que aparece para a equipe e no TendiDesk</p></div></div>
-        {canEditCompany && org && <div className="mb-4"><p className="td-label mb-2">Logo da empresa</p><ImageUpload bucket="brand-assets" folder={org.id} value={org.logo_url} label="Alterar logo" fit="contain" onSaved={async url => { const { error } = await supabase.from('organizations').update({ logo_url: url }).eq('id', org.id); if (error) throw error; setOrg({ ...org, logo_url: url }); }} /></div>}
+        {canEditCompany && org && <div className="mb-4"><p className="td-label mb-2">Logo da empresa</p><ImageUpload bucket="brand-assets" folder={org.id} value={org.logo_url} label="Alterar logo" fit="contain" onSaved={async url => { const { error } = await supabase.from('organizations').update({ logo_url: url }).eq('id', org.id); if (error) { notifyToast(error.message, 'error'); throw error; } setOrg({ ...org, logo_url: url }); notifyToast('Logo da empresa atualizada.'); }} /></div>}
         <label className="mb-4 block"><span className="td-label">Nome da empresa</span>
           <input value={name} disabled={!canEditCompany} onChange={e => setName(e.target.value)} className="td-input" />
           {!canEditCompany && <span className="mt-1 block text-[11px] text-slate-400">Só o admin principal ou um administrador altera o nome.</span>}
