@@ -203,7 +203,7 @@ export default function ContactsPage(){
  <label className="mb-4 block"><span className="td-label">Agendar envio (opcional)</span><input type="datetime-local" value={scheduledAt} onChange={e=>setScheduledAt(e.target.value)} min={new Date().toISOString().slice(0,16)} className="td-input"/><span className="mt-1 block text-[11px] text-slate-400">Deixe vazio para iniciar assim que a campanha for criada.</span></label>
  {campaignError&&<p role="alert" className="mb-3 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{campaignError}</p>}
  <div className="mt-4 flex flex-wrap justify-end gap-2"><button type="button" onClick={()=>setCampaignModal(false)} className="td-btn td-btn-secondary">Cancelar</button><button disabled={campaignSaving||!selectedTemplate} className="td-btn td-btn-teal">{campaignSaving&&<Loader2 className="animate-spin" size={14}/>} {scheduledAt?"Agendar campanha":"Criar campanha"}</button></div>
-</form></div>}}
+</form></div>}
  </WorkspaceShell>;
 }
 function Field({label,value,set,type='text',required=false}:{label:string;value:string;set:(v:string)=>void;type?:string;required?:boolean}){return <label className="mb-4 block"><span className="td-label">{label}</span><input required={required} type={type} value={value} onChange={e=>set(e.target.value)} className="td-input"/></label>}
