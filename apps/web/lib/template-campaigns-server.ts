@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ensureConversation } from './dapi-webhook';
-import { buildMetaTemplateComponents, renderTemplatePreview, type SyncedWhatsAppTemplate } from './whatsapp-templates';
+import { buildMetaTemplateComponents, renderTemplatePreview, type SyncedWhatsAppTemplate, type MetaTemplateComponent } from './whatsapp-templates';
 type Db = SupabaseClient<any, any, any>;
 const MAX_RECIPIENTS_PER_RUN = 20;
 const MAX_CAMPAIGNS_PER_RUN = 5;
