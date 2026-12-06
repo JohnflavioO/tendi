@@ -97,7 +97,7 @@ export async function runTemplateCampaignBatch(db:Db,deps:{send:SendFn;sleep?:(m
       const claim=await db.from('campaign_recipients').update({status:'sending',claimed_at:now().toISOString()}).eq('id',recipient.id).or(claimable).select('id');
       if(claim.error||!Array.isArray(claim.data)||claim.data.length===0) continue;
       const {data:contact}=await db.from('contacts').select('opt_in,marketing_opt_in,marketing_opt_out_at,full_name').eq('id',recipient.contact_id).eq('organization_id',campaign.organization_id).maybeSingle();
-      if(!contact || !contact.opt_in || !contact.marketing_opt_in || contact.marketing_opt_out_at){await db.from('campaign_recipients').update({status:'skipped',error:'Contato sem consentimento de marketing ativo ou com opt-out.'}).eq('id',recipient.id);result.skipped++;await sleep(SEND_SPACING_MS);continue;}
+      if(!contact || !contact.opt_in || !contact.marketing_opt_in || contact.marketing_opt_out_at){await db.from('campaign_recipients').update({status:'skipped',error:'Contato sem consentimento de marketing ativo ou com opt-out.'}).eq('id',recipient.id);const {data:skipCount}=await db.from('campaigns').select('skipped_count').eq('id',campaign.id).maybeSingle();await db.from('campaigns').update({skipped_count:Number(skipCount?.skipped_count??0)+1}).eq('id',campaign.id);result.skipped++;await sleep(SEND_SPACING_MS);continue;}
       try{
         const template:SyncedWhatsAppTemplate={id:'',name:campaign.template_name,status:'APPROVED',category:campaign.template_category,language:campaign.template_language,components:campaign.template_components};
         const components=buildMetaTemplateComponents({template,values:recipient.variable_values??{},headerMediaUrl:campaign.header_media_url});
@@ -116,7 +116,7 @@ export async function runTemplateCampaignBatch(db:Db,deps:{send:SendFn;sleep?:(m
         await db.from('campaigns').update({sent_count:Number(counts?.sent_count??0)+1}).eq('id',campaign.id);
         result.sent++;
       }catch(error){
-        const message=errorText(error); const code=message.match(/meta_\d{5,}/)?.[0]??(message.includes('131047')?'meta_131047':null);
+        const rawMessage=errorText(error); const code=rawMessage.match(/meta_\d{5,}/)?.[0]??(rawMessage.includes('131047')?'meta_131047':null); const message=code==='meta_131047'?'meta_131047: fora da janela sem modelo aprovado. '+rawMessage:rawMessage;
         await db.from('campaign_recipients').update({status:'failed',error:message,failure_code:code,failed_at:now().toISOString()}).eq('id',recipient.id);
         const {data:counts}=await db.from('campaigns').select('failed_count').eq('id',campaign.id).maybeSingle();
         await db.from('campaigns').update({failed_count:Number(counts?.failed_count??0)+1}).eq('id',campaign.id);
