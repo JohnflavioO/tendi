@@ -63,11 +63,11 @@ export default function LoginPage() {
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -left-20 -z-10 h-64 w-[70%] rounded-full bg-[#CB0A9F]/20 blur-[100px]" />
         <div aria-hidden="true" className="pointer-events-none absolute right-0 top-1/3 -z-10 h-72 w-72 rounded-full bg-[#004751]/35 blur-[100px]" />
 
-        <Link href={OFFICIAL_SITE} aria-label="Ir para o site oficial TendiDesk" className="relative z-20 inline-flex w-fit rounded-lg outline-offset-8 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#F0BCD9]">
+        <Link href={OFFICIAL_SITE} aria-label="Ir para o site oficial TendiDesk" className="relative z-20 mb-10 inline-flex w-fit rounded-lg outline-offset-8 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#F0BCD9] lg:mb-0">
           <img src="/brand/tendidesk-logo-branca.png" alt="TendiDesk" width="1291" height="640" className="h-12 w-auto object-contain lg:h-14" />
         </Link>
 
-        <div className="relative z-10 mt-12 max-w-[47rem] pb-8 sm:mt-14 lg:my-auto lg:mt-0 lg:max-w-[43%] lg:pb-0 xl:max-w-[44%]">
+        <div className="relative z-10 mt-6 max-w-[47rem] pb-4 sm:mt-8 lg:mt-14 lg:max-w-[46%] lg:pb-0 xl:mt-16 xl:max-w-[45%]">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.06] px-3.5 py-2 text-[10px] font-bold uppercase tracking-[.19em] text-[#F0BCD9] sm:text-[11px]">
             <span className="size-1.5 rounded-full bg-[#CB0A9F]" /> Atendimento omnichannel
           </span>
@@ -90,7 +90,7 @@ export default function LoginPage() {
         <img
           src="/brand/tendidesk-login-illustration.svg"
           alt="Notebook e celular com painel de atendimento, canais conectados, agenda, contatos e indicadores"
-          className="pointer-events-none relative z-0 mx-auto -mt-5 w-full max-w-[650px] object-contain drop-shadow-[0_24px_35px_rgba(0,0,0,.28)] sm:-mt-8 lg:absolute lg:bottom-[8%] lg:right-[-1%] lg:mt-0 lg:w-[62%] lg:max-w-[760px] xl:bottom-[9%] xl:w-[61%]"
+          className="pointer-events-none relative z-0 mx-auto -mt-2 w-full max-w-[560px] object-contain drop-shadow-[0_20px_28px_rgba(0,0,0,.22)] sm:mt-0 lg:absolute lg:bottom-[7%] lg:right-[1%] lg:mt-0 lg:w-[55%] lg:max-w-[660px] xl:bottom-[8%] xl:w-[56%]"
         />
         <p className="relative z-10 mt-3 text-[11px] tracking-wide text-white/45 lg:absolute lg:bottom-8 lg:left-12 lg:mt-0 xl:left-16">TendiDesk · Atendimento e CRM conversacional</p>
       </section>
