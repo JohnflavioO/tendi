@@ -185,7 +185,6 @@ export function BusinessEditor({ organizationId, onChange }: { organizationId: s
   const overBudget = used > MAX_KNOWLEDGE_CHARS;
 
   return <div className="space-y-5">
-    {notice && <p role={notice.kind === 'error' ? 'alert' : 'status'} className={notice.kind === 'error' ? 'rounded-xl bg-rose-50 px-4 py-3 text-xs text-rose-700 ring-1 ring-inset ring-rose-600/10' : 'rounded-xl bg-emerald-50 px-4 py-3 text-xs text-emerald-700 ring-1 ring-inset ring-emerald-600/10'}>{notice.text}</p>}
 
     <section className={cardClass}>
       <div className="mb-4 flex items-center gap-3"><span className="td-icon"><Building2 size={20} /></span><div><h3 className="td-title">Sobre o negócio</h3><p className="text-xs text-slate-400">O agente usa estas informações para responder. Quanto mais claro, melhor.</p></div></div>
