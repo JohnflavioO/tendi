@@ -4,7 +4,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { waitUntil } from '@vercel/functions';
 import { dapiRequest, getDapiWebhookSecret } from '@/lib/dapi';
 import { processDapiEvent, type ProcessResult } from '@/lib/dapi-webhook';
-import { handleReminderReply } from '@/lib/agenda-reminders-server';
+import { handleReminderReply, sendSystemMessage } from '@/lib/agenda-reminders-server';
 import { runAiAutoReply, type AiTrigger } from '@/lib/ai-reply';
 import { generateReply } from '@/lib/ai-llm';
 import { resolveProviderKey } from '@/lib/ai-keys';
@@ -45,7 +45,14 @@ async function replyWithAi(db: Db, trigger: AiTrigger) {
  * (confirma ou pede para remarcar). Se responder, a agenda é atualizada e a IA não entra;
  * caso contrário, segue a resposta automática da IA quando ela estiver ligada na conversa.
  */
-async function afterMessage(db: Db, reminderReply: ReminderCandidate | undefined, aiTrigger: AiTrigger | undefined) {
+async function afterMessage(db: Db, optOutReply: {organizationId:string;contactId:string;conversationId:string;sessionId:string;phone:string}|undefined, reminderReply: ReminderCandidate | undefined, aiTrigger: AiTrigger | undefined) {
+  if(optOutReply){
+    try{
+      const outcome=await sendSystemMessage(db as any,{organizationId:optOutReply.organizationId,sessionId:optOutReply.sessionId,conversationId:optOutReply.conversationId,phone:optOutReply.phone,text:'Tudo bem, você não vai receber mais mensagens de ofertas e campanhas. Se precisar de atendimento, é só chamar aqui.',kind:'marketing_opt_out'},(path,body)=>dapiRequest<unknown>(path,{method:'POST',body:JSON.stringify(body),signal:AbortSignal.timeout(20_000)}));
+      if(!outcome.ok) console.error('[Marketing opt-out] não foi possível enviar confirmação',{conversationId:optOutReply.conversationId,error:outcome.error});
+    }catch(error){console.error('[Marketing opt-out] falha ao enviar confirmação',{conversationId:optOutReply.conversationId,message:error instanceof Error?error.message:String(error)});}
+    return;
+  }
   if (reminderReply) {
     try {
       const outcome = await handleReminderReply(db as any, reminderReply, {
@@ -130,7 +137,7 @@ export async function POST(request: Request, { params }: Context) {
   try {
     const db = adminClient();
     const result = await processDapiEvent(db, { event, sessionId, traceId, data });
-    if (result.reminderReply || result.aiTrigger) waitUntil(afterMessage(db, result.reminderReply, result.aiTrigger));
+    if (result.optOutReply || result.reminderReply || result.aiTrigger) waitUntil(afterMessage(db, result.optOutReply, result.reminderReply, result.aiTrigger));
     // Nota da pesquisa de satisfação: agradece o cliente pelo WhatsApp.
     if (result.surveyReply) waitUntil(sendSurveyThanks(db as any, result.surveyReply, { send: (path, body) => dapiRequest<unknown>(path, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) }) }));
     console.info('[D-API webhook]', {

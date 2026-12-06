@@ -7,6 +7,7 @@ import {
 import { listAvailableSlots } from './agenda-slots-server';
 import { DAPI_PROVIDER, ensureContact, ensureConversation } from './dapi-webhook';
 import { isOrganizationBlocked } from './trial';
+import { buildMetaTemplateComponents, renderTemplatePreview, templateParts, type SyncedWhatsAppTemplate } from './whatsapp-templates';
 
 /**
  * Lembretes da agenda no servidor: envio agendado e tratamento da resposta do cliente.
@@ -49,30 +50,37 @@ export async function connectedSession(db: Db, organizationId: string): Promise<
  */
 export async function sendSystemMessage(db: Db, input: {
   organizationId: string; sessionId: string; conversationId: string; phone: string; text: string; kind: string; appointmentId?: string; senderName?: string;
+  template?: { name:string; language:string; components:Array<Record<string,unknown>> };
 }, send: SendFn): Promise<{ ok: true } | { ok: false; error: string }> {
   const payload = { source: 'agenda', kind: input.kind, appointment_id: input.appointmentId ?? null, sender: { type: 'system', name: input.senderName ?? SYSTEM_SENDER_NAME } };
+  const messagePayload = input.template ? { ...payload, template_name:input.template.name, template_language:input.template.language, template_components:input.template.components } : payload;
   const inserted = await db.from('messages').insert({
     organization_id: input.organizationId,
     conversation_id: input.conversationId,
     direction: 'outbound',
-    message_type: 'text',
+    message_type: input.template ? 'template' : 'text',
     body: input.text,
     delivery_status: 'queued',
     provider: DAPI_PROVIDER,
     sent_at: new Date().toISOString(),
-    payload,
+    payload: messagePayload,
   }).select('id').single();
   if (inserted.error || !inserted.data) return { ok: false, error: `Não foi possível registrar a mensagem: ${inserted.error?.message ?? 'sem retorno'}` };
   const messageId = (inserted.data as { id: string }).id;
 
   try {
-    await send('/messages/send/text', { sessionId: input.sessionId, to: input.phone.replace(/\D/g, ''), text: input.text });
-    await db.from('messages').update({ delivery_status: 'sent', sent_at: new Date().toISOString() }).eq('id', messageId);
+    const response = input.template
+      ? await send('/messages/send/template', { sessionId:input.sessionId, to:input.phone.replace(/\D/g,''), templateName:input.template.name, language:input.template.language, components:input.template.components })
+      : await send('/messages/send/text', { sessionId: input.sessionId, to: input.phone.replace(/\D/g, ''), text: input.text });
+    const root=response&&typeof response==='object'?response as Record<string,unknown>:{};
+    const nested=root.data&&typeof root.data==='object'?root.data as Record<string,unknown>:{};
+    const providerMessageId=typeof root.messageId==='string'?root.messageId:typeof nested.messageId==='string'?nested.messageId:null;
+    await db.from('messages').update({ delivery_status: 'sent', provider_message_id:providerMessageId, sent_at: new Date().toISOString() }).eq('id', messageId);
     await db.from('conversations').update({ last_message_at: new Date().toISOString() }).eq('id', input.conversationId);
     return { ok: true };
   } catch (error) {
     const reason = errorText(error);
-    await db.from('messages').update({ delivery_status: 'failed', payload: { ...payload, error: reason } }).eq('id', messageId);
+    await db.from('messages').update({ delivery_status: 'failed', payload: { ...messagePayload, error: reason } }).eq('id', messageId);
     return { ok: false, error: reason };
   }
 }
@@ -116,8 +124,9 @@ export async function runAgendaReminders(db: Db, deps: { send: SendFn; now?: () 
     result.checked += (due.data ?? []).length;
     if (!appointments.length) continue;
 
-    const sessionId = await connectedSession(db, org.id);
-    if (!sessionId) { result.skipped += appointments.length; continue; }
+    const {data:whatsappConnection}=await db.from('channel_connections').select('id,provider_account_id,status').eq('organization_id',org.id).eq('channel','whatsapp').maybeSingle();
+    const sessionId=whatsappConnection?.status==='connected'?whatsappConnection.provider_account_id:null;
+    if (!whatsappConnection || !sessionId) { result.skipped += appointments.length; continue; }
 
     const professionalIds = [...new Set(appointments.map(item => item.professional_id))];
     const professionals = await db.from('agenda_professionals').select('id,name').in('id', professionalIds);
@@ -145,7 +154,31 @@ export async function runAgendaReminders(db: Db, deps: { send: SendFn; now?: () 
           now: now(),
           timeZone,
         }));
-        outcome = await sendSystemMessage(db, { organizationId: org.id, sessionId, conversationId, phone: appointment.customer_phone, text, kind: 'reminder', appointmentId: appointment.id }, deps.send);
+        const lastInbound=await db.from('messages').select('sent_at,created_at').eq('organization_id',org.id).eq('conversation_id',conversationId).eq('direction','inbound').order('sent_at',{ascending:false,nullsFirst:false}).limit(1).maybeSingle();
+        if(lastInbound.error) throw new Error('Não foi possível verificar a janela de atendimento: '+lastInbound.error.message);
+        const lastInboundAt=lastInbound.data?.sent_at??lastInbound.data?.created_at??null;
+        const insideWindow=Boolean(lastInboundAt&&now().getTime()-Date.parse(lastInboundAt)<=24*60*60*1000);
+        if(insideWindow){
+          outcome = await sendSystemMessage(db, { organizationId: org.id, sessionId, conversationId, phone: appointment.customer_phone, text, kind: 'reminder', appointmentId: appointment.id }, deps.send);
+        }else{
+          const {data:templateRow,error:templateError}=await db.from('whatsapp_message_templates').select('*').eq('organization_id',org.id).eq('connection_id',whatsappConnection.id).eq('name','lembrete_agendamento').eq('language','pt_BR').eq('status','APPROVED').is('deleted_at',null).maybeSingle();
+          if(templateError) throw new Error('Falha ao consultar lembrete_agendamento: '+templateError.message);
+          if(!templateRow){
+            const failure='meta_131047: fora da janela sem modelo lembrete_agendamento aprovado na conta Meta desta empresa.';
+            await db.from('messages').insert({organization_id:org.id,conversation_id:conversationId,direction:'outbound',message_type:'template',body:text,delivery_status:'failed',provider:DAPI_PROVIDER,sent_at:now().toISOString(),payload:{source:'agenda',kind:'reminder',appointment_id:appointment.id,error:failure}});
+            outcome={ok:false,error:failure};
+          }else{
+            const template:SyncedWhatsAppTemplate={id:templateRow.meta_template_id,name:templateRow.name,status:templateRow.status,category:templateRow.category,language:templateRow.language,components:Array.isArray(templateRow.components)?templateRow.components:[],parameter_format:templateRow.parameter_format};
+            if(template.parameter_format!=='NAMED'||templateParts(template).positional) throw new Error('O modelo lembrete_agendamento não usa variáveis nomeadas. Recrie-o na Meta com parâmetros nomeados.');
+            const vars=templateParts(template).variables; const customerFirst=appointment.customer_name.trim().split(/\s+/)[0]??appointment.customer_name;
+            const local=localParts(appointment.starts_at,timeZone); const dateText=reminderDayLabel(appointment.starts_at,now(),timeZone); const timeText=formatMinutes(local.minutes);
+            const values:Record<string,string>={nome_cliente:customerFirst,nome:customerFirst,nome_empresa:org.name,empresa:org.name,servico:appointment.service_name??'seu atendimento',nome_servico:appointment.service_name??'seu atendimento',profissional:professionalName.get(appointment.professional_id)??'nossa equipe',nome_profissional:professionalName.get(appointment.professional_id)??'nossa equipe',data:dateText,hora:timeText,data_hora:dateText+' às '+timeText};
+            const mapped:Record<string,string>={}; for(const variable of vars){if(!values[variable]) throw new Error('Variável {{'+variable+'}} não possui mapeamento no lembrete automático.');mapped[variable]=values[variable]!;}
+            const components=buildMetaTemplateComponents({template,values:mapped});
+            const templateText=renderTemplatePreview(template,mapped);
+            outcome=await sendSystemMessage(db,{organizationId:org.id,sessionId,conversationId,phone:appointment.customer_phone,text:templateText,kind:'reminder',appointmentId:appointment.id,template:{name:template.name,language:template.language,components}},deps.send);
+          }
+        }
       } catch (error) {
         outcome = { ok: false, error: errorText(error) };
       }

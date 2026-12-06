@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { dapiRequest } from '@/lib/dapi';
-import { runCampaignBatch } from '@/lib/campaigns-server';
+import { runTemplateCampaignBatch } from '@/lib/template-campaigns-server';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await runCampaignBatch(admin as any, {
+    const result = await runTemplateCampaignBatch(admin as any, {
       send: (path, body) => dapiRequest<unknown>(path, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) }),
     });
     console.info('[Campanhas]', result);

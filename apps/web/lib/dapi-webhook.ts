@@ -39,6 +39,7 @@ export type ProcessResult = {
   reminderReply?: { organizationId: string; contactId: string; conversationId: string; text: string };
   /** O cliente respondeu a pesquisa de satisfação com uma nota: o chamador agradece. */
   surveyReply?: PendingSurvey;
+  optOutReply?: { organizationId:string; contactId:string; conversationId:string; sessionId:string; phone:string };
 };
 
 export const DAPI_PROVIDER = 'd-api';
@@ -96,6 +97,20 @@ export function parseTimestamp(value: unknown): string {
     if (!Number.isNaN(date.getTime())) return date.toISOString();
   }
   return new Date().toISOString();
+}
+
+function isMarketingOptOut(type:string,data:Json,body:string|null):boolean {
+  const normalized=(body??'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toUpperCase().trim();
+  const nested=isRecord(data.data)?data.data:{};
+  const buttonReply=isRecord(nested.button_reply)?nested.button_reply:{};
+  const interactive=isRecord(nested.interactive)?nested.interactive:{};
+  const payload=[asString(nested.selected_id),asString(nested.payload),asString(data.buttonId),asString(data.button_id),asString(data.button_payload),asString(nested.button_payload)].filter(Boolean).join(' ').toUpperCase();
+  if(/\b(OPT_OUT|UNSUBSCRIBE|STOP_MARKETING|PARAR_CAMPANHAS|NAO_RECEBER_MAIS)\b/.test(payload)) return true;
+  if(type==='template_button_reply'||type==='list_response'||type==='button'||type==='interactive'||type==='button_reply'||type==='quick_reply'||type==='interactive_button_reply') {
+    const answer=(asString(nested.selected_title)??asString(nested.selected_display_text)??asString(buttonReply.title)??asString(buttonReply.text)??asString(interactive.title)??asString(nested.title)??asString(nested.button_text)??asString(data.button_text)??'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toUpperCase();
+    if(answer.includes('NAO RECEBER MAIS')||answer==='PARAR') return true;
+  }
+  return normalized==='PARAR'||normalized.includes('NAO RECEBER MAIS')||normalized.includes('NAO QUERO RECEBER');
 }
 
 function extractBody(type: string, data: Json): string | null {
@@ -289,6 +304,14 @@ async function handleMessageReceived(
   const nowIso = new Date().toISOString();
   const contact = await ensureContact(db, organizationId, phone, contactName);
   const contactId = contact.id;
+  const inboundBody=extractBody(type,data);
+  const optedOut=!fromMe&&isMarketingOptOut(type,data,inboundBody);
+  if(optedOut){
+    const updated=await db.from('contacts').update({marketing_opt_in:false,marketing_opt_out_at:new Date().toISOString(),marketing_opt_out_source:'whatsapp',marketing_opt_out_reason:inboundBody??'PARAR'}).eq('id',contactId).eq('organization_id',organizationId).select('id').single();
+    if(updated.error||!updated.data) throw new Error('contacts.marketing_opt_out: '+(updated.error?.message??'contato não atualizado'));
+    const event=await db.from('contact_marketing_events').upsert({organization_id:organizationId,contact_id:contactId,event_type:'opt_out',source:'whatsapp',reason:inboundBody??'PARAR',source_message_id:messageId},{onConflict:'source_message_id',ignoreDuplicates:true});
+    if(event.error) throw new Error('contact_marketing_events.opt_out: '+event.error.message);
+  }
   // Nota da pesquisa de satisfação ("1" a "5") logo depois de um encerramento: a mensagem fica na
   // conversa encerrada e vira a nota do cliente, sem reabrir o atendimento nem chamar a IA.
   const freshEarly = Date.now() - Date.parse(sentAt) < HISTORY_WINDOW_MS;
@@ -352,8 +375,20 @@ async function handleMessageReceived(
   if (Object.keys(patch).length > 0) {
     must(await db.from('conversations').update(patch).eq('id', conversation.id), 'conversations.update');
   }
-  if (!fromMe && isFresh) {
+  if(optedOut){
+    return {handled:true,reason:'marketing_opt_out',optOutReply:freshEarly?{organizationId,contactId,conversationId:conversation.id,sessionId,phone}:undefined};
+  }  if (!fromMe && isFresh) {
     must(await db.from('contacts').update({ last_interaction_at: nowIso }).eq('id', contactId), 'contacts.touch');
+  }
+
+  // Resposta do cliente a uma campanha: atribui à última mensagem de campanha recente na conversa.
+  if(!fromMe&&insertedId){
+    const outbound=await db.from('messages').select('id,payload,sent_at').eq('organization_id',organizationId).eq('conversation_id',conversation.id).eq('direction','outbound').eq('provider',DAPI_PROVIDER).order('sent_at',{ascending:false}).limit(10);
+    const campaignMessage=((outbound.data??[]) as Array<{id:string;payload:Json|null;sent_at:string|null}>).find(item=>isRecord(item.payload)&&item.payload.source==='campaign'&&item.sent_at!==null&&Date.now()-Date.parse(item.sent_at)<7*24*60*60*1000);
+    if(campaignMessage){
+      const updated=await db.from('campaign_recipients').update({status:'replied',replied_at:nowIso}).eq('message_id',campaignMessage.id).select('campaign_id').maybeSingle();
+      if(!updated.error&&updated.data?.campaign_id){const campaignId=updated.data.campaign_id as string;const counts=await db.from('campaigns').select('replied_count').eq('id',campaignId).maybeSingle();if(!counts.error&&counts.data)await db.from('campaigns').update({replied_count:Number(counts.data.replied_count??0)+1}).eq('id',campaignId);}
+    }
   }
 
   // CRM: número novo que escreve primeiro vira lead. Uma falha aqui nunca pode perder a mensagem.
@@ -428,10 +463,10 @@ async function handleDeliveryStatus(db: Db, connection: { organization_id: strin
   if (!messageId) return { handled: false, reason: 'status_without_message_id' };
   const next = envelope.event === 'message.read' ? 'read' : 'delivered';
 
-  const found = must<{ id: string; delivery_status: string }>(
+  const found = must<{ id: string; delivery_status: string; payload: Json|null }>(
     await db
       .from('messages')
-      .select('id,delivery_status')
+      .select('id,delivery_status,payload')
       .eq('organization_id', connection.organization_id)
       .eq('provider', DAPI_PROVIDER)
       .eq('provider_message_id', messageId)
@@ -445,7 +480,21 @@ async function handleDeliveryStatus(db: Db, connection: { organization_id: strin
   if (current === undefined) return { handled: false, reason: 'status_not_advanced' }; // failed/received: não mexe
   if (DELIVERY_RANK[next]! <= current) return { handled: false, reason: 'status_not_advanced' };
 
-  must(await db.from('messages').update({ delivery_status: next }).eq('id', found.id), 'messages.status_update');
+  const sourcePayload=isRecord(found.payload)?found.payload:{};
+  const pricing=envelope.data.pricing&&typeof envelope.data.pricing==='object'?envelope.data.pricing:null;
+  const mergedPayload=pricing?{...sourcePayload,meta_pricing:pricing}:sourcePayload;
+  must(await db.from('messages').update({ delivery_status: next, ...(pricing?{payload:mergedPayload}:{}) }).eq('id', found.id), 'messages.status_update');
+  if(sourcePayload.source==='campaign'&&sourcePayload.campaign_id){
+    const stamp=new Date().toISOString();
+    const update=next==='read'?{status:'read',read_at:stamp,...(pricing?{pricing}:{})}:{status:'delivered',delivered_at:stamp,...(pricing?{pricing}:{})};
+    const recipient=await db.from('campaign_recipients').update(update).eq('message_id',found.id).select('campaign_id').maybeSingle();
+    if(!recipient.error&&recipient.data?.campaign_id){
+      const campaignId=recipient.data.campaign_id as string;
+      const column=next==='read'?'read_count':'delivered_count';
+      const counts=await db.from('campaigns').select('sent_count,delivered_count,read_count').eq('id',campaignId).maybeSingle();
+      if(!counts.error&&counts.data) await db.from('campaigns').update({[column]:Number(counts.data[column]??0)+1}).eq('id',campaignId);
+    }
+  }
   return { handled: true };
 }
 

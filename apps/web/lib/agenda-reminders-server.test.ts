@@ -5,7 +5,7 @@ type Row = Record<string, any>;
 
 /** Banco em memória com o mínimo do construtor de consultas do Supabase usado pelos lembretes. */
 class FakeDb {
-  t: Record<string, Row[]> = { organizations: [], appointments: [], agenda_professionals: [], agenda_hours: [], channel_connections: [], contacts: [], conversations: [], messages: [], ai_agents: [] };
+  t: Record<string, Row[]> = { organizations: [], appointments: [], agenda_professionals: [], agenda_hours: [], channel_connections: [], contacts: [], conversations: [], messages: [], ai_agents: [], whatsapp_message_templates: [] };
   n = 0;
   from(table: string) { return new Query(this, table); }
 }
@@ -68,11 +68,14 @@ function seed(overrides: { reminders?: Row; org?: Row; connection?: Row | null }
   const db = new FakeDb();
   db.t.organizations.push({ id: ORG, name: 'Barbearia Central', status: 'active', trial_ends_at: null, timezone: 'America/Sao_Paulo', agenda_settings: { reminders: { enabled: true, hoursBefore: 24, ...overrides.reminders } }, ...overrides.org });
   db.t.agenda_professionals.push({ id: 'prof-1', name: 'Rafael' });
-  if (overrides.connection !== null) db.t.channel_connections.push({ organization_id: ORG, channel: 'whatsapp', provider_account_id: 'tendi-org-1', status: 'connected', ...overrides.connection });
+  if (overrides.connection !== null) db.t.channel_connections.push({ id: 'channel-1', organization_id: ORG, channel: 'whatsapp', provider_account_id: 'tendi-org-1', status: 'connected', ...overrides.connection });
+  db.t.contacts.push({id:'contact-existing',organization_id:ORG,full_name:'João Pedro',phone_e164:'+5585999990000'});
+  db.t.conversations.push({id:'conv-existing',organization_id:ORG,contact_id:'contact-existing',channel:'whatsapp',status:'open',ai_mode:'on'});
+  db.t.messages.push({id:'inbound-recent',organization_id:ORG,conversation_id:'conv-existing',direction:'inbound',sent_at:'2026-11-13T14:30:00Z',created_at:'2026-11-13T14:30:00Z'});
   return db;
 }
 const appointment = (extra: Row = {}): Row => ({
-  id: 'appt-1', organization_id: ORG, professional_id: 'prof-1', contact_id: null, conversation_id: null, customer_name: 'João Pedro',
+  id: 'appt-1', organization_id: ORG, professional_id: 'prof-1', contact_id: 'contact-existing', conversation_id: 'conv-existing', customer_name: 'João Pedro',
   customer_phone: '+5585999990000', service_name: 'Corte', starts_at: '2026-11-14T13:30:00Z', ends_at: '2026-11-14T14:00:00Z', status: 'scheduled',
   reminder_sent_at: null, reminder_status: null, reminder_reply: null, ...extra,
 });
@@ -100,12 +103,53 @@ describe('envio dos lembretes', () => {
     expect(saved).toMatchObject({ reminder_status: 'sent', reminder_error: null });
     expect(saved.contact_id).toBeTruthy();
     expect(saved.conversation_id).toBeTruthy();
-    expect(db.t.messages[0]).toMatchObject({ direction: 'outbound', delivery_status: 'sent', payload: { kind: 'reminder', sender: { type: 'system' } } });
+    expect(db.t.messages.find(message=>message.direction==='outbound')).toMatchObject({ direction: 'outbound', delivery_status: 'sent', payload: { kind: 'reminder', sender: { type: 'system' } } });
 
     // Segunda execução: nada novo é enviado.
     const second = await runAgendaReminders(db as any, deps(send));
     expect(second.sent).toBe(0);
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('envia lembrete_agendamento aprovado fora da janela de 24 horas', async () => {
+    const db = seed();
+    db.t.messages = [];
+    db.t.whatsapp_message_templates.push({
+      id:'template-1', organization_id:ORG, connection_id:'channel-1', meta_template_id:'meta-template-1',
+      name:'lembrete_agendamento', language:'pt_BR', category:'UTILITY', status:'APPROVED', parameter_format:'NAMED',
+      components:[{type:'BODY',text:'Olá {{nome_cliente}}, seu {{servico}} está marcado para {{data_hora}}.'}],
+      variables:['nome_cliente','servico','data_hora'], header_type:'none', deleted_at:null,
+    });
+    db.t.appointments.push(appointment());
+    const send = vi.fn().mockResolvedValue({messageId:'wamid.template-1'});
+    const result = await runAgendaReminders(db as any, deps(send));
+    expect(result).toMatchObject({sent:1,failed:0});
+    expect(send).toHaveBeenCalledWith('/messages/send/template',expect.objectContaining({
+      sessionId:'tendi-org-1',to:'5585999990000',templateName:'lembrete_agendamento',language:'pt_BR',
+    }));
+    expect(send.mock.calls[0]![1].components).toEqual([expect.objectContaining({
+      type:'body',parameters:expect.arrayContaining([
+        expect.objectContaining({parameter_name:'nome_cliente',text:'João'}),
+        expect.objectContaining({parameter_name:'servico',text:'Corte'}),
+      ]),
+    })]);
+    expect(db.t.messages.find(row=>row.direction==='outbound')).toMatchObject({
+      message_type:'template',delivery_status:'sent',payload:{template_name:'lembrete_agendamento'},
+    });
+  });
+
+  it('registra meta_131047 quando está fora da janela e não há modelo aprovado', async () => {
+    const db = seed();
+    db.t.messages = [];
+    db.t.appointments.push(appointment());
+    const send = vi.fn();
+    const result = await runAgendaReminders(db as any, deps(send));
+    expect(result).toMatchObject({sent:0,failed:1});
+    expect(send).not.toHaveBeenCalled();
+    expect(db.t.messages.find(row=>row.delivery_status==='failed')?.payload).toMatchObject({
+      error: expect.stringContaining('meta_131047: fora da janela sem modelo'),
+    });
+    expect(db.t.appointments[0]).toMatchObject({reminder_status:'failed'});
   });
 
   it('não envia com o recurso desligado', async () => {
@@ -163,7 +207,7 @@ describe('envio dos lembretes', () => {
     const send = vi.fn().mockRejectedValue(new Error('session not found'));
     expect(await runAgendaReminders(db as any, deps(send))).toMatchObject({ sent: 0, failed: 1 });
     expect(db.t.appointments[0]).toMatchObject({ reminder_status: 'failed', reminder_error: 'session not found' });
-    expect(db.t.messages[0]!.delivery_status).toBe('failed');
+    expect(db.t.messages.find(message=>message.direction==='outbound')!.delivery_status).toBe('failed');
     await runAgendaReminders(db as any, deps(send));
     expect(send).toHaveBeenCalledTimes(1);
   });
@@ -180,8 +224,9 @@ describe('envio dos lembretes', () => {
 describe('resposta do cliente ao lembrete', () => {
   function reminded() {
     const db = seed();
-    db.t.contacts.push({ id: 'contact-1', organization_id: ORG, phone_e164: '+5585999990000', full_name: 'João Pedro' });
-    db.t.conversations.push({ id: 'conv-1', organization_id: ORG, contact_id: 'contact-1', channel: 'whatsapp', status: 'open', ai_mode: 'on' });
+    db.t.contacts = [{ id: 'contact-1', organization_id: ORG, phone_e164: '+5585999990000', full_name: 'João Pedro' }];
+    db.t.conversations = [{ id: 'conv-1', organization_id: ORG, contact_id: 'contact-1', channel: 'whatsapp', status: 'open', ai_mode: 'on' }];
+    db.t.messages = [];
     db.t.appointments.push(appointment({ contact_id: 'contact-1', conversation_id: 'conv-1', reminder_sent_at: '2026-11-13T14:00:00Z', reminder_status: 'sent' }));
     return db;
   }
