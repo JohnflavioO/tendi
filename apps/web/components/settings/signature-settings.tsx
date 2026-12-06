@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Loader2, PenLine, Save } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { notifyToast } from '@/lib/toast';
 import { useWorkspaceRole } from '@/lib/use-workspace-role';
 import { AI_SUFFIX, DEFAULT_SIGNATURE, SIGNATURE_FORMATS, aiSigner, humanSigner, normalizeSignature, type SignatureSettings } from '@/lib/signature';
 
@@ -45,9 +46,10 @@ export function SignatureSettingsCard({ organizationId }: { organizationId: stri
     const settings = { ...connection.settings, signature: value };
     const { error } = await supabase.from('channel_connections').update({ settings }).eq('id', connection.id).eq('organization_id', organizationId);
     setSaving(false);
-    if (error) { setMessage({ ok: false, text: 'Não foi possível salvar. Só o dono e os administradores alteram a assinatura.' }); return; }
+    if (error) { setMessage({ ok: false, text: error.message }); notifyToast(error.message, 'error'); return; }
     setConnection({ ...connection, settings });
     setMessage({ ok: true, text: 'Assinatura salva. Vale para as próximas mensagens.' });
+    notifyToast('Assinatura salva. Vale para as próximas mensagens.');
   }
 
   const human = humanSigner({ name: myName, team: 'Suporte', format: value.format });

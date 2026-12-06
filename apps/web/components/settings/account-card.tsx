@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Check, KeyRound, Loader2, Mail, PenLine, UserRound, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { notifyToast } from '@/lib/toast';
 import { ROLE_INFO, type Role } from '@/lib/team';
 import { ImageUpload } from './image-upload';
 
@@ -39,26 +40,28 @@ export function AccountCard({ role, superAdmin }: { role?: Role | null; superAdm
   async function saveName(event: React.FormEvent) {
     event.preventDefault();
     const next = draft.replace(/\s+/g, ' ').trim();
-    if (next.length < 2) { setMessage({ ok: false, text: 'Use pelo menos 2 letras no nome.' }); return; }
+    if (next.length < 2) { setMessage({ ok: false, text: 'Use pelo menos 2 letras no nome.' }); notifyToast('Use pelo menos 2 letras no nome.', 'error'); return; }
     if (!user) return;
     setBusy('name'); setMessage(null);
     const { error } = await (createClient() as any).from('profiles').update({ full_name: next.slice(0, 80) }).eq('id', user.id);
     setBusy('');
-    if (error) { setMessage({ ok: false, text: 'Não foi possível salvar o nome.' }); return; }
+    if (error) { setMessage({ ok: false, text: error.message }); notifyToast(error.message, 'error'); return; }
     setName(next); setEditingName(false);
     setMessage({ ok: true, text: 'Nome atualizado.' });
+    notifyToast('Nome atualizado com sucesso.');
   }
 
   async function savePassword(event: React.FormEvent) {
     event.preventDefault();
-    if (password.length < 8) { setMessage({ ok: false, text: 'A senha precisa ter pelo menos 8 caracteres.' }); return; }
-    if (password !== confirm) { setMessage({ ok: false, text: 'As senhas não conferem.' }); return; }
+    if (password.length < 8) { setMessage({ ok: false, text: 'A senha precisa ter pelo menos 8 caracteres.' }); notifyToast('A senha precisa ter pelo menos 8 caracteres.', 'error'); return; }
+    if (password !== confirm) { setMessage({ ok: false, text: 'As senhas não conferem.' }); notifyToast('As senhas não conferem.', 'error'); return; }
     setBusy('password'); setMessage(null);
     const { error } = await (createClient() as any).auth.updateUser({ password });
     setBusy('');
-    if (error) { setMessage({ ok: false, text: /same/i.test(error.message) ? 'Escolha uma senha diferente da atual.' : 'Não foi possível alterar a senha.' }); return; }
+    if (error) { const message = /same/i.test(error.message) ? 'Escolha uma senha diferente da atual.' : error.message; setMessage({ ok: false, text: message }); notifyToast(message, 'error'); return; }
     setPassword(''); setConfirm(''); setChangingPassword(false);
     setMessage({ ok: true, text: 'Senha alterada. Use a nova senha no próximo login.' });
+    notifyToast('Senha alterada com sucesso.');
   }
 
   const roleLabel = superAdmin && !role ? 'Super Admin' : role ? ROLE_INFO[role].label : '—';

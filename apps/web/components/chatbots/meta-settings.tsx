@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, CircleCheck, CircleX, Facebook, Instagram, Loader2, Stethoscope, Unplug } from 'lucide-react';
+import { notifyToast } from '@/lib/toast';
 
 type Connection = { id: string; channel: string; display_name: string; status: string };
 type MetaPage = { id: string; name: string };
@@ -57,22 +58,24 @@ export function MetaConnectionCard({ organizationId, connections, canManage, onC
     const igError = params.get('igError');
     const metaStep = params.get('metaStep');
     const igConnected = params.get('igConnected');
-    if (metaError) { setError(ERROR_LABEL[metaError] ?? 'Não foi possível conectar o Messenger.'); cleanUrl(['metaError']); }
+    if (metaError) { const message = ERROR_LABEL[metaError] ?? 'Não foi possível conectar o Messenger.'; setError(message); notifyToast(message, 'error'); cleanUrl(['metaError']); }
     if (igError) {
       const detail = params.get('igDetail');
-      setError(`${ERROR_LABEL[igError] ?? 'Não foi possível conectar o Instagram.'}${detail ? ` (Meta: ${detail})` : ''}`);
+      const message = `${ERROR_LABEL[igError] ?? 'Não foi possível conectar o Instagram.'}${detail ? ` (Meta: ${detail})` : ''}`;
+      setError(message);
+      notifyToast(message, 'error');
       cleanUrl(['igError', 'igDetail']);
     }
-    if (igConnected) { setNotice(igConnected === '1' ? 'Instagram conectado.' : `Instagram conectado: @${igConnected}.`); cleanUrl(['igConnected']); void onChanged(); }
-    if (params.get('igWarning') === 'webhook') { setError('Instagram conectado, mas a Meta não aceitou inscrever a Página para receber mensagens. Desconecte e conecte de novo.'); cleanUrl(['igWarning']); }
+    if (igConnected) { const message = igConnected === '1' ? 'Instagram conectado.' : `Instagram conectado: @${igConnected}.`; setNotice(message); notifyToast(message); cleanUrl(['igConnected']); void onChanged(); }
+    if (params.get('igWarning') === 'webhook') { const message = 'Instagram conectado, mas a Meta não aceitou inscrever a Página para receber mensagens. Desconecte e conecte de novo.'; setError(message); notifyToast(message, 'error'); cleanUrl(['igWarning']); }
     if (metaStep === 'choose') {
       setStep('choose');
       cleanUrl(['metaStep']);
       fetch('/api/meta/pages').then(response => response.json()).then(data => {
-        if (data.error) { setError(data.error); setStep('idle'); return; }
+        if (data.error) { setError(data.error); notifyToast(data.error, 'error'); setStep('idle'); return; }
         setPages(data.pages ?? []);
         setPagesDiagnostic(typeof data.diagnostic === 'string' ? data.diagnostic : null);
-      }).catch(() => { setError('Não foi possível listar as páginas do Facebook.'); setStep('idle'); });
+      }).catch(() => { const message = 'Não foi possível listar as páginas do Facebook.'; setError(message); notifyToast(message, 'error'); setStep('idle'); });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -86,10 +89,11 @@ export function MetaConnectionCard({ organizationId, connections, canManage, onC
     const response = await fetch('/api/meta/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ organizationId, pageId }) }).catch(() => null);
     const payload = response ? await response.json().catch(() => ({})) : {};
     setBusy('');
-    if (!response?.ok) { setError(typeof payload.error === 'string' ? payload.error : 'Não foi possível conectar.'); return; }
+    if (!response?.ok) { const message = typeof payload.error === 'string' ? payload.error : 'Não foi possível conectar.'; setError(message); notifyToast(message, 'error'); return; }
     setStep('idle');
     setPages(null);
     setNotice(`Messenger conectado: ${payload.pageName}.`);
+    notifyToast(`Messenger conectado: ${payload.pageName}.`);
     await onChanged();
   }
 
@@ -99,8 +103,9 @@ export function MetaConnectionCard({ organizationId, connections, canManage, onC
     const response = await fetch('/api/meta/instagram/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ organizationId }) }).catch(() => null);
     const payload = response ? await response.json().catch(() => ({})) : {};
     setChecking(false);
-    if (!response?.ok) { setError(typeof payload.error === 'string' ? payload.error : 'Não foi possível verificar.'); return; }
+    if (!response?.ok) { const message = typeof payload.error === 'string' ? payload.error : 'Não foi possível verificar.'; setError(message); notifyToast(message, 'error'); return; }
     setCheckSteps(Array.isArray(payload.steps) ? payload.steps : []);
+    notifyToast('Verificação do Instagram concluída.');
   }
 
   async function disconnect(connectionId: string) {
@@ -109,7 +114,8 @@ export function MetaConnectionCard({ organizationId, connections, canManage, onC
     const response = await fetch('/api/meta/disconnect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ connectionId }) }).catch(() => null);
     const payload = response ? await response.json().catch(() => ({})) : {};
     setBusy('');
-    if (!response?.ok) { setError(typeof payload.error === 'string' ? payload.error : 'Não foi possível desconectar.'); return; }
+    if (!response?.ok) { const message = typeof payload.error === 'string' ? payload.error : 'Não foi possível desconectar.'; setError(message); notifyToast(message, 'error'); return; }
+    notifyToast('Canal desconectado com sucesso.');
     await onChanged();
   }
 

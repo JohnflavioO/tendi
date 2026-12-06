@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Loader2, MailPlus, ShieldCheck, Trash2, KeyRound, Ban, CheckCircle2, UserRound, UsersRound } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { notifyToast } from '@/lib/toast';
 import { WorkspaceShell } from '@/components/workspace-shell';
 import { currentOrganizationId } from '@/lib/current-organization';
 import { ROLE_INFO, ROLES, type Role } from '@/lib/team';
@@ -62,8 +63,9 @@ export default function TeamPage() {
     const response = await fetch('/api/team', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ organizationId, ...form }) }).catch(() => null);
     const json = await response?.json().catch(() => null);
     setBusy('');
-    if (!response?.ok) { setMessage({ ok: false, text: json?.error ?? 'Não foi possível convidar.' }); return; }
+    if (!response?.ok) { const message = json?.error ?? 'Não foi possível convidar.'; setMessage({ ok: false, text: message }); notifyToast(message, 'error'); return; }
     setMessage({ ok: true, text: json.message });
+    notifyToast(json.message ?? 'Convite enviado com sucesso.');
     setForm(current => ({ ...current, fullName: '', email: '' }));
     await load(organizationId);
   }
@@ -73,8 +75,10 @@ export default function TeamPage() {
     const response = await fetch(`/api/team/members/${member.userId}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ organizationId, role }) }).catch(() => null);
     const json = await response?.json().catch(() => null);
     setBusy('');
-    if (!response?.ok) { setMessage({ ok: false, text: json?.error ?? 'Não foi possível alterar o papel.' }); return; }
-    setMessage({ ok: true, text: `${member.name} agora é ${ROLE_INFO[role].label}.` });
+    if (!response?.ok) { const message = json?.error ?? 'Não foi possível alterar o papel.'; setMessage({ ok: false, text: message }); notifyToast(message, 'error'); return; }
+    const success = `${member.name} agora é ${ROLE_INFO[role].label}.`;
+    setMessage({ ok: true, text: success });
+    notifyToast(success);
     await load(organizationId);
   }
 
@@ -83,7 +87,9 @@ export default function TeamPage() {
     const response = await fetch(`/api/team/members/${member.userId}/resend`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ organizationId }) }).catch(() => null);
     const json = await response?.json().catch(() => null);
     setBusy('');
-    setMessage(response?.ok ? { ok: true, text: json?.message ?? 'Convite reenviado.' } : { ok: false, text: json?.error ?? 'Não foi possível reenviar o convite.' });
+    const message = response?.ok ? (json?.message ?? 'Convite reenviado.') : (json?.error ?? 'Não foi possível reenviar o convite.');
+    setMessage({ ok: Boolean(response?.ok), text: message });
+    notifyToast(message, response?.ok ? 'success' : 'error');
     if (response?.ok) await load(organizationId);
   }
 
@@ -95,9 +101,9 @@ export default function TeamPage() {
     }).catch(() => null);
     const json = await response?.json().catch(() => null);
     setBusy('');
-    setMessage(response?.ok
-      ? { ok: true, text: json?.message ?? 'E-mail enviado.' }
-      : { ok: false, text: json?.error ?? 'Não foi possível enviar o e-mail.' });
+    const message = response?.ok ? (json?.message ?? 'E-mail enviado.') : (json?.error ?? 'Não foi possível enviar o e-mail.');
+    setMessage({ ok: Boolean(response?.ok), text: message });
+    notifyToast(message, response?.ok ? 'success' : 'error');
   }
 
   async function toggleAccess(member: Member) {
@@ -112,9 +118,11 @@ export default function TeamPage() {
     }).catch(() => null);
     const json = await response?.json().catch(() => null);
     setBusy('');
-    setMessage(response?.ok
-      ? { ok: true, text: suspend ? `${member.name} foi bloqueado(a) nesta empresa.` : `${member.name} foi reativado(a).` }
-      : { ok: false, text: json?.error ?? 'Não foi possível alterar o acesso.' });
+    const message = response?.ok
+      ? (suspend ? `${member.name} foi bloqueado(a) nesta empresa.` : `${member.name} foi reativado(a).`)
+      : (json?.error ?? 'Não foi possível alterar o acesso.');
+    setMessage({ ok: Boolean(response?.ok), text: message });
+    notifyToast(message, response?.ok ? 'success' : 'error');
     if (response?.ok) await load(organizationId);
   }
 
@@ -125,8 +133,10 @@ export default function TeamPage() {
     const response = await fetch(`/api/team/members/${member.userId}?organization=${organizationId}`, { method: 'DELETE' }).catch(() => null);
     const json = await response?.json().catch(() => null);
     setBusy('');
-    if (!response?.ok) { setMessage({ ok: false, text: json?.error ?? 'Não foi possível remover.' }); return; }
-    setMessage({ ok: true, text: pending ? 'Convite cancelado.' : `${member.name} foi removido(a) da equipe.` });
+    if (!response?.ok) { const message = json?.error ?? 'Não foi possível remover.'; setMessage({ ok: false, text: message }); notifyToast(message, 'error'); return; }
+    const success = pending ? 'Convite cancelado.' : `${member.name} foi removido(a) da equipe.`;
+    setMessage({ ok: true, text: success });
+    notifyToast(success);
     await load(organizationId);
   }
 

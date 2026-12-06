@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { BellRing, Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { notifyToast } from '@/lib/toast';
 import {
   DEFAULT_REMINDER_TEMPLATE, MAX_REMINDER_TEMPLATE_LENGTH, REMINDER_LEAD_OPTIONS, REMINDER_VARIABLES, normalizeReminderSettings,
   renderReminder,
@@ -41,10 +42,11 @@ export function ReminderSettingsCard({ organization, canManage, professionalLabe
     const next = { ...current, reminders: { enabled, hoursBefore, template: template.trim() || DEFAULT_REMINDER_TEMPLATE } };
     const { data, error } = await supabase.from('organizations').update({ agenda_settings: next }).eq('id', organization.id).select('id');
     setSaving(false);
-    if (error) { setMessage({ ok: false, text: `Não foi possível salvar: ${error.message}` }); return; }
-    if (!(data ?? []).length) { setMessage({ ok: false, text: 'Só o dono ou um administrador pode alterar os lembretes.' }); return; }
+    if (error) { setMessage({ ok: false, text: `Não foi possível salvar: ${error.message}` }); notifyToast(error.message, 'error'); return; }
+    if (!(data ?? []).length) { const message = 'Só o dono ou um administrador pode alterar os lembretes.'; setMessage({ ok: false, text: message }); notifyToast(message, 'error'); return; }
     await onChanged();
     setMessage({ ok: true, text: enabled ? 'Lembretes ligados. Os próximos agendamentos com WhatsApp serão avisados.' : 'Lembretes desligados.' });
+    notifyToast(enabled ? 'Lembretes por WhatsApp ativados.' : 'Lembretes por WhatsApp desativados.');
   }
 
   return (

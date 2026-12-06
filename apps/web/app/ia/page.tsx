@@ -12,6 +12,7 @@ import { BusinessEditor, EMPTY_PROFILE, type BusinessData } from '@/components/a
 import { AI_REPLY_CHANNELS, AI_TONES, agentAiChannels, buildSystemPrompt, type AiChannel, type AiTone } from '@/lib/ai-agent';
 import { CHANNEL_INFO } from '@/lib/channels';
 import { ChannelBadge } from '@/components/inbox/channel-badge';
+import { notifyToast } from '@/lib/toast';
 
 type Org = { id: string; name: string; plan_code: string };
 type AgentForm = {
@@ -52,8 +53,6 @@ export default function WorkspaceAiPage() {
   const [agentExists, setAgentExists] = useState(false);
   const [business, setBusiness] = useState<BusinessData>({ profile: EMPTY_PROFILE, knowledge: [] });
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [savedChannels, setSavedChannels] = useState<AiChannel[]>([...AI_REPLY_CHANNELS]);
 
   const { role, superAdmin } = useWorkspaceRole(org?.id);
@@ -94,7 +93,7 @@ export default function WorkspaceAiPage() {
       }
       setLoading(false);
     }
-    void load().catch(err => { setError(err instanceof Error ? err.message : 'Falha ao carregar.'); setLoading(false); });
+    void load().catch(err => { notifyToast(err instanceof Error ? err.message : 'Falha ao carregar as configurações do agente.', 'error'); setLoading(false); });
   }, []);
 
   const handleBusinessChange = useCallback((data: BusinessData) => setBusiness(data), []);
@@ -119,33 +118,48 @@ export default function WorkspaceAiPage() {
   async function saveAgent() {
     if (!org) return;
     const name = agent.name.trim();
-    if (!name || name.length > 60) { setError('O nome do agente precisa ter de 1 a 60 caracteres.'); return; }
-    setSaving(true); setError(''); setNotice('');
-    const supabase = createClient() as any;
-    const { error: saveError } = await supabase.from('ai_agents').upsert({
-      organization_id: org.id,
-      name,
-      is_enabled: agent.is_enabled,
-      niche: agent.niche.trim(),
-      tone: agent.tone,
-      system_instructions: agent.system_instructions.trim(),
-      auto_enable_new_conversations: agent.auto_enable_new_conversations,
-      ai_channels: agent.ai_channels,
-      whatsapp_buttons_enabled: agent.whatsapp_buttons_enabled,
-    }, { onConflict: 'organization_id' });
-    if (saveError) { setSaving(false); setError(saveError.message); return; }
-    // Canal desmarcado agora: a IA sai das conversas abertas dele (a equipe ainda pode ligar em uma conversa).
-    const removed = savedChannels.filter(channel => !agent.ai_channels.includes(channel));
-    let turnedOff = 0;
-    if (removed.length) {
-      const { data: updated } = await supabase.from('conversations').update({ ai_mode: 'off' })
-        .eq('organization_id', org.id).in('channel', removed).eq('ai_mode', 'on').neq('status', 'closed').select('id');
-      turnedOff = (updated ?? []).length;
+    if (!name || name.length > 60) {
+      notifyToast('O nome do agente precisa ter de 1 a 60 caracteres.', 'error');
+      return;
     }
-    setSaving(false);
-    setSavedChannels(agent.ai_channels);
-    setAgentExists(true);
-    setNotice(turnedOff ? `Agente salvo. A IA saiu de ${turnedOff} conversa(s) aberta(s) dos canais desmarcados.` : 'Agente salvo.');
+
+    setSaving(true);
+    try {
+      const supabase = createClient() as any;
+      const { error: saveError } = await supabase.from('ai_agents').upsert({
+        organization_id: org.id,
+        name,
+        is_enabled: agent.is_enabled,
+        niche: agent.niche.trim(),
+        tone: agent.tone,
+        system_instructions: agent.system_instructions.trim(),
+        auto_enable_new_conversations: agent.auto_enable_new_conversations,
+        ai_channels: agent.ai_channels,
+        whatsapp_buttons_enabled: agent.whatsapp_buttons_enabled,
+      }, { onConflict: 'organization_id' });
+      if (saveError) throw saveError;
+
+      // Canal desmarcado agora: a IA sai das conversas abertas dele.
+      const removed = savedChannels.filter(channel => !agent.ai_channels.includes(channel));
+      let turnedOff = 0;
+      if (removed.length) {
+        const { data: updated, error: updateError } = await supabase.from('conversations').update({ ai_mode: 'off' })
+          .eq('organization_id', org.id).in('channel', removed).eq('ai_mode', 'on').neq('status', 'closed').select('id');
+        if (updateError) throw new Error(`Agente salvo, mas não foi possível desligar a IA das conversas dos canais desmarcados: ${updateError.message}`);
+        turnedOff = (updated ?? []).length;
+      }
+
+      setSavedChannels(agent.ai_channels);
+      setAgentExists(true);
+      notifyToast(turnedOff
+        ? `Agente salvo. A IA saiu de ${turnedOff} conversa(s) aberta(s) dos canais desmarcados.`
+        : 'Agente salvo com sucesso.', 'success');
+    } catch (err) {
+      const message = err instanceof Error && err.message ? err.message : 'Não foi possível salvar o agente. Tente novamente.';
+      notifyToast(message, 'error');
+    } finally {
+      setSaving(false);
+    }
   }
 
   if (loading || allowed === undefined) return <main className="grid min-h-screen place-items-center bg-tendi-haze text-tendi-indigo"><Loader2 className="animate-spin" size={28} /></main>;
@@ -154,8 +168,6 @@ export default function WorkspaceAiPage() {
 
   return <WorkspaceShell title="Agente de IA" description="Configure como a IA atende pelo WhatsApp, Webchat e Instagram deste workspace">
     <div className="space-y-5">
-      {error && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-xs text-rose-700 ring-1 ring-inset ring-rose-600/10">{error}</p>}
-      {notice && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-xs text-emerald-700 ring-1 ring-inset ring-emerald-600/10">{notice}</p>}
       {!planIncludesAi && <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800"><TriangleAlert size={16} className="mt-0.5 shrink-0" />O plano atual não inclui inteligência artificial. <a href={`/assinatura?organization=${org.id}`} className="ml-1 font-semibold underline">Veja os planos</a>.</p>}
 
       <section className={cardClass}>
