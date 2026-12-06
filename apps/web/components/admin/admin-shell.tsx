@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import {
-  Activity, ArrowRight, Bot, Building2, ChevronRight, CreditCard, ExternalLink, LayoutDashboard, LogOut,
+  Activity, ArrowRight, Bot, Building2, ChevronRight, CreditCard, ExternalLink, FileText, LayoutDashboard, LogOut,
   Menu, MessageSquare, Plug, Plus, Search, Tag, X, Zap,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -29,6 +29,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
     { label: 'Agentes de IA', href: '/admin/ia', icon: Bot, hint: 'Chave, modelo e treinamento por empresa' },
     { label: 'Consumo da IA', href: '/admin/ia/consumo', icon: Activity, hint: 'Limites, custo e margem' },
     { label: 'Conectividade WhatsApp', href: '/admin/whatsapp', icon: MessageSquare, hint: 'Sessões do WhatsApp' },
+    { label: 'Biblioteca de modelos WhatsApp', href: '/admin/whatsapp-templates', icon: FileText, hint: 'Modelos prontos por segmento' },
   ] },
 ];
 const ALL_ITEMS = NAV.flatMap(group => group.items);
