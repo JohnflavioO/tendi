@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Briefcase, EyeOff, Flower2, Loader2, Lock, Pencil, Plus, Scissors, Stethoscope, Trash2, Users, ListChecks, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { notifyToast } from '@/lib/toast';
 import {
   DEFAULT_WEEK_HOURS, MAX_CUSTOM_SEGMENT_LABEL, PROFESSIONAL_COLORS, SEGMENTS, SEGMENT_INFO, WEEKDAY_LABELS, formatDuration,
   formatPrice, isSegment, minutesOf, normalizeCustomSegment, parsePrice, type Segment,
@@ -65,10 +66,11 @@ function CustomSegmentFields({ organization, canManage, onChanged }: {
     const next = { ...current, customSegment: trimmedLabel ? { label: trimmedLabel, professional: professional.trim(), customer: customer.trim() } : null };
     const { data, error } = await supabase.from('organizations').update({ agenda_settings: next }).eq('id', organization.id).select('id');
     setSaving(false);
-    if (error) { setMessage({ ok: false, text: `Não foi possível salvar: ${error.message}` }); return; }
-    if (!(data ?? []).length) { setMessage({ ok: false, text: 'Só o dono ou um administrador pode mudar o tipo de negócio.' }); return; }
+    if (error) { setMessage({ ok: false, text: `Não foi possível salvar: ${error.message}` }); notifyToast(error.message, 'error'); return; }
+    if (!(data ?? []).length) { const message = 'Só o dono ou um administrador pode mudar o tipo de negócio.'; setMessage({ ok: false, text: message }); notifyToast(message, 'error'); return; }
     await onChanged();
     setMessage({ ok: true, text: trimmedLabel ? 'Nome personalizado salvo.' : 'Nome personalizado removido.' });
+    notifyToast(trimmedLabel ? 'Nome personalizado salvo.' : 'Nome personalizado removido.');
   }
 
   return (
@@ -129,9 +131,11 @@ export function AgendaSettings({ organization, professionals, services, hours, c
       const result = await action();
       if (result && result.error) throw new Error(result.error.message);
       await onChanged();
-      if (success) setMessage({ ok: true, text: success });
+      if (success) { setMessage({ ok: true, text: success }); notifyToast(success); }
     } catch (error) {
-      setMessage({ ok: false, text: error instanceof Error ? error.message : 'Não foi possível salvar.' });
+      const message = error instanceof Error ? error.message : 'Não foi possível salvar.';
+      setMessage({ ok: false, text: message });
+      notifyToast(message, 'error');
     } finally { setBusy(''); }
   }
 
@@ -172,18 +176,22 @@ export function AgendaSettings({ organization, professionals, services, hours, c
     const result = await supabase.from('agenda_professionals').delete().eq('id', professional.id).eq('organization_id', organization.id);
     setBusy('');
     if (result.error) {
-      setMessage({ ok: false, text: result.error.code === '23503' ? 'Não é possível apagar: há agendamentos vinculados a este profissional. Desative-o em vez de apagar.' : result.error.message });
+      const message = result.error.code === '23503' ? 'Não é possível apagar: há agendamentos vinculados a este profissional. Desative-o em vez de apagar.' : result.error.message;
+      setMessage({ ok: false, text: message });
+      notifyToast(message, 'error');
       return;
     }
     await onChanged();
     setMessage({ ok: true, text: 'Profissional apagado.' });
+    notifyToast('Profissional apagado.');
   }
 
   async function savePhoto(professionalId: string, avatarUrl: string | null) {
     const { data, error } = await supabase.from('agenda_professionals').update({ avatar_url: avatarUrl })
       .eq('id', professionalId).eq('organization_id', organization.id).select('id').maybeSingle();
-    if (error || !data) throw new Error('Não foi possível salvar a foto.');
+    if (error || !data) throw new Error(error?.message ?? 'Não foi possível salvar a foto.');
     await onChanged();
+    notifyToast('Foto do profissional atualizada.');
   }
 
   const addService = () => run('service', async () => {
@@ -208,11 +216,14 @@ export function AgendaSettings({ organization, professionals, services, hours, c
     const result = await supabase.from('agenda_services').delete().eq('id', service.id).eq('organization_id', organization.id);
     setBusy('');
     if (result.error) {
-      setMessage({ ok: false, text: result.error.code === '23503' ? 'Não é possível apagar: há agendamentos vinculados a este serviço. Desative-o em vez de apagar.' : result.error.message });
+      const message = result.error.code === '23503' ? 'Não é possível apagar: há agendamentos vinculados a este serviço. Desative-o em vez de apagar.' : result.error.message;
+      setMessage({ ok: false, text: message });
+      notifyToast(message, 'error');
       return;
     }
     await onChanged();
     setMessage({ ok: true, text: 'Serviço apagado.' });
+    notifyToast('Serviço apagado.');
   }
 
   const openServiceEdit = (service: Service) => {
