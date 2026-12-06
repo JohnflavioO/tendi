@@ -4,7 +4,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { waitUntil } from '@vercel/functions';
 import { dapiRequest, getDapiWebhookSecret } from '@/lib/dapi';
 import { processDapiEvent, type ProcessResult } from '@/lib/dapi-webhook';
-import { handleReminderReply } from '@/lib/agenda-reminders-server';
+import { handleReminderReply, sendSystemMessage } from '@/lib/agenda-reminders-server';
 import { runAiAutoReply, type AiTrigger } from '@/lib/ai-reply';
 import { generateReply } from '@/lib/ai-llm';
 import { resolveProviderKey } from '@/lib/ai-keys';
