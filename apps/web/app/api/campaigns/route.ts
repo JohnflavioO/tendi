@@ -17,12 +17,13 @@ export async function POST(request:Request){
   const admin=createAdminClient();
   if(!admin) return NextResponse.json({error:'Servidor sem credenciais do banco.'},{status:503});
   const mappings=input.variableMappings&&typeof input.variableMappings==='object'&&!Array.isArray(input.variableMappings)?input.variableMappings as Record<string,string>:{};
+  const variableValues=input.variableValues&&typeof input.variableValues==='object'&&!Array.isArray(input.variableValues)?input.variableValues as Record<string,string>:{};
   const audience=input.audienceFilters&&typeof input.audienceFilters==='object'&&!Array.isArray(input.audienceFilters)?input.audienceFilters as Record<string,unknown>:{};
   const result=await createTemplateCampaign(admin as any,{
     organizationId, name:typeof input.name==='string'?input.name:'',
     templateId:typeof input.templateId==='string'?input.templateId:'',
     tag:typeof input.tag==='string'?input.tag:'all',
-    variableMappings:mappings, headerMediaUrl:typeof input.headerMediaUrl==='string'?input.headerMediaUrl:null,
+    variableMappings:mappings, variableValues, headerMediaUrl:typeof input.headerMediaUrl==='string'?input.headerMediaUrl:null,
     scheduledAt:typeof input.scheduledAt==='string'&&input.scheduledAt?input.scheduledAt:null, audienceFilters:audience, createdBy:auth.user.id,
   });
   if(!result.ok) return NextResponse.json({error:result.error},{status:result.status});
