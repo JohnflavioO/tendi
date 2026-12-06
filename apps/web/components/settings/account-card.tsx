@@ -70,7 +70,7 @@ export function AccountCard({ role, superAdmin }: { role?: Role | null; superAdm
 
   return <section className="td-card p-5 xl:col-span-2" data-tour="account">
     <div className="flex flex-wrap items-start gap-5">
-      <div className="shrink-0"><ImageUpload bucket="profile-avatars" folder={user?.id ?? ""} value={avatarUrl} label="Alterar foto" onSaved={async url => { const { error } = await (createClient() as any).from("profiles").update({ avatar_url: url }).eq("id", user!.id); if (error) { notifyToast(error.message, 'error'); throw error; } setAvatarUrl(url); notifyToast('Foto do perfil atualizada.'); }} /></div>
+      <div className="shrink-0"><ImageUpload bucket="profile-avatars" folder={user?.id ?? ""} value={avatarUrl} label="Alterar foto" onSaved={async url => { const { error } = await (createClient() as any).from("profiles").update({ avatar_url: url }).eq("id", user!.id); if (error) throw error; setAvatarUrl(url); }} /></div>
       <div className="min-w-0 flex-1">
         <p className="td-eyebrow">Sua conta</p>
         {editingName
