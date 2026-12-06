@@ -379,6 +379,16 @@ async function handleMessageReceived(
     must(await db.from('contacts').update({ last_interaction_at: nowIso }).eq('id', contactId), 'contacts.touch');
   }
 
+  // Resposta do cliente a uma campanha: atribui à última mensagem de campanha recente na conversa.
+  if(!fromMe&&insertedId){
+    const outbound=await db.from('messages').select('id,payload').eq('organization_id',organizationId).eq('conversation_id',conversation.id).eq('direction','outbound').eq('provider',DAPI_PROVIDER).order('sent_at',{ascending:false}).limit(10);
+    const campaignMessage=((outbound.data??[]) as Array<{id:string;payload:Json|null}>).find(item=>isRecord(item.payload)&&item.payload.source==='campaign'&&Date.now()-Date.parse(asString((item.payload as Json).sent_at)??sentAt)<7*24*60*60*1000);
+    if(campaignMessage){
+      const updated=await db.from('campaign_recipients').update({status:'replied',replied_at:nowIso}).eq('message_id',campaignMessage.id).select('campaign_id').maybeSingle();
+      if(!updated.error&&updated.data?.campaign_id){const campaignId=updated.data.campaign_id as string;const counts=await db.from('campaigns').select('replied_count').eq('id',campaignId).maybeSingle();if(!counts.error&&counts.data)await db.from('campaigns').update({replied_count:Number(counts.data.replied_count??0)+1}).eq('id',campaignId);}
+    }
+  }
+
   // CRM: número novo que escreve primeiro vira lead. Uma falha aqui nunca pode perder a mensagem.
   const settings = isRecord(connection.settings) ? connection.settings : {};
   if (contact.created && !fromMe && settings.auto_create_leads !== false) {
@@ -451,10 +461,10 @@ async function handleDeliveryStatus(db: Db, connection: { organization_id: strin
   if (!messageId) return { handled: false, reason: 'status_without_message_id' };
   const next = envelope.event === 'message.read' ? 'read' : 'delivered';
 
-  const found = must<{ id: string; delivery_status: string }>(
+  const found = must<{ id: string; delivery_status: string; payload: Json|null }>(
     await db
       .from('messages')
-      .select('id,delivery_status')
+      .select('id,delivery_status,payload')
       .eq('organization_id', connection.organization_id)
       .eq('provider', DAPI_PROVIDER)
       .eq('provider_message_id', messageId)
@@ -468,7 +478,21 @@ async function handleDeliveryStatus(db: Db, connection: { organization_id: strin
   if (current === undefined) return { handled: false, reason: 'status_not_advanced' }; // failed/received: não mexe
   if (DELIVERY_RANK[next]! <= current) return { handled: false, reason: 'status_not_advanced' };
 
-  must(await db.from('messages').update({ delivery_status: next }).eq('id', found.id), 'messages.status_update');
+  const sourcePayload=isRecord(found.payload)?found.payload:{};
+  const pricing=envelope.data.pricing&&typeof envelope.data.pricing==='object'?envelope.data.pricing:null;
+  const mergedPayload=pricing?{...sourcePayload,meta_pricing:pricing}:sourcePayload;
+  must(await db.from('messages').update({ delivery_status: next, ...(pricing?{payload:mergedPayload}:{}) }).eq('id', found.id), 'messages.status_update');
+  if(sourcePayload.source==='campaign'&&sourcePayload.campaign_id){
+    const stamp=new Date().toISOString();
+    const update=next==='read'?{status:'read',read_at:stamp,...(pricing?{pricing}:{})}:{status:'delivered',delivered_at:stamp,...(pricing?{pricing}:{})};
+    const recipient=await db.from('campaign_recipients').update(update).eq('message_id',found.id).select('campaign_id').maybeSingle();
+    if(!recipient.error&&recipient.data?.campaign_id){
+      const campaignId=recipient.data.campaign_id as string;
+      const column=next==='read'?'read_count':'delivered_count';
+      const counts=await db.from('campaigns').select('sent_count,delivered_count,read_count').eq('id',campaignId).maybeSingle();
+      if(!counts.error&&counts.data) await db.from('campaigns').update({[column]:Number(counts.data[column]??0)+1}).eq('id',campaignId);
+    }
+  }
   return { handled: true };
 }
 
