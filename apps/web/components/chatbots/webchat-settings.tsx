@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Bot, Check, Copy, Globe2, Loader2, UsersRound } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { notifyToast } from '@/lib/toast';
 import { WebchatButtonsSettings } from '@/components/chatbots/webchat-buttons-settings';
 import { WebchatAvatarField } from '@/components/chatbots/webchat-avatar-field';
 import { buildWebchatEmbedSnippet, checkDisplayName, checkGreeting, isValidWebchatColor } from '@/lib/webchat';
@@ -49,12 +50,13 @@ export function WebchatSettingsCard({ organizationId, canManage }: { organizatio
     setMessage(null);
     const { data, error } = await supabase.from('webchat_widgets').insert({ organization_id: organizationId }).select('id,organization_id,public_key,is_enabled,display_name,greeting_message,color,ai_enabled,settings,avatar_url').single();
     setSaving('');
-    if (error) { setMessage({ ok: false, text: `Não foi possível criar o widget: ${error.message}` }); return; }
+    if (error) { setMessage({ ok: false, text: `Não foi possível criar o widget: ${error.message}` }); notifyToast(error.message, 'error'); return; }
     const created = data as Widget;
     setWidget(created);
     setDisplayName(created.display_name);
     setGreeting(created.greeting_message);
     setColor(created.color);
+    notifyToast('Widget do Webchat criado com sucesso.');
   }
 
   async function toggleEnabled() {
@@ -62,9 +64,11 @@ export function WebchatSettingsCard({ organizationId, canManage }: { organizatio
     setSaving('toggle');
     const { error } = await supabase.from('webchat_widgets').update({ is_enabled: !widget.is_enabled }).eq('id', widget.id);
     setSaving('');
-    if (error) { setMessage({ ok: false, text: error.message }); return; }
+    if (error) { setMessage({ ok: false, text: error.message }); notifyToast(error.message, 'error'); return; }
     setWidget({ ...widget, is_enabled: !widget.is_enabled });
-    setMessage({ ok: true, text: widget.is_enabled ? 'Widget desligado. O código no site para de responder.' : 'Widget ligado. Ele já responde no site.' });
+    const success = widget.is_enabled ? 'Widget desligado. O código no site para de responder.' : 'Widget ligado. Ele já responde no site.';
+    setMessage({ ok: true, text: success });
+    notifyToast(success);
   }
 
   async function setAiMode(enabled: boolean) {
@@ -73,25 +77,28 @@ export function WebchatSettingsCard({ organizationId, canManage }: { organizatio
     setMessage(null);
     const { error } = await supabase.from('webchat_widgets').update({ ai_enabled: enabled }).eq('id', widget.id);
     setSaving('');
-    if (error) { setMessage({ ok: false, text: 'Não foi possível alterar o modo de atendimento.' }); return; }
+    if (error) { setMessage({ ok: false, text: error.message }); notifyToast(error.message, 'error'); return; }
     setWidget({ ...widget, ai_enabled: enabled });
-    setMessage({ ok: true, text: enabled ? 'Pronto: o Agente de IA responde as próximas conversas do site.' : 'Pronto: as próximas conversas do site ficam só com a equipe.' });
+    const success = enabled ? 'Agente de IA ativado para as próximas conversas do site.' : 'As próximas conversas do site serão atendidas só pela equipe.';
+    setMessage({ ok: true, text: success });
+    notifyToast(success);
   }
 
   async function save() {
     if (!widget) return;
     const nameError = checkDisplayName(displayName);
-    if (nameError) { setMessage({ ok: false, text: nameError }); return; }
+    if (nameError) { setMessage({ ok: false, text: nameError }); notifyToast(nameError, 'error'); return; }
     const greetingError = checkGreeting(greeting);
-    if (greetingError) { setMessage({ ok: false, text: greetingError }); return; }
-    if (!isValidWebchatColor(color)) { setMessage({ ok: false, text: 'Cor inválida. Use o formato #004751.' }); return; }
+    if (greetingError) { setMessage({ ok: false, text: greetingError }); notifyToast(greetingError, 'error'); return; }
+    if (!isValidWebchatColor(color)) { setMessage({ ok: false, text: 'Cor inválida. Use o formato #004751.' }); notifyToast('Cor inválida. Use o formato #004751.', 'error'); return; }
     setSaving('save');
     setMessage(null);
     const { error } = await supabase.from('webchat_widgets').update({ display_name: displayName.trim(), greeting_message: greeting.trim(), color }).eq('id', widget.id);
     setSaving('');
-    if (error) { setMessage({ ok: false, text: error.message }); return; }
+    if (error) { setMessage({ ok: false, text: error.message }); notifyToast(error.message, 'error'); return; }
     setWidget({ ...widget, display_name: displayName.trim(), greeting_message: greeting.trim(), color });
     setMessage({ ok: true, text: 'Widget atualizado.' });
+    notifyToast('Configurações do Webchat salvas com sucesso.');
   }
 
   async function copySnippet() {
