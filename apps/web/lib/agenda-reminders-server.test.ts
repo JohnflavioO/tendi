@@ -70,7 +70,7 @@ function seed(overrides: { reminders?: Row; org?: Row; connection?: Row | null }
   db.t.agenda_professionals.push({ id: 'prof-1', name: 'Rafael' });
   if (overrides.connection !== null) db.t.channel_connections.push({ id: 'channel-1', organization_id: ORG, channel: 'whatsapp', provider_account_id: 'tendi-org-1', status: 'connected', ...overrides.connection });
   db.t.contacts.push({id:'contact-existing',organization_id:ORG,full_name:'João Pedro',phone_e164:'+5585999990000'});
-  db.t.conversations.push({id:'conv-existing',organization_id:ORG,contact_id:'contact-existing',channel:'whatsapp',status:'open'});
+  db.t.conversations.push({id:'conv-existing',organization_id:ORG,contact_id:'contact-existing',channel:'whatsapp',status:'open',ai_mode:'on'});
   db.t.messages.push({id:'inbound-recent',organization_id:ORG,conversation_id:'conv-existing',direction:'inbound',sent_at:'2026-11-13T14:30:00Z',created_at:'2026-11-13T14:30:00Z'});
   return db;
 }
@@ -103,7 +103,7 @@ describe('envio dos lembretes', () => {
     expect(saved).toMatchObject({ reminder_status: 'sent', reminder_error: null });
     expect(saved.contact_id).toBeTruthy();
     expect(saved.conversation_id).toBeTruthy();
-    expect(db.t.messages[0]).toMatchObject({ direction: 'outbound', delivery_status: 'sent', payload: { kind: 'reminder', sender: { type: 'system' } } });
+    expect(db.t.messages.find(message=>message.direction==='outbound')).toMatchObject({ direction: 'outbound', delivery_status: 'sent', payload: { kind: 'reminder', sender: { type: 'system' } } });
 
     // Segunda execução: nada novo é enviado.
     const second = await runAgendaReminders(db as any, deps(send));
@@ -207,7 +207,7 @@ describe('envio dos lembretes', () => {
     const send = vi.fn().mockRejectedValue(new Error('session not found'));
     expect(await runAgendaReminders(db as any, deps(send))).toMatchObject({ sent: 0, failed: 1 });
     expect(db.t.appointments[0]).toMatchObject({ reminder_status: 'failed', reminder_error: 'session not found' });
-    expect(db.t.messages[0]!.delivery_status).toBe('failed');
+    expect(db.t.messages.find(message=>message.direction==='outbound')!.delivery_status).toBe('failed');
     await runAgendaReminders(db as any, deps(send));
     expect(send).toHaveBeenCalledTimes(1);
   });
@@ -224,8 +224,9 @@ describe('envio dos lembretes', () => {
 describe('resposta do cliente ao lembrete', () => {
   function reminded() {
     const db = seed();
-    db.t.contacts.push({ id: 'contact-1', organization_id: ORG, phone_e164: '+5585999990000', full_name: 'João Pedro' });
-    db.t.conversations.push({ id: 'conv-1', organization_id: ORG, contact_id: 'contact-1', channel: 'whatsapp', status: 'open', ai_mode: 'on' });
+    db.t.contacts = [{ id: 'contact-1', organization_id: ORG, phone_e164: '+5585999990000', full_name: 'João Pedro' }];
+    db.t.conversations = [{ id: 'conv-1', organization_id: ORG, contact_id: 'contact-1', channel: 'whatsapp', status: 'open', ai_mode: 'on' }];
+    db.t.messages = [];
     db.t.appointments.push(appointment({ contact_id: 'contact-1', conversation_id: 'conv-1', reminder_sent_at: '2026-11-13T14:00:00Z', reminder_status: 'sent' }));
     return db;
   }
