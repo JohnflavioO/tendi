@@ -7,7 +7,7 @@ import {
 import { listAvailableSlots } from './agenda-slots-server';
 import { DAPI_PROVIDER, ensureContact, ensureConversation } from './dapi-webhook';
 import { isOrganizationBlocked } from './trial';
-import { buildMetaTemplateComponents, templateParts, type SyncedWhatsAppTemplate } from './whatsapp-templates';
+import { buildMetaTemplateComponents, renderTemplatePreview, templateParts, type SyncedWhatsAppTemplate } from './whatsapp-templates';
 
 /**
  * Lembretes da agenda no servidor: envio agendado e tratamento da resposta do cliente.
@@ -53,6 +53,7 @@ export async function sendSystemMessage(db: Db, input: {
   template?: { name:string; language:string; components:Array<Record<string,unknown>> };
 }, send: SendFn): Promise<{ ok: true } | { ok: false; error: string }> {
   const payload = { source: 'agenda', kind: input.kind, appointment_id: input.appointmentId ?? null, sender: { type: 'system', name: input.senderName ?? SYSTEM_SENDER_NAME } };
+  const messagePayload = input.template ? { ...payload, template_name:input.template.name, template_language:input.template.language, template_components:input.template.components } : payload;
   const inserted = await db.from('messages').insert({
     organization_id: input.organizationId,
     conversation_id: input.conversationId,
@@ -62,7 +63,7 @@ export async function sendSystemMessage(db: Db, input: {
     delivery_status: 'queued',
     provider: DAPI_PROVIDER,
     sent_at: new Date().toISOString(),
-    payload: input.template ? { ...payload, template_name:input.template.name, template_language:input.template.language, template_components:input.template.components } : payload,
+    payload: messagePayload,
   }).select('id').single();
   if (inserted.error || !inserted.data) return { ok: false, error: `Não foi possível registrar a mensagem: ${inserted.error?.message ?? 'sem retorno'}` };
   const messageId = (inserted.data as { id: string }).id;
@@ -79,7 +80,7 @@ export async function sendSystemMessage(db: Db, input: {
     return { ok: true };
   } catch (error) {
     const reason = errorText(error);
-    await db.from('messages').update({ delivery_status: 'failed', payload: { ...payload, error: reason } }).eq('id', messageId);
+    await db.from('messages').update({ delivery_status: 'failed', payload: { ...messagePayload, error: reason } }).eq('id', messageId);
     return { ok: false, error: reason };
   }
 }
@@ -168,12 +169,14 @@ export async function runAgendaReminders(db: Db, deps: { send: SendFn; now?: () 
             outcome={ok:false,error:failure};
           }else{
             const template:SyncedWhatsAppTemplate={id:templateRow.meta_template_id,name:templateRow.name,status:templateRow.status,category:templateRow.category,language:templateRow.language,components:Array.isArray(templateRow.components)?templateRow.components:[],parameter_format:templateRow.parameter_format};
+            if(template.parameter_format!=='NAMED'||templateParts(template).positional) throw new Error('O modelo lembrete_agendamento não usa variáveis nomeadas. Recrie-o na Meta com parâmetros nomeados.');
             const vars=templateParts(template).variables; const customerFirst=appointment.customer_name.trim().split(/\s+/)[0]??appointment.customer_name;
             const local=localParts(appointment.starts_at,timeZone); const dateText=reminderDayLabel(appointment.starts_at,now(),timeZone); const timeText=formatMinutes(local.minutes);
             const values:Record<string,string>={nome_cliente:customerFirst,nome:customerFirst,nome_empresa:org.name,empresa:org.name,servico:appointment.service_name??'seu atendimento',nome_servico:appointment.service_name??'seu atendimento',profissional:professionalName.get(appointment.professional_id)??'nossa equipe',nome_profissional:professionalName.get(appointment.professional_id)??'nossa equipe',data:dateText,hora:timeText,data_hora:dateText+' às '+timeText};
             const mapped:Record<string,string>={}; for(const variable of vars){if(!values[variable]) throw new Error('Variável {{'+variable+'}} não possui mapeamento no lembrete automático.');mapped[variable]=values[variable]!;}
             const components=buildMetaTemplateComponents({template,values:mapped});
-            outcome=await sendSystemMessage(db,{organizationId:org.id,sessionId,conversationId,phone:appointment.customer_phone,text,kind:'reminder',appointmentId:appointment.id,template:{name:template.name,language:template.language,components}},deps.send);
+            const templateText=renderTemplatePreview(template,mapped);
+            outcome=await sendSystemMessage(db,{organizationId:org.id,sessionId,conversationId,phone:appointment.customer_phone,text:templateText,kind:'reminder',appointmentId:appointment.id,template:{name:template.name,language:template.language,components}},deps.send);
           }
         }
       } catch (error) {
