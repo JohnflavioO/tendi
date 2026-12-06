@@ -19,9 +19,11 @@ create table if not exists public.contact_marketing_events (
   event_type text not null check (event_type in ('opt_in', 'opt_out')),
   source text not null,
   reason text,
+  source_message_id text,
   actor_id uuid references auth.users(id) on delete set null,
   occurred_at timestamptz not null default now()
 );
+create unique index if not exists contact_marketing_events_source_message_uidx on public.contact_marketing_events(source_message_id) where source_message_id is not null;
 create index if not exists contact_marketing_events_contact_idx
   on public.contact_marketing_events(organization_id, contact_id, occurred_at desc);
 alter table public.contact_marketing_events enable row level security;
