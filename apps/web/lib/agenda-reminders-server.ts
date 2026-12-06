@@ -126,7 +126,7 @@ export async function runAgendaReminders(db: Db, deps: { send: SendFn; now?: () 
 
     const {data:whatsappConnection}=await db.from('channel_connections').select('id,provider_account_id,status').eq('organization_id',org.id).eq('channel','whatsapp').maybeSingle();
     const sessionId=whatsappConnection?.status==='connected'?whatsappConnection.provider_account_id:null;
-    if (!sessionId) { result.skipped += appointments.length; continue; }
+    if (!whatsappConnection || !sessionId) { result.skipped += appointments.length; continue; }
 
     const professionalIds = [...new Set(appointments.map(item => item.professional_id))];
     const professionals = await db.from('agenda_professionals').select('id,name').in('id', professionalIds);
