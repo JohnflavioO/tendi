@@ -95,7 +95,8 @@ alter table public.campaign_recipients
   add column if not exists replied_at timestamptz,
   add column if not exists failed_at timestamptz,
   add column if not exists failure_code text,
-  add column if not exists pricing jsonb;
+  add column if not exists pricing jsonb,
+  add column if not exists template_category text;
 
 alter table public.campaign_recipients drop constraint if exists campaign_recipients_status_check;
 alter table public.campaign_recipients add constraint campaign_recipients_status_check
