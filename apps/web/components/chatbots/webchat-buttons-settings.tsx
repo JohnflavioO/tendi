@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { notifyToast } from '@/lib/toast';
 import { MAX_BUTTON_LABEL, MAX_NOTICE, MAX_QUICK_REPLIES, MAX_QUICK_TEXT, normalizeWebchatSettings, type FieldRule, type WebchatSettings } from '@/lib/webchat-config';
 
 const field = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#7C7EC0] disabled:bg-slate-50 disabled:text-slate-400';
@@ -30,10 +31,11 @@ export function WebchatButtonsSettings({ widgetId, initial, canManage, onSaved }
     setSaving(true);
     const { error } = await (createClient() as any).from('webchat_widgets').update({ settings: clean }).eq('id', widgetId);
     setSaving(false);
-    if (error) { setMessage({ ok: false, text: 'Não foi possível salvar os botões.' }); return; }
+    if (error) { setMessage({ ok: false, text: error.message }); notifyToast(error.message, 'error'); return; }
     setSettings(clean);
     onSaved?.(clean);
     setMessage({ ok: true, text: 'Configuração salva. O chat do site já usa a nova configuração.' });
+    notifyToast('Botões e fila do Webchat atualizados.');
   }
 
   const quick = settings.quickReplies;
