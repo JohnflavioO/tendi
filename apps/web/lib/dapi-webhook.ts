@@ -102,10 +102,12 @@ export function parseTimestamp(value: unknown): string {
 function isMarketingOptOut(type:string,data:Json,body:string|null):boolean {
   const normalized=(body??'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toUpperCase().trim();
   const nested=isRecord(data.data)?data.data:{};
-  const payload=[asString(nested.selected_id),asString(nested.payload),asString(data.buttonId),asString(data.button_id)].filter(Boolean).join(' ').toUpperCase();
+  const buttonReply=isRecord(nested.button_reply)?nested.button_reply:{};
+  const interactive=isRecord(nested.interactive)?nested.interactive:{};
+  const payload=[asString(nested.selected_id),asString(nested.payload),asString(data.buttonId),asString(data.button_id),asString(data.button_payload),asString(nested.button_payload)].filter(Boolean).join(' ').toUpperCase();
   if(/\b(OPT_OUT|UNSUBSCRIBE|STOP_MARKETING|PARAR_CAMPANHAS|NAO_RECEBER_MAIS)\b/.test(payload)) return true;
-  if(type==='template_button_reply'||type==='list_response'||type==='button'||type==='interactive') {
-    const answer=(asString(nested.selected_title)??asString(nested.selected_display_text)??asString(nested.title)??'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toUpperCase();
+  if(type==='template_button_reply'||type==='list_response'||type==='button'||type==='interactive'||type==='button_reply'||type==='quick_reply'||type==='interactive_button_reply') {
+    const answer=(asString(nested.selected_title)??asString(nested.selected_display_text)??asString(buttonReply.title)??asString(buttonReply.text)??asString(interactive.title)??asString(nested.title)??asString(nested.button_text)??asString(data.button_text)??'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toUpperCase();
     if(answer.includes('NAO RECEBER MAIS')||answer==='PARAR') return true;
   }
   return normalized==='PARAR'||normalized.includes('NAO RECEBER MAIS')||normalized.includes('NAO QUERO RECEBER');
