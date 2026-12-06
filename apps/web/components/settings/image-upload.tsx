@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { notifyToast } from '@/lib/toast';
 
 export function ImageUpload({ bucket, folder, value, onSaved, onRemoved, label, fit = 'cover' }: {
   bucket: 'brand-assets' | 'profile-avatars'; folder: string; value?: string | null;
@@ -17,7 +18,7 @@ export function ImageUpload({ bucket, folder, value, onSaved, onRemoved, label, 
         const file = e.target.files?.[0]; if (!file) return;
         setError('');
         if (file.size > 1048576 || !['image/png','image/jpeg','image/webp'].includes(file.type)) {
-          setError('Use PNG, JPG ou WebP de até 1 MB.'); return;
+          setError('Use PNG, JPG ou WebP de até 1 MB.'); notifyToast('Use PNG, JPG ou WebP de até 1 MB.', 'error'); return;
         }
         setBusy(true);
         try {
@@ -28,7 +29,12 @@ export function ImageUpload({ bucket, folder, value, onSaved, onRemoved, label, 
           if (uploadError) throw uploadError;
           const { data } = supabase.storage.from(bucket).getPublicUrl(path);
           await onSaved(data.publicUrl);
-        } catch { setError('Não foi possível salvar a imagem.'); }
+          notifyToast('Imagem atualizada com sucesso.');
+        } catch (err) {
+          const message = err instanceof Error && err.message ? err.message : 'Não foi possível salvar a imagem.';
+          setError(message);
+          notifyToast(message, 'error');
+        }
         finally { setBusy(false); e.target.value = ''; }
       }} />
     </label>
@@ -38,8 +44,11 @@ export function ImageUpload({ bucket, folder, value, onSaved, onRemoved, label, 
         setError('');
         try {
           await onRemoved();
-        } catch {
-          setError('Não foi possível remover a imagem.');
+          notifyToast('Imagem removida com sucesso.');
+        } catch (err) {
+          const message = err instanceof Error && err.message ? err.message : 'Não foi possível remover a imagem.';
+          setError(message);
+          notifyToast(message, 'error');
         } finally {
           setBusy(false);
         }
