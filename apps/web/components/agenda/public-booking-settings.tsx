@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, Instagram, Link2, Loader2, MapPin, Megaphone, QrCode } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { createClient } from '@/lib/supabase/client';
+import { notifyToast } from '@/lib/toast';
 import { bookingButtonTextColor, DEFAULT_BOOKING_COLORS, normalizeBookingColors, PUBLIC_BOOKING_NOTICE_OPTIONS, PUBLIC_BOOKING_WINDOW_OPTIONS, normalizePublicBookingSettings } from '@/lib/agenda-public';
 import { fieldClass, labelClass, type AgendaOrganization } from '@/components/agenda/types';
 
@@ -42,10 +43,11 @@ export function PublicBookingSettingsCard({ organization, canManage, customerLab
     const next = { ...current, bookingColors: colors, publicBooking: { enabled, windowDays, minNoticeMinutes } };
     const { data, error } = await supabase.from('organizations').update({ agenda_settings: next, address: address.trim() || null }).eq('id', organization.id).select('id');
     setSaving(false);
-    if (error) { setMessage({ ok: false, text: `Não foi possível salvar: ${error.message}` }); return; }
-    if (!(data ?? []).length) { setMessage({ ok: false, text: 'Só o dono ou um administrador pode alterar o agendamento público.' }); return; }
+    if (error) { setMessage({ ok: false, text: `Não foi possível salvar: ${error.message}` }); notifyToast(error.message, 'error'); return; }
+    if (!(data ?? []).length) { const message = 'Só o dono ou um administrador pode alterar o agendamento público.'; setMessage({ ok: false, text: message }); notifyToast(message, 'error'); return; }
     await onChanged();
     setMessage({ ok: true, text: enabled ? 'Agendamento público ligado. Compartilhe o link abaixo.' : 'Agendamento público desligado.' });
+    notifyToast(enabled ? 'Agendamento público ligado. Compartilhe o link.' : 'Agendamento público desligado.');
   }
 
   /** Cópia automática (clipboard) com um método alternativo (selecionar + copiar) para navegadores que a recusam. */
