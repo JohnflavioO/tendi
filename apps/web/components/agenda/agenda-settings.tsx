@@ -131,7 +131,9 @@ export function AgendaSettings({ organization, professionals, services, hours, c
       const result = await action();
       if (result && result.error) throw new Error(result.error.message);
       await onChanged();
-      if (success) { setMessage({ ok: true, text: success }); notifyToast(success); }
+      const successMessage = success ?? 'Alterações da agenda salvas com sucesso.';
+      setMessage({ ok: true, text: successMessage });
+      notifyToast(successMessage);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Não foi possível salvar.';
       setMessage({ ok: false, text: message });
