@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Building2, Users, Save, Loader2, ShieldCheck, CreditCard, ArrowRight } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { notifyToast } from '@/lib/toast';
 import { requestedOrganizationId, resolveCurrentOrganization, withOrganization } from '@/lib/current-organization';
 import { WorkspaceShell } from '@/components/workspace-shell';
 import { AiUsageNotice } from '@/components/ai-usage-notice';
@@ -64,7 +65,8 @@ export default function SettingsPage() {
     setSaving(true); setMessage('');
     const { error } = await supabase.from('organizations').update({ name: name.trim() }).eq('id', org.id);
     setMessage(error ? 'Não foi possível salvar o nome da empresa.' : 'Nome da empresa atualizado.');
-    if (!error) setOrg({ ...org, name: name.trim() });
+    if (error) notifyToast(error.message, 'error');
+    else { notifyToast('Nome da empresa atualizado.'); setOrg({ ...org, name: name.trim() }); }
     setSaving(false);
   }
   async function addTeam(e: React.FormEvent) {
@@ -73,7 +75,8 @@ export default function SettingsPage() {
     setSaving(true);
     const { error } = await supabase.from('teams').insert({ organization_id: org.id, name: teamName.trim() });
     setMessage(error ? 'Não foi possível criar o setor.' : 'Setor criado.');
-    if (!error) { setTeamName(''); await load(); }
+    if (error) notifyToast(error.message, 'error');
+    else { notifyToast('Setor criado com sucesso.'); setTeamName(''); await load(); }
     setSaving(false);
   }
 
