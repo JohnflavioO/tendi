@@ -20,12 +20,12 @@ function contactValue(contact: ContactRow, field: string) {
     default: return '';
   }
 }
-function resolveVariables(template: SyncedWhatsAppTemplate, contact: ContactRow, mappings: Record<string,string>) {
+function resolveVariables(template: SyncedWhatsAppTemplate, contact: ContactRow, mappings: Record<string,string>, fixedValues: Record<string,string>) {
   const values: Record<string,string> = {};
   const { variables } = (requireTemplateParts(template));
   for (const name of variables) {
     const field = mappings[name] ?? (['nome_cliente','nome','first_name'].includes(name) ? 'first_name' : name);
-    const value = contactValue(contact, field);
+    const value = field === 'fixed' ? (fixedValues[name] ?? '') : contactValue(contact, field);
     if (!value) throw new Error('Não foi possível preencher {{' + name + '}} para ' + contact.full_name + '. Mapeie essa variável para um campo válido.');
     values[name] = value;
   }
@@ -40,7 +40,7 @@ function requireTemplateParts(template: SyncedWhatsAppTemplate) {
   const texts=[text,typeof header?.text==='string'?header.text:'',typeof footer?.text==='string'?footer.text:'', ...(Array.isArray(buttons?.buttons)?buttons.buttons.map(item=>{const b=item as Record<string,unknown>;return String(b.text??'')+' '+String(b.url??'');}):[])];
   return { variables:[...new Set(texts.flatMap(value=>[...value.matchAll(/{{\s*([a-zA-Z][a-zA-Z0-9_]*)\s*}}/g)].map(match=>match[1]!).filter(Boolean)))] };
 }
-export type CreateTemplateCampaignInput = { organizationId:string; name:string; templateId:string; tag:string; variableMappings:Record<string,string>; headerMediaUrl?:string|null; scheduledAt?:string|null; audienceFilters?:Record<string,unknown>; createdBy:string|null };
+export type CreateTemplateCampaignInput = { organizationId:string; name:string; templateId:string; tag:string; variableMappings:Record<string,string>; variableValues?:Record<string,string>; headerMediaUrl?:string|null; scheduledAt?:string|null; audienceFilters?:Record<string,unknown>; createdBy:string|null };
 export type CreateTemplateCampaignResult = { ok:true; campaignId:string; totalRecipients:number } | { ok:false; status:number; error:string };
 export async function createTemplateCampaign(db:Db,input:CreateTemplateCampaignInput):Promise<CreateTemplateCampaignResult> {
   const name=input.name.trim(); const tag=input.tag.trim();
@@ -62,7 +62,7 @@ export async function createTemplateCampaign(db:Db,input:CreateTemplateCampaignI
   const recipients=[...unique.values()];
   if(!recipients.length) return {ok:false,status:422,error:'Nenhum contato do público possui autorização de WhatsApp e consentimento de marketing ativos.'};
   const rows=[] as Array<Record<string,unknown>>;
-  try { for(const contact of recipients){ const values=resolveVariables(template,contact,input.variableMappings??{}); rows.push({contact_id:contact.id,customer_name:contact.full_name,phone:contact.phone_e164,variable_values:values,template_category:template.category,status:'pending'}); } }
+  try { for(const contact of recipients){ const values=resolveVariables(template,contact,input.variableMappings??{},input.variableValues??{}); rows.push({contact_id:contact.id,customer_name:contact.full_name,phone:contact.phone_e164,variable_values:values,template_category:template.category,status:'pending'}); } }
   catch(error){return {ok:false,status:422,error:errorText(error)};}
   const inserted=await db.from('campaigns').insert({organization_id:input.organizationId,name,message:renderTemplatePreview(template,{}),tag:tag||'all',status:'sending',total_recipients:rows.length,created_by:input.createdBy,template_id:input.templateId,template_name:template.name,template_language:template.language,template_category:template.category,template_components:template.components,variable_mappings:input.variableMappings??{},audience_filters:input.audienceFilters??{},header_media_url:input.headerMediaUrl??null,scheduled_at:input.scheduledAt??null}).select('id').single();
   if(inserted.error||!inserted.data) return {ok:false,status:500,error:'Não foi possível criar a campanha: '+(inserted.error?.message??'sem retorno')};
@@ -88,7 +88,7 @@ export async function runTemplateCampaignBatch(db:Db,deps:{send:SendFn;sleep?:(m
     result.campaigns++;
     const connection=await db.from('channel_connections').select('id,provider_account_id,status').eq('organization_id',campaign.organization_id).eq('channel','whatsapp').maybeSingle();
     if(connection.error||connection.data?.status!=='connected'||!connection.data.provider_account_id) continue;
-    const recent=await db.from('campaign_recipients').select('phone').eq('organization_id',campaign.organization_id).eq('template_category','MARKETING').in('status',['sent','delivered','read']).gte('sent_at',new Date(now().getTime()-24*60*60*1000).toISOString()).limit(1000);
+    const recent=await db.from('campaign_recipients').select('phone').eq('organization_id',campaign.organization_id).eq('template_category','MARKETING').in('status',['sent','delivered','read','replied']).gte('sent_at',new Date(now().getTime()-24*60*60*1000).toISOString()).limit(1000);
     const dailyPhones=new Set<string>(((recent.data??[]) as Array<{phone:string}>).map(row=>row.phone));
     const pending=await db.from('campaign_recipients').select('id,campaign_id,contact_id,customer_name,phone,variable_values').eq('campaign_id',campaign.id).or(claimable).limit(MAX_RECIPIENTS_PER_RUN);
     if(pending.error) continue;
