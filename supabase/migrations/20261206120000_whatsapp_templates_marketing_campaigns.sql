@@ -102,7 +102,7 @@ alter table public.campaign_recipients
 
 alter table public.campaign_recipients drop constraint if exists campaign_recipients_status_check;
 alter table public.campaign_recipients add constraint campaign_recipients_status_check
-  check (status in ('pending', 'sending', 'sent', 'delivered', 'read', 'failed', 'skipped'));
+  check (status in ('pending', 'sending', 'sent', 'delivered', 'read', 'replied', 'failed', 'skipped'));
 create index if not exists campaign_recipients_message_idx
   on public.campaign_recipients(message_id) where message_id is not null;
 create index if not exists campaign_recipients_status_due_idx
