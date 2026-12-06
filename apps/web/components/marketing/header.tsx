@@ -62,9 +62,14 @@ export function MarketingHeader() {
       }
     };
 
-    supabase.auth.getSession().then(({ data }) => resolveAccess(data.session));
+    supabase.auth.getSession()
+      .then(({ data }) => resolveAccess(data.session))
+      .catch(() => {
+        if (active) setAuthChecked(true);
+      });
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
-      void resolveAccess(session);
+      // Evita executar consultas assíncronas dentro do callback interno do Supabase Auth.
+      Promise.resolve().then(() => resolveAccess(session));
     });
 
     return () => {
