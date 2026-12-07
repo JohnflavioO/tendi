@@ -37,10 +37,18 @@ export async function GET(request: Request) {
       if (error) throw error;
     }
     const currentNames = templates.map(item => item.name);
-    let remove = admin.from('whatsapp_message_templates').update({ deleted_at:new Date().toISOString(), status:'DELETED', last_synced_at:new Date().toISOString() }).eq('organization_id',organizationId).eq('connection_id',connection.id).is('deleted_at',null);
-    if (currentNames.length) remove = remove.not('name','in',`(${currentNames.map(name => '"' + name.replace(/"/g,'') + '"').join(',')})`);
-    const { error: staleError } = await remove;
-    if (staleError) throw staleError;
+    // O provedor pode devolver um catálogo vazio por engano (WABA errado, sessão
+    // ainda sem templates, etc.). Sem nenhum nome pra comparar, a cláusula
+    // `.not('name','in', ...)` fica de fora e o UPDATE abaixo apagaria (status
+    // DELETED) todo o catálogo local já sincronizado. Por isso, só marcamos como
+    // excluídos os modelos ausentes quando a Meta de fato devolveu algum modelo.
+    if (currentNames.length) {
+      const { error: staleError } = await admin.from('whatsapp_message_templates')
+        .update({ deleted_at:new Date().toISOString(), status:'DELETED', last_synced_at:new Date().toISOString() })
+        .eq('organization_id',organizationId).eq('connection_id',connection.id).is('deleted_at',null)
+        .not('name','in',`(${currentNames.map(name => '"' + name.replace(/"/g,'') + '"').join(',')})`);
+      if (staleError) throw staleError;
+    }
     const { data: synced, error: readError } = await admin.from('whatsapp_message_templates').select('id,name,language,category,status,header_type,header_text,body_text,footer_text,variables,buttons,components,parameter_format,quality_score,validity_seconds,last_synced_at,deleted_at').eq('organization_id',organizationId).eq('connection_id',connection.id).order('category').order('name');
     if (readError) throw readError;
     return NextResponse.json({ success:true, templates:synced ?? [], syncedCount:rows.length });
