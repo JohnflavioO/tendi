@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Capa — WhatsApp Marketing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:ital,wght@1,800;1,900&display=block" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #14153A; }
+  body { font-family: 'Inter', sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+  #stage { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(180deg, #2A1F5E 0%, #191A45 48%, #0F1030 100%); }
+  .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .6; }
+  .grain { position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.035) 1px, transparent 1px); background-size: 6px 6px; }
+
+  .kick { position: absolute; left: 92px; top: 150px; font-family: 'Montserrat'; font-style: italic; font-weight: 800; font-size: 36px; color: #F4A8DF; letter-spacing: .02em; }
+  .title { position: absolute; left: 90px; right: 90px; top: 210px; font-family: 'Montserrat', sans-serif; font-style: italic; font-weight: 900; line-height: 1.03; letter-spacing: -.02em; font-size: 100px; text-shadow: 0 10px 40px rgba(0,0,0,.35); }
+  .title .hl { color: #F25CC7; }
+
+  .chat { position: absolute; left: 110px; width: 860px; top: 650px; border-radius: 40px; overflow: hidden; background: #F4F5FA; box-shadow: 0 70px 140px -30px rgba(0,0,0,.7), 0 0 0 3px rgba(255,255,255,.08); transform: rotate(-1.4deg); }
+  .chat .h { display: flex; align-items: center; gap: 20px; padding: 30px 34px; background: linear-gradient(140deg, #004751, #00303a); color: #fff; }
+  .chat .h .av { width: 70px; height: 70px; border-radius: 22px; background: rgba(255,255,255,.18); display: grid; place-items: center; font-weight: 800; font-size: 26px; position: relative; }
+  .chat .h .av::after { content: ''; position: absolute; right: -4px; bottom: -4px; width: 26px; height: 26px; border-radius: 50%; background: #22C55E; border: 3px solid #00303a; }
+  .chat .h b { display: block; font-size: 32px; }
+  .chat .h span { font-size: 22px; opacity: .85; }
+  .chat .body { padding: 30px; display: flex; flex-direction: column; gap: 16px; }
+  .msg { max-width: 82%; padding: 20px 26px; border-radius: 28px; font-size: 28px; line-height: 1.36; }
+  .msg.out { align-self: flex-start; background: linear-gradient(145deg, #004751, #00303a); color: #fff; border-top-left-radius: 8px; }
+  .msg.in { align-self: flex-end; background: #fff; color: #1E2046; border-top-right-radius: 8px; box-shadow: 0 0 0 1px rgba(16,18,52,.06); }
+
+  .play { position: absolute; left: 50%; top: 1290px; transform: translate(-50%, -50%); width: 170px; height: 170px; border-radius: 50%; background: rgba(203,10,159,.5); backdrop-filter: blur(6px); box-shadow: 0 0 0 3px rgba(255,255,255,.65), 0 30px 70px -10px rgba(0,0,0,.6); display: grid; place-items: center; }
+  .play svg { margin-left: 10px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.4)); }
+
+  .pill { position: absolute; left: 50%; top: 1500px; transform: translateX(-50%); padding: 32px 58px; border-radius: 999px; background: #CB0A9F; font-family: 'Montserrat'; font-style: italic; font-weight: 900; font-size: 50px; white-space: nowrap; box-shadow: 0 24px 60px -10px rgba(203,10,159,.75); }
+  .tag { position: absolute; left: 50%; top: 1620px; transform: translateX(-50%); padding: 18px 34px; border-radius: 999px; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 2px rgba(255,255,255,.3); font-family: 'Montserrat'; font-style: italic; font-weight: 800; font-size: 30px; white-space: nowrap; }
+  #logo { position: absolute; left: 50%; bottom: 90px; transform: translateX(-50%); height: 68px; opacity: .92; }
+  #wave { position: absolute; left: -10%; width: 120%; bottom: -40px; height: 300px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="blob" style="width:900px;height:900px;background:#CB0A9F;left:-260px;top:-220px"></div>
+  <div class="blob" style="width:760px;height:760px;background:#4C4FB0;right:-200px;top:980px"></div>
+  <div class="blob" style="width:560px;height:560px;background:#0A7C8A;left:620px;top:420px"></div>
+  <div class="grain"></div>
+
+  <p class="kick">WhatsApp Marketing</p>
+  <h1 class="title">Divulgação<br><span class="hl">grande.</span> Sem<br>bloquear o<br>número.</h1>
+
+  <div class="chat">
+    <div class="h"><span class="av">TD</span><div><b>TendiDesk</b><span>Conta comercial verificada</span></div></div>
+    <div class="body">
+      <div class="msg out">Promoção de verão: 20% off até domingo. Responda PROMO!</div>
+      <div class="msg in">Quero aproveitar! 🙌</div>
+    </div>
+  </div>
+
+  <div class="play"><svg width="56" height="56" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></div>
+
+  <div class="pill">Saiba mais →</div>
+  <div class="tag">Sob consulta</div>
+  <img id="logo" src="logo-branca.png" alt="TendiDesk">
+  <svg id="wave" viewBox="0 0 1200 360" preserveAspectRatio="none"><path fill="#CB0A9F" opacity=".9" d="M0 360 L0 230 L0 231 L40 225 L80 220 L120 216 L160 213 L200 212 L240 212 L280 214 L320 217 L360 221 L400 225 L440 228 L480 230 L520 230 L560 228 L600 225 L640 221 L680 217 L720 214 L760 212 L800 212 L840 213 L880 216 L920 220 L960 225 L1000 230 L1040 234 L1080 237 L1120 238 L1160 238 L1200 237 L1200 360 Z"/><path fill="#2F316B" d="M0 360 L0 290 L40 286 L80 283 L120 282 L160 282 L200 284 L240 287 L280 290 L320 292 L360 292 L400 290 L440 287 L480 284 L520 282 L560 282 L600 283 L640 286 L680 290 L720 293 L760 295 L800 295 L840 293 L880 290 L920 287 L960 284 L1000 282 L1040 282 L1080 283 L1120 286 L1160 289 L1200 291 L1200 360 Z"/></svg>
+</div>
+</body>
+</html>

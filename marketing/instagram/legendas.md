@@ -198,3 +198,37 @@ Capa: `stories/tendidesk-story-capa.jpg`. Para refazer: `node marketing/instagra
 Cenas: logo nascendo do ponto magenta · Inbox compartilhado · Agente de IA às 23h · card indo até "Fechado" com o valor subindo · chat do site com fila · chamada "Teste grátis por 7 dias".
 
 Sugestão de figurinhas no story: **link** para tendidesk.com.br (sobre a área vazia do fim) e **enquete** "Sua equipe perde mensagens no WhatsApp? Sim / Às vezes".
+
+---
+
+# Campanha · WhatsApp Marketing (conexão oficial Meta)
+
+Pasta `campanhas/`: carrossel de 2 páginas (01-capa, 02-conexao-oficial), publicar juntas.
+Vídeo: `stories/tendidesk-whatsapp-oficial.mp4` (10 s, 1080×1920, formato story/reels, sem áudio).
+Serviço sob consulta — não é o plano Business do feed de preços, é a oferta de campanha de divulgação em massa.
+
+## Carrossel · 01-capa e 02-conexao-oficial
+
+Campanhas no WhatsApp com conexão oficial da Meta.
+
+Número verificado, envios em massa sem risco de bloqueio e modelos de mensagem aprovados pela Meta: divulgue promoções e novidades para toda a sua base sem sair do WhatsApp que o seu cliente já conhece.
+
+Esse é um serviço sob consulta. Fale com a gente para ver se faz sentido pro seu negócio.
+
+Saiba mais em tendidesk.com.br (link na bio).
+
+#tendidesk #whatsappbusiness #marketingdigital #vendaspelowhatsapp #pequenasempresas
+
+## Motion/Reels · tendidesk-whatsapp-oficial.mp4
+
+Divulgação grande, sem bloquear o número. 📲
+
+Com a conexão oficial da Meta, sua empresa envia campanhas em massa pelo WhatsApp com número verificado e modelos de mensagem aprovados — tudo isso sem o risco de bloqueio dos envios por fora.
+
+Serviço sob consulta: fale com a gente e saiba mais.
+
+Link na bio · tendidesk.com.br
+
+#tendidesk #whatsappbusiness #marketingdigital #vendaspelowhatsapp #automacaodemarketing
+
+Sugestão de figurinha no story: **link** para tendidesk.com.br sobre a área final (depois do botão "Saiba mais").
