@@ -66,7 +66,7 @@ h1 .ring { border: 6px solid var(--magenta); border-radius: 999px; padding: 0 22
 .phone .msgs { padding: 18px 16px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
 
 .bubble { max-width: 82%; padding: 12px 16px 22px; border-radius: 16px; font-size: 18px; line-height: 1.4; position: relative; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
-.bubble.in { background: #fff; align-self: flex-start; border-top-left-radius: 4px; }
+.bubble.in { background: #fff; color: var(--ink); align-self: flex-start; border-top-left-radius: 4px; }
 .bubble.out { background: #DCF8C6; align-self: flex-end; border-top-right-radius: 4px; }
 .bubble .time { position: absolute; right: 12px; bottom: 5px; font-size: 12px; color: #7A8A80; }
 .bubble .sign { display: block; font-weight: 700; margin-bottom: 4px; }

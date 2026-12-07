@@ -11,6 +11,7 @@ const OUT = {
   grade: path.join(ROOT, '..', 'posts'),
   carrossel: path.join(ROOT, '..', 'carrossel'),
   webchat: path.join(ROOT, '..', 'webchat'),
+  campanhas: path.join(ROOT, '..', 'campanhas'),
 };
 const LOGO = 'logo.png';
 const LOGO_WHITE = 'logo-branca.png';
@@ -336,6 +337,36 @@ const webchat = [
     <div class="footer"><img src="${LOGO_WHITE}" alt="TendiDesk"></div>` },
 ];
 
+// ---------- campanha: WhatsApp Marketing com conexão oficial Meta (sob consulta) ----------
+const bulletList = (items) => `<div style="margin-top:50px;display:grid;gap:26px">
+  ${items.map(t => `<div style="display:flex;align-items:flex-start;gap:20px">${CHECK_SVG}<p style="font-size:30px;font-weight:600;color:inherit;line-height:1.32">${t}</p></div>`).join('')}
+</div>`;
+const ctaRow = (style = '') => `<div style="margin-top:56px;display:flex;align-items:center;gap:22px;flex-wrap:wrap;${style}">
+  <span class="pill magenta-bg" style="font-size:32px;padding:26px 44px">Saiba mais →</span>
+  <span style="background:var(--navy-dark);color:#fff;font-family:'Montserrat',sans-serif;font-style:italic;font-weight:800;font-size:22px;padding:14px 26px;border-radius:999px">Sob consulta</span>
+</div>`;
+
+const campanhas = [
+  { file: '01-capa', cls: 'light', body: `${curves('arc', '#D9DAF0')}
+    <p class="kicker">WhatsApp Marketing</p>
+    <h1 style="margin-top:28px;font-size:84px">Campanhas no WhatsApp<br>com <span class="hl">conexão oficial<br>da Meta.</span></h1>
+    <p class="lead" style="font-size:32px">Mande promoções e novidades para toda a sua base, com o número verificado e sem risco de bloqueio.</p>
+    ${bulletList(['Número verificado pela Meta', 'Envios em massa, sem bloqueio', 'Modelos de mensagem aprovados'])}
+    ${ctaRow()}
+    ${footer(false)}` },
+
+  { file: '02-conexao-oficial', cls: 'deep', body: `${curves('bubble', '#3E4190', '#CB0A9F')}
+    <p class="kicker">Conexão oficial com a Meta</p>
+    <h1 style="margin-top:28px;font-size:84px">Divulgação <span class="hl">grande.</span><br>Sem bloquear<br>seu número.</h1>
+    <div style="display:flex;gap:50px;align-items:flex-start;margin-top:50px">
+      ${phone('TendiDesk', 'TD', 'Conta comercial verificada', [['out', 'Promoção de verão: 20% off até domingo. Responda PROMO para aproveitar!', '09:00'], ['in', 'Quero aproveitar! Como faço?', '09:03'], ['out', 'Oba! Já te passo o link do pedido 😊', '09:03', 'Ana · Comercial']], 'transform:scale(.86);transform-origin:top left;margin-right:-40px;margin-bottom:-110px')}
+      <p style="padding-top:26px;font-size:30px;line-height:1.4;font-weight:600;color:rgba(255,255,255,.92)">Esse tipo de envio exige conexão oficial com a Meta. A gente conecta tudo para você.</p>
+    </div>
+    ${ctaRow('margin-top:0')}
+    <div class="spacer"></div>
+    ${footer(true)}` },
+];
+
 // ---------- gerar ----------
 const browser = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(p => fs.existsSync(p));
 if (!browser) throw new Error('Instale o Microsoft Edge ou o Google Chrome.');
@@ -347,7 +378,7 @@ for (const logo of [[LOGO, 'tendidesk-logo.png'], [LOGO_WHITE, 'tendidesk-logo-b
 fs.copyFileSync(path.join(ROOT, 'estilo.css'), path.join(HTML_DIR, 'estilo.css'));
 
 const only = process.argv[2];
-for (const [group, list] of [['grade', posts], ['carrossel', carousel], ['webchat', webchat]]) {
+for (const [group, list] of [['grade', posts], ['carrossel', carousel], ['webchat', webchat], ['campanhas', campanhas]]) {
   for (const art of list) {
     const name = `${group}-${art.file}`;
     if (only && !name.includes(only)) continue;

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Story TendiDesk — WhatsApp Marketing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:ital,wght@1,800;1,900&display=block" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #14153A; }
+  body { font-family: 'Inter', sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+  #stage { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(180deg, #23255A 0%, #191A45 55%, #121335 100%); }
+  .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .55; }
+  .grain { position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.035) 1px, transparent 1px); background-size: 6px 6px; }
+  .scene { position: absolute; inset: 0; opacity: 0; }
+  .title { position: absolute; left: 90px; right: 90px; top: 300px; font-family: 'Montserrat', sans-serif; font-style: italic; font-weight: 900; font-size: 94px; line-height: 1.04; letter-spacing: -.02em; }
+  .title .hl { color: #F25CC7; }
+  .kick { position: absolute; left: 92px; top: 236px; font-family: 'Montserrat'; font-style: italic; font-weight: 800; font-size: 34px; color: #F4A8DF; letter-spacing: .02em; }
+  .line { display: block; }
+
+  .chat { position: absolute; left: 110px; width: 860px; top: 760px; border-radius: 40px; overflow: hidden; background: #F4F5FA; box-shadow: 0 60px 120px -30px rgba(0,0,0,.65); }
+  .chat .h { display: flex; align-items: center; gap: 20px; padding: 30px 34px; background: linear-gradient(140deg, #004751, #00303a); color: #fff; }
+  .chat .h .av { width: 70px; height: 70px; border-radius: 22px; background: rgba(255,255,255,.18); display: grid; place-items: center; font-weight: 800; font-size: 26px; position: relative; }
+  .chat .h .av::after { content: ''; position: absolute; right: -4px; bottom: -4px; width: 26px; height: 26px; border-radius: 50%; background: #22C55E; border: 3px solid #00303a; }
+  .chat .h b { display: block; font-size: 32px; }
+  .chat .h span { font-size: 22px; opacity: .85; }
+  .chat .body { padding: 30px; display: flex; flex-direction: column; gap: 16px; min-height: 480px; }
+  .msg { max-width: 82%; padding: 20px 26px; border-radius: 28px; font-size: 28px; line-height: 1.36; }
+  .msg.out { align-self: flex-start; background: linear-gradient(145deg, #004751, #00303a); color: #fff; border-top-left-radius: 8px; }
+  .msg.in { align-self: flex-end; background: #fff; color: #1E2046; border-top-right-radius: 8px; box-shadow: 0 0 0 1px rgba(16,18,52,.06); }
+  .sig { display: block; font-weight: 800; font-size: 22px; color: #6B6F93; margin-bottom: 6px; }
+  .time { display: block; text-align: right; font-size: 18px; opacity: .65; margin-top: 6px; }
+
+  .verified { position: absolute; left: 90px; top: 700px; display: flex; align-items: center; gap: 16px; font-size: 28px; font-weight: 700; color: #DADCF5; }
+  .verified .badge { width: 44px; height: 44px; border-radius: 50%; background: #22C55E; display: grid; place-items: center; flex-shrink: 0; }
+
+  .cap { position: absolute; left: 90px; right: 90px; text-align: center; font-size: 34px; font-weight: 600; color: #DADCF5; line-height: 1.35; }
+  .cap b { color: #fff; }
+
+  #cta-logo { position: absolute; left: 240px; top: 500px; width: 600px; }
+  .cta-title { position: absolute; left: 80px; right: 80px; top: 900px; text-align: center; font-family: 'Montserrat'; font-style: italic; font-weight: 900; font-size: 86px; line-height: 1.06; }
+  .pill { position: absolute; left: 50%; top: 1230px; transform: translateX(-50%); padding: 30px 54px; border-radius: 999px; background: #CB0A9F; font-family: 'Montserrat'; font-style: italic; font-weight: 900; font-size: 46px; white-space: nowrap; box-shadow: 0 20px 50px -10px rgba(203,10,159,.7); }
+  .tag { position: absolute; left: 50%; top: 1340px; transform: translateX(-50%); padding: 16px 32px; border-radius: 999px; background: #25275B; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.18); font-family: 'Montserrat'; font-style: italic; font-weight: 800; font-size: 28px; white-space: nowrap; }
+  .site { position: absolute; left: 0; right: 0; top: 1440px; text-align: center; font-size: 36px; font-weight: 600; color: #C9CBF0; }
+  .feat { position: absolute; left: 90px; right: 90px; top: 1540px; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+  .feat span { padding: 14px 22px; border-radius: 999px; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.16); font-size: 26px; font-weight: 600; }
+  #wave { position: absolute; left: -10%; width: 120%; bottom: -40px; height: 360px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="blob" id="b1" style="width:900px;height:900px;background:#CB0A9F"></div>
+  <div class="blob" id="b2" style="width:800px;height:800px;background:#4C4FB0"></div>
+  <div class="blob" id="b3" style="width:600px;height:600px;background:#0A7C8A"></div>
+  <div class="grain"></div>
+
+  <!-- 1. Abertura -->
+  <div class="scene" id="s1">
+    <p class="kick">WhatsApp Marketing</p>
+    <h1 class="title"><span class="line">Campanhas no</span><span class="line">WhatsApp com</span><span class="line hl">conexão oficial</span><span class="line hl">da Meta.</span></h1>
+    <div class="verified" id="ver"><span class="badge"><svg width="24" height="24" viewBox="0 0 24 24"><path d="m7 12.5 3.2 3L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Número verificado, sem risco de bloqueio</div>
+  </div>
+
+  <!-- 2. Conversa: broadcast + resposta -->
+  <div class="scene" id="s2">
+    <p class="kick" id="k2">Envio em massa</p>
+    <h1 class="title" id="t2" style="font-size:88px"><span class="line">Divulgação</span><span class="line hl">grande. Sem</span><span class="line hl">bloquear o número.</span></h1>
+    <div class="chat" id="chat">
+      <div class="h"><span class="av">TD</span><div><b>TendiDesk</b><span>Conta comercial verificada</span></div></div>
+      <div class="body">
+        <div class="msg out" id="m1">Promoção de verão: 20% off até domingo. Responda PROMO para aproveitar!<span class="time">09:00</span></div>
+        <div class="msg in" id="m2">Quero aproveitar! Como faço?<span class="time">09:03</span></div>
+        <div class="msg out" id="m3"><span class="sig">Ana · Comercial</span>Já te passo o link do pedido 😊<span class="time">09:03</span></div>
+      </div>
+    </div>
+    <p class="cap" id="c2" style="top:1640px">Cada resposta cai direto no <b>mesmo Inbox</b> da equipe.</p>
+  </div>
+
+  <!-- 3. Chamada final -->
+  <div class="scene" id="s3">
+    <img id="cta-logo" src="logo-branca.png" alt="">
+    <h2 class="cta-title" id="ctat"><span class="line">Saiba mais.</span><span class="line" style="color:#F25CC7">Sob consulta.</span></h2>
+    <div class="pill" id="pill">Saiba mais →</div>
+    <div class="tag" id="tag3">Sob consulta</div>
+    <p class="site" id="site">Link na bio · tendidesk.com.br</p>
+    <div class="feat" id="feat"><span>WhatsApp oficial</span><span>Sem bloqueio</span><span>Modelos aprovados</span></div>
+    <svg id="wave" viewBox="0 0 1200 360" preserveAspectRatio="none"><path id="wavep" fill="#CB0A9F" opacity=".9"/><path id="wavep2" fill="#2F316B"/></svg>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const p = (t, a, b) => clamp((t - a) / (b - a));
+const outCubic = x => 1 - Math.pow(1 - x, 3);
+const outBack = x => { const c1 = 1.7, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const lerp = (a, b, x) => a + (b - a) * x;
+const set = (el, opacity, transform) => { el.style.opacity = opacity; if (transform !== undefined) el.style.transform = transform; };
+
+function scene(el, t, a, b, fi = .35, fo = .35) {
+  const inn = outCubic(p(t, a, a + fi));
+  const out = p(t, b - fo, b);
+  const visible = t >= a && t <= b;
+  el.style.display = visible ? 'block' : 'none';
+  el.style.opacity = visible ? inn * (1 - out) : 0;
+  el.style.transform = `translateY(${(1 - inn) * 40 - out * 60}px) scale(${1 + out * .04})`;
+  return visible;
+}
+function lines(root, t, a, step = .12) {
+  root.querySelectorAll('.line').forEach((line, i) => {
+    const k = outCubic(p(t, a + i * step, a + i * step + .5));
+    set(line, k, `translateY(${(1 - k) * 70}px) skewY(${(1 - k) * 4}deg)`);
+  });
+}
+
+function seek(t) {
+  set($('b1'), .55, `translate(${lerp(-200, 380, (Math.sin(t * .45) + 1) / 2)}px, ${lerp(-260, 160, (Math.cos(t * .33) + 1) / 2)}px)`);
+  set($('b2'), .5, `translate(${lerp(300, -120, (Math.cos(t * .4) + 1) / 2)}px, ${lerp(1100, 1500, (Math.sin(t * .29) + 1) / 2)}px)`);
+  set($('b3'), .35, `translate(${lerp(500, 700, (Math.sin(t * .6) + 1) / 2)}px, ${lerp(500, 900, (Math.cos(t * .5) + 1) / 2)}px)`);
+
+  // 1. Abertura
+  if (scene($('s1'), t, 0, 3.1, .3, .4)) {
+    lines($('s1'), t, .2);
+    const ver = outCubic(p(t, 1.5, 2.0));
+    set($('ver'), ver, `translateY(${(1 - ver) * 24}px)`);
+  }
+
+  // 2. Conversa
+  if (scene($('s2'), t, 2.9, 7.3)) {
+    lines($('s2'), t, 3.0, .11);
+    const chat = outBack(p(t, 3.3, 3.85));
+    set($('chat'), clamp(chat * 1.2), `translateY(${(1 - chat) * 140}px)`);
+    const m1 = outBack(p(t, 3.9, 4.25));
+    set($('m1'), clamp(m1), `scale(${lerp(.6, 1, m1)})`); $('m1').style.transformOrigin = 'left top';
+    const m2 = outBack(p(t, 4.65, 5.0));
+    set($('m2'), clamp(m2), `scale(${lerp(.6, 1, m2)})`); $('m2').style.transformOrigin = 'right top';
+    const m3 = outBack(p(t, 5.4, 5.75));
+    set($('m3'), clamp(m3), `scale(${lerp(.6, 1, m3)})`); $('m3').style.transformOrigin = 'left top';
+    const cap = outCubic(p(t, 6.1, 6.6));
+    set($('c2'), cap, `translateY(${(1 - cap) * 30}px)`);
+  }
+
+  // 3. Chamada final
+  if (scene($('s3'), t, 7.0, 10.2, .4, .01)) {
+    const logo = outBack(p(t, 7.1, 7.65));
+    set($('cta-logo'), clamp(logo), `scale(${lerp(.6, 1, clamp(logo, 0, 1.1))})`);
+    lines($('s3'), t, 7.5, .18);
+    const pill = outBack(p(t, 8.0, 8.4));
+    set($('pill'), clamp(pill), `translateX(-50%) scale(${lerp(.5, 1, clamp(pill, 0, 1.1)) * (1 + Math.sin(Math.max(0, t - 8.5) * 5) * .02)})`);
+    const tag = outBack(p(t, 8.25, 8.65));
+    set($('tag3'), clamp(tag), `translateX(-50%) scale(${lerp(.5, 1, clamp(tag, 0, 1.1))})`);
+    const site = outCubic(p(t, 8.5, 8.9));
+    set($('site'), site, `translateY(${(1 - site) * 20}px)`);
+    $('feat').querySelectorAll('span').forEach((chip, i) => { const k = outBack(p(t, 8.7 + i * .09, 9.0 + i * .09)); set(chip, clamp(k), `translateY(${(1 - k) * 24}px)`); });
+    const w = outCubic(p(t, 7.1, 8.1));
+    const phase = t * 1.6;
+    const wave = (amp, off, base) => { let d = `M0 360 L0 ${base}`; for (let x = 0; x <= 1200; x += 40) d += ` L${x} ${base + Math.sin(x / 170 + phase + off) * amp}`; return d + ' L1200 360 Z'; };
+    $('wavep').setAttribute('d', wave(26, 0, lerp(360, 190, w)));
+    $('wavep2').setAttribute('d', wave(20, 1.6, lerp(360, 250, w)));
+  }
+}
+window.seek = seek;
+window.DURATION = 10;
+seek(0);
+</script>
+</body>
+</html>
