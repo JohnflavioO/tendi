@@ -89,6 +89,18 @@
   .cap { position: absolute; left: 90px; right: 90px; text-align: center; font-size: 34px; font-weight: 600; color: #DADCF5; line-height: 1.35; }
   .cap b { color: #fff; }
   #wave { position: absolute; left: -10%; width: 120%; bottom: -40px; height: 360px; }
+
+  /* Outros formatos (story.html?f=1x1 ou ?f=16x9): os textos mudam de lugar e a parte visual de cada
+     cena vai para um bloco .vis, desenhado nas coordenadas do story e reposicionado/escalado (ver layout()). */
+  .vis { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; transform-origin: 0 0; }
+  body.f-1x1, body.f-1x1 html { width: 1080px; height: 1080px; }
+  body.f-16x9 { width: 1920px; height: 1080px; }
+  body.f-1x1 .kick { left: 70px; right: 70px; top: 64px; text-align: center; font-size: 30px; }
+  body.f-1x1 .title { left: 60px; right: 60px; top: 108px; text-align: center; font-size: 80px; }
+  body.f-1x1 .cap { left: 70px; right: 70px; top: 980px !important; font-size: 30px; }
+  body.f-16x9 .kick { left: 120px; top: 300px; font-size: 36px; }
+  body.f-16x9 .title { left: 116px; right: auto; width: 780px; top: 352px; font-size: 92px; }
+  body.f-16x9 .cap { left: 120px; right: auto; width: 720px; top: 720px !important; text-align: left; font-size: 36px; }
 </style>
 </head>
 <body>
@@ -218,11 +230,63 @@ function lines(root, t, a, step = .12) {
   });
 }
 
+// Formato: 9x16 (story, padrão), 1x1 (feed) ou 16x9 (horizontal).
+const FORMAT = new URLSearchParams(location.search).get('f') || '9x16';
+const W = FORMAT === '16x9' ? 1920 : 1080, H = FORMAT === '9x16' ? 1920 : 1080;
+const KX = W / 1080, KY = H / 1920;
+
+/**
+ * Em 1x1 e 16x9: tudo que não é texto (kick, título, legenda) vai para um bloco .vis nas coordenadas
+ * do story; cada cena diz qual faixa vertical do story é a parte visual e para onde ela vai na tela.
+ */
+function layout() {
+  if (FORMAT === '9x16') return;
+  document.body.classList.add('f-' + FORMAT);
+  document.documentElement.style.width = W + 'px';
+  document.documentElement.style.height = H + 'px';
+  document.body.style.width = W + 'px';
+  document.body.style.height = H + 'px';
+  // [faixa do story: topo, base] e [destino: x0, y0, x1, y1] por cena.
+  const boxes = FORMAT === '1x1' ? {
+    s1: [[560, 1180], [0, 0, 1080, 1080]],
+    s2: [[720, 1335], [40, 300, 1040, 950]],
+    s3: [[540, 1430], [40, 290, 1040, 960]],
+    s4: [[700, 1545], [40, 290, 1040, 960]],
+    s5: [[690, 1530], [40, 290, 1040, 960]],
+    s6: [[520, 1720], [0, 30, 1080, 900]],
+  } : {
+    s1: [[560, 1180], [0, 0, 1920, 1080]],
+    s2: [[720, 1335], [900, 80, 1860, 1000]],
+    s3: [[540, 1430], [900, 60, 1860, 1020]],
+    s4: [[700, 1545], [900, 60, 1860, 1020]],
+    s5: [[690, 1530], [900, 60, 1860, 1020]],
+    s6: [[520, 1720], [0, 0, 1920, 960]],
+  };
+  // Anúncio não tem "link na bio": só o site.
+  $('site').textContent = 'tendidesk.com.br';
+  const maxScale = { s1: FORMAT === '16x9' ? 1.25 : 1.05, s6: .9 };
+  for (const [id, [[top, bottom], [x0, y0, x1, y1]]] of Object.entries(boxes)) {
+    const sceneEl = $(id);
+    const vis = document.createElement('div');
+    vis.className = 'vis';
+    [...sceneEl.children].forEach(child => {
+      if (child.matches('.kick, .title, .cap, #wave')) return;
+      vis.appendChild(child);
+    });
+    sceneEl.insertBefore(vis, sceneEl.firstChild);
+    const s = Math.min((x1 - x0) / 1080, (y1 - y0) / (bottom - top), maxScale[id] ?? 2);
+    const tx = (x0 + x1) / 2 - s * 540;
+    const ty = (y0 + y1) / 2 - s * (top + bottom) / 2;
+    vis.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+  }
+}
+layout();
+
 function seek(t) {
-  // fundo vivo
-  set($('b1'), .55, `translate(${lerp(-200, 380, (Math.sin(t * .45) + 1) / 2)}px, ${lerp(-260, 160, (Math.cos(t * .33) + 1) / 2)}px)`);
-  set($('b2'), .5, `translate(${lerp(300, -120, (Math.cos(t * .4) + 1) / 2)}px, ${lerp(1100, 1500, (Math.sin(t * .29) + 1) / 2)}px)`);
-  set($('b3'), .35, `translate(${lerp(500, 700, (Math.sin(t * .6) + 1) / 2)}px, ${lerp(500, 900, (Math.cos(t * .5) + 1) / 2)}px)`);
+  // fundo vivo (posições do story, esticadas para o formato)
+  set($('b1'), .55, `translate(${lerp(-200, 380, (Math.sin(t * .45) + 1) / 2) * KX}px, ${lerp(-260, 160, (Math.cos(t * .33) + 1) / 2) * KY}px)`);
+  set($('b2'), .5, `translate(${lerp(300, -120, (Math.cos(t * .4) + 1) / 2) * KX}px, ${lerp(1100, 1500, (Math.sin(t * .29) + 1) / 2) * KY}px)`);
+  set($('b3'), .35, `translate(${lerp(500, 700, (Math.sin(t * .6) + 1) / 2) * KX}px, ${lerp(500, 900, (Math.cos(t * .5) + 1) / 2) * KY}px)`);
 
   // 1. Abertura: o ponto cai, quica e vira o pingo do "i"
   if (scene($('s1'), t, 0, 2.8, .01, .4)) {
