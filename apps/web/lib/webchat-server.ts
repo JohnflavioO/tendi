@@ -226,11 +226,11 @@ export async function loadWebchatSettings(admin: Db, organizationId: string): Pr
 /** Andamento do atendimento para o visitante: IA, fila (com posição), atendente ou encerrado. */
 export async function loadWebchatState(admin: Db, session: WebchatSession, now: Date = new Date()): Promise<WebchatState | null> {
   const [conversationResult, settings, profileResult] = await Promise.all([
-    admin.from('conversations').select('status,ai_mode,assigned_to,handoff_at').eq('id', session.conversationId).maybeSingle(),
+    admin.from('conversations').select('status,ai_mode,assigned_to,handoff_at,human_allowed').eq('id', session.conversationId).maybeSingle(),
     loadWebchatSettings(admin, session.organizationId),
     admin.from('ai_business_profiles').select('business_hours,timezone').eq('organization_id', session.organizationId).maybeSingle(),
   ]);
-  const conversation = conversationResult.data as { status: string; ai_mode: string | null; assigned_to: string | null; handoff_at: string | null } | null;
+  const conversation = conversationResult.data as { status: string; ai_mode: string | null; assigned_to: string | null; handoff_at: string | null; human_allowed?: boolean | null } | null;
   if (!conversation) return null;
   const profile = profileResult.data as { business_hours?: unknown; timezone?: string } | null;
   const hours = normalizeBusinessHours(profile?.business_hours);
@@ -259,9 +259,14 @@ export type WebchatActionResult = { ok: true; closureId?: string } | { ok: false
 export async function requestWebchatHuman(admin: Db, session: WebchatSession): Promise<WebchatActionResult> {
   const settings = await loadWebchatSettings(admin, session.organizationId);
   if (!canRequestHuman(settings)) return { ok: false, status: 403, error: 'Opção indisponível.' };
-  const { data } = await admin.from('conversations').select('status,ai_mode,assigned_to').eq('id', session.conversationId).maybeSingle();
-  const conversation = data as { status: string; ai_mode: string | null; assigned_to: string | null } | null;
+  const { data } = await admin.from('conversations').select('status,ai_mode,assigned_to,human_allowed').eq('id', session.conversationId).maybeSingle();
+  const conversation = data as { status: string; ai_mode: string | null; assigned_to: string | null; human_allowed?: boolean | null } | null;
   if (!conversation || conversation.status === 'closed') return { ok: false, status: 409, error: 'Este atendimento já foi encerrado.' };
+  // Conversa só com IA (plano sem atendente, loja suspensa, dado faltando): nunca entra na fila,
+  // mesmo que o navegador force o botão. O banco também segura (gatilho conversations_hold_handoff).
+  if (conversation.human_allowed === false && !conversation.assigned_to && conversation.ai_mode !== 'handoff') {
+    return { ok: false, status: 403, error: 'Esta conversa é atendida pela IA.' };
+  }
   if (conversation.assigned_to || conversation.ai_mode === 'handoff') return { ok: true }; // já está com a equipe ou na fila
   const update = await admin.from('conversations').update({ ai_mode: 'handoff', unread_count: 1, last_message_at: new Date().toISOString() }).eq('id', session.conversationId);
   if (update.error) return { ok: false, status: 500, error: 'Não foi possível chamar um atendente.' };
@@ -301,4 +306,110 @@ export async function endWebchat(admin: Db, session: WebchatSession): Promise<We
   }
   await internalNote(admin, session, 'O visitante encerrou o atendimento pelo chat do site.');
   return { ok: true };
+}
+
+// ---------- Identidade assinada (ex.: suporte da Shopconect no painel do lojista) ----------
+
+export type SignedWebchatStart =
+  | { ok: true; token: string | null; conversationId: string | null; humanAllowed: boolean }
+  | { ok: false; status: number; error: string };
+
+/** Etiquetas controladas pela identidade assinada: trocadas a cada início, as demais ficam. */
+const MANAGED_TAG = /^(plano|papel|status|loja|origem):/;
+
+/**
+ * Início assinado: o token já foi conferido (verifySignedIdentity). Aqui:
+ *  1) marca o jti como usado (uso único; repetido = recusado);
+ *  2) acha o contato pelo ID externo (o mesmo em qualquer aparelho) ou cria;
+ *  3) reaproveita a conversa aberta desse contato, atualizando human_allowed e o contexto
+ *     — um downgrade vale já neste carregamento; conversa que já está com atendente termina com ele;
+ *  4) abre uma sessão nova (o token de sessão fica só na memória do widget).
+ */
+export async function startSignedWebchatSession(
+  admin: Db,
+  widget: WebchatWidget,
+  identity: import('./webchat-signed').VerifiedIdentity,
+  now: Date = new Date(),
+  /** false: só retoma conversa aberta (para o selo de não lidas); não cria conversa nova. */
+  create = true,
+): Promise<SignedWebchatStart> {
+  const nonce = await admin.from('webchat_signed_nonces')
+    .insert({ jti: identity.jti, widget_id: widget.id, expires_at: identity.expiresAt.toISOString() });
+  if (nonce.error) {
+    if (nonce.error.code === '23505') return { ok: false, status: 401, error: 'Identidade já utilizada.' };
+    throw new Error(`Não foi possível validar a identidade: ${nonce.error.message}`);
+  }
+  // Limpeza oportunista dos jti vencidos.
+  await admin.from('webchat_signed_nonces').delete().lt('expires_at', new Date(now.getTime() - 60_000).toISOString()).then(() => undefined, () => undefined);
+
+  const externalId = `ext:${identity.externalId}`;
+  const nowIso = now.toISOString();
+  const existing = await admin.from('contacts').select('id,tags').eq('organization_id', widget.organization_id).eq('external_id', externalId).maybeSingle();
+  // Só espiando (selo de não lidas) e sem contato ainda: não cria nada.
+  if (!existing.data && !create) return { ok: true, token: null, conversationId: null, humanAllowed: identity.humanAllowed };
+  let contactId: string;
+  const keep = (((existing.data as { tags?: string[] | null } | null)?.tags) ?? []).filter(tag => !MANAGED_TAG.test(tag));
+  const tags = [...new Set([...keep, ...identity.tags])];
+  if (existing.data) {
+    contactId = (existing.data as { id: string }).id;
+    await admin.from('contacts').update({ full_name: identity.name, tags, last_interaction_at: nowIso }).eq('id', contactId);
+  } else {
+    const inserted = await admin.from('contacts')
+      .insert({ organization_id: widget.organization_id, external_id: externalId, full_name: identity.name, tags })
+      .select('id').single();
+    if (inserted.error?.code === '23505') {
+      const again = await admin.from('contacts').select('id').eq('organization_id', widget.organization_id).eq('external_id', externalId).maybeSingle();
+      if (!again.data) throw new Error('Não foi possível iniciar a conversa: contato não encontrado.');
+      contactId = (again.data as { id: string }).id;
+    } else if (inserted.error || !inserted.data) {
+      throw new Error(`Não foi possível iniciar a conversa: ${inserted.error?.message ?? 'sem retorno'}`);
+    } else {
+      contactId = (inserted.data as { id: string }).id;
+    }
+  }
+
+  const context = { ...identity.context, signed: true };
+  const open = await admin.from('conversations').select('id').eq('organization_id', widget.organization_id)
+    .eq('contact_id', contactId).eq('channel', 'webchat').neq('status', 'closed').order('created_at', { ascending: false }).limit(1);
+  let conversationId = ((open.data ?? []) as Array<{ id: string }>)[0]?.id ?? null;
+  let created = false;
+  if (!conversationId && !create) return { ok: true, token: null, conversationId: null, humanAllowed: identity.humanAllowed };
+  if (conversationId) {
+    // Sem mexer em ai_mode: quem já está com atendente segue; quem não está não entra na fila.
+    await admin.from('conversations').update({ human_allowed: identity.humanAllowed, support_context: context }).eq('id', conversationId);
+  } else {
+    const aiMode = widget.ai_enabled === false ? 'handoff' : await initialAiMode(admin, widget.organization_id, 'webchat');
+    const inserted = await admin.from('conversations').insert({
+      organization_id: widget.organization_id, contact_id: contactId, channel: 'webchat', status: 'open',
+      unread_count: 0, last_message_at: nowIso,
+      // Sem atendente permitido, o banco troca 'handoff' por 'on' (gatilho conversations_hold_handoff).
+      ai_mode: aiMode, human_allowed: identity.humanAllowed, support_context: context,
+    }).select('id').single();
+    if (inserted.error || !inserted.data) throw new Error(`Não foi possível iniciar a conversa: ${inserted.error?.message ?? 'sem retorno'}`);
+    conversationId = (inserted.data as { id: string }).id;
+    created = true;
+  }
+
+  const { token, hash } = newWebchatToken();
+  const expiresAt = new Date(now.getTime() + WEBCHAT_SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const session = await admin.from('webchat_sessions')
+    .insert({ organization_id: widget.organization_id, contact_id: contactId, conversation_id: conversationId, token_hash: hash, expires_at: expiresAt });
+  if (session.error) throw new Error(`Não foi possível iniciar a sessão: ${session.error.message}`);
+
+  if (created) {
+    const c = identity.context;
+    const who = [identity.name, c.store_name, c.store_url, c.plan && `plano ${c.plan}`, c.role, c.status].filter(Boolean).join(' · ');
+    await internalNote(admin, { organizationId: widget.organization_id, contactId, conversationId, aiMode: 'on' },
+      `Conversa identificada: ${who}. ${identity.humanAllowed ? 'Pode ir para atendente.' : 'Só IA (sem atendente neste chat).'}`).catch(() => undefined);
+  }
+  return { ok: true, token, conversationId, humanAllowed: identity.humanAllowed };
+}
+
+/** Lê os segredos válidos do widget (atual e, durante a rotação, o anterior). */
+export async function loadSigningSecrets(admin: Db, widgetId: string, now: Date = new Date()): Promise<string[]> {
+  const { data } = await admin.from('webchat_signing_secrets').select('secret,previous_secret,previous_valid_until').eq('widget_id', widgetId).maybeSingle();
+  const row = data as { secret: string; previous_secret: string | null; previous_valid_until: string | null } | null;
+  if (!row) return [];
+  const previousValid = row.previous_secret && row.previous_valid_until && Date.parse(row.previous_valid_until) > now.getTime();
+  return previousValid ? [row.secret, row.previous_secret as string] : [row.secret];
 }

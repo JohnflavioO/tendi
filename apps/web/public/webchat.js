@@ -1,6 +1,13 @@
 /*!
  * Widget de atendimento do TendiDesk. Cole no site:
  *   <script src="https://tendidesk.com.br/webchat.js" data-tendi-key="SUA_CHAVE" async></script>
+ *
+ * Modo embutido (gaveta controlada pelo site, sem balão) com identidade assinada:
+ *   <script src="https://tendidesk.com.br/webchat.js" data-tendi-key="CHAVE" data-mode="embedded" async></script>
+ *   window.TendiDeskWebchat.init({ getIdentity: () => fetch('/sua-rota').then(r => r.json()).then(d => d.token),
+ *                                  onUnread: n => ..., onOpenChange: aberto => ... });
+ *   window.TendiDeskWebchat.open() / .close() / .toggle()
+ * O token assinado é gerado no SERVIDOR do site (HMAC, 5 min, uso único) e vai só no corpo do POST.
  * Sem dependências. Fala só com as rotas /api/webchat/* do TendiDesk.
  * Fica dentro de um Shadow DOM: o CSS do site não muda o widget, e o do widget não mexe no site.
  */
@@ -15,6 +22,10 @@
   var storageKey = 'tendi_webchat_token_' + publicKey;
   var teaserKey = 'tendi_webchat_teaser_' + publicKey;
   var identityKey = 'tendi_webchat_id_' + publicKey;
+  var embedded = scriptTag.getAttribute('data-mode') === 'embedded';
+  var signed = false; // vem da configuração do widget
+  var hostOpts = null; // { getIdentity, onUnread, onOpenChange }
+  var whenInit = null; var initDone = new Promise(function (resolve) { whenInit = resolve; });
   var POLL_OPEN_MS = 3000;
   var POLL_CLOSED_MS = 12000;
   var TYPING_TIMEOUT_MS = 45000;
@@ -25,6 +36,7 @@
   function readStore(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } }
   function writeStore(key, value) { try { window.localStorage.setItem(key, value); } catch (e) { /* modo privado: segue sem guardar */ } }
   state.token = readStore(storageKey);
+  function saveToken(value) { if (!signed) writeStore(storageKey, value); }
 
   function api(path, options) {
     return fetch(origin + path, options).then(function (response) {
@@ -35,12 +47,28 @@
     });
   }
 
+  /** Identidade assinada: pede um token novo ao site (uso único) e abre/retoma a conversa. */
+  function signedStart(create) {
+    return initDone.then(function () {
+      if (!hostOpts || typeof hostOpts.getIdentity !== 'function') throw new Error('Chat indisponível.');
+      return Promise.resolve(hostOpts.getIdentity());
+    }).then(function (identity) {
+      if (!identity) throw new Error('Chat indisponível.');
+      return api('/api/webchat/' + publicKey, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identity: identity, create: create }) });
+    }).then(function (data) {
+      if (!data.token) return;
+      state.token = data.token; // só na memória: nada no localStorage
+      if (!state.chat || state.chat.mode === 'ai') state.chat = { mode: 'ai', humanAllowed: data.humanAllowed === true };
+    });
+  }
+
   function ensureSession() {
     if (state.token) return Promise.resolve();
+    if (signed) return signedStart(true);
     if (state.config && state.config.form) { render(); return Promise.reject(new Error('Preencha seus dados para começar.')); }
     return api('/api/webchat/' + publicKey, { method: 'POST' }).then(function (data) {
       state.token = data.token;
-      writeStore(storageKey, data.token);
+      saveToken(data.token);
     });
   }
 
@@ -172,6 +200,7 @@
     '@keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}' +
     '@keyframes dot{0%,60%,100%{transform:none;opacity:.5}30%{transform:translateY(-4px);opacity:1}}' +
     '@media (max-width:540px){.w{right:14px;bottom:14px}.w.open .launch{display:none}.p{position:fixed;inset:0;width:auto;height:auto;border-radius:0;padding-bottom:env(safe-area-inset-bottom)}.h{padding-top:calc(16px + env(safe-area-inset-top))}.tz{width:min(270px,calc(100vw - 28px))}}' +
+    '.w.emb{right:0;bottom:0}.w.emb .launch,.w.emb .tz{display:none!important}.w.emb .p{position:fixed;top:0;right:0;bottom:0;left:auto;width:min(420px,100vw);height:100%;border-radius:0;animation:none;box-shadow:-12px 0 40px -12px rgba(16,18,52,.35)}' +
     '@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}' +
     '</style>' +
     '<div class="w" role="region" aria-label="Chat de atendimento">' +
@@ -314,8 +343,10 @@
     var hasConversation = Boolean(state.token) && !state.ended;
     var html = '';
     if (mode !== 'closed' && !identifying) {
-      if (buttons.handoff && mode === 'ai') html += '<button class="act hum" type="button" data-human="1">' + ICON_PERSON + escapeHtml(buttons.handoff) + '</button>';
+      var noHuman = state.chat && state.chat.humanAllowed === false;
+      if (buttons.handoff && mode === 'ai' && !noHuman) html += '<button class="act hum" type="button" data-human="1">' + ICON_PERSON + escapeHtml(buttons.handoff) + '</button>';
       (buttons.quickReplies || []).forEach(function (item, index) {
+        if (item.handoff && noHuman) return;
         html += '<button class="act" type="button" data-quick="' + index + '">' + escapeHtml(item.label) + '</button>';
       });
     }
@@ -368,7 +399,7 @@
   function restart() {
     state.ended = false; state.messages = []; state.chat = null; state.after = null;
     state.token = null;
-    writeStore(storageKey, '');
+    saveToken('');
     render();
     if (window.matchMedia('(pointer:fine)').matches) input.focus();
   }
@@ -391,6 +422,7 @@
     var badge = $('.badge');
     badge.textContent = count > 9 ? '9+' : String(count);
     badge.style.display = count ? 'flex' : 'none';
+    if (hostOpts && typeof hostOpts.onUnread === 'function') { try { hostOpts.onUnread(count); } catch (e) { /* site */ } }
     launch.setAttribute('aria-label', count ? 'Abrir o chat (' + count + ' nova' + (count > 1 ? 's' : '') + ')' : (state.open ? 'Fechar o chat' : 'Abrir o chat'));
   }
 
@@ -420,7 +452,7 @@
       render();
     }).catch(function (error) {
       // Sessão vencida ou apagada: começa outra na próxima mensagem.
-      if (/sess|token/i.test(error.message || '')) { state.token = null; writeStore(storageKey, ''); }
+      if (/sess|token/i.test(error.message || '')) { state.token = null; saveToken(''); }
     });
   }
 
@@ -439,7 +471,7 @@
       // Sessão vencida: abre outra e tenta de novo uma vez.
       if (!/sess/i.test(error.message || '')) throw error;
       state.token = null; state.after = null; state.messages = [];
-      writeStore(storageKey, '');
+      saveToken('');
       return post();
     }).then(function () {
       if (typeof textOverride !== 'string') { input.value = ''; autosize(); }
@@ -472,7 +504,9 @@
     wrap.className = 'w' + (open ? ' open' : '');
     launch.setAttribute('aria-expanded', open ? 'true' : 'false');
     hideTeaser(true);
+    if (hostOpts && typeof hostOpts.onOpenChange === 'function') { try { hostOpts.onOpenChange(open); } catch (e) { /* site */ } }
     if (open) {
+      if (signed && !state.token) signedStart(true).then(function () { render(); poll(); }).catch(function (error) { showError(error.message); });
       setUnread(0);
       render();
       if (state.token) poll();
@@ -537,6 +571,9 @@
   // ---------- início ----------
   api('/api/webchat/' + publicKey).then(function (config) {
     state.config = config;
+    signed = config.signed === true;
+    if (signed) { state.token = null; writeStore(storageKey, ''); }
+    if (embedded) wrap.className = 'w emb';
     var color = parseHex(config.color) ? config.color : '#004751';
     wrap.style.setProperty('--c', color);
     wrap.style.setProperty('--c2', shade(color, -0.35));
@@ -564,8 +601,11 @@
     document.body.appendChild(host);
     wrap.style.display = '';
     render();
-    if (state.token) poll();
-    if (!readStore(teaserKey) && !state.token) {
+    if (signed) {
+      // Só retoma conversa que já existe (para o selo de não lidas); não cria conversa à toa.
+      signedStart(false).then(function () { if (state.token) poll(); }).catch(function () { /* sem conversa ainda */ });
+    } else if (state.token) poll();
+    if (!embedded && !readStore(teaserKey) && !state.token) {
       // Convite aparece uma vez por visitante e se recolhe sozinho: não fica cobrindo a página.
       setTimeout(function () {
         if (state.open) return;
@@ -575,6 +615,15 @@
       }, TEASER_DELAY_MS);
     }
   }).catch(function () { /* widget desligado ou chave inválida: não mostra nada */ });
+
+  window.TendiDeskWebchat = {
+    init: function (opts) { if (hostOpts) return; hostOpts = opts || {}; whenInit(); },
+    open: function () { if (state.config) toggle(true); },
+    close: function () { if (state.config) toggle(false); },
+    toggle: function () { if (state.config) toggle(!state.open); },
+    unread: function () { return state.unread; },
+  };
+  try { window.dispatchEvent(new Event('tendidesk:webchat-ready')); } catch (e) { /* navegador antigo */ }
 
   setInterval(function () {
     if (!state.config) return;

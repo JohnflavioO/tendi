@@ -18,6 +18,11 @@ export function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: WEBCHAT_CORS_HEADERS });
 }
 
+async function noHumanFallback(admin: ReturnType<typeof createAdminClient>, conversationId: string, reason: string) {
+  if (!admin) return;
+  await (admin as any).rpc('webchat_no_human_fallback', { p_conversation_id: conversationId, p_reason: reason }).then(() => undefined, () => undefined);
+}
+
 /** Resposta automática da IA para o Webchat: igual ao WhatsApp, só que sem provedor externo para entregar. */
 async function replyWithAi(admin: ReturnType<typeof createAdminClient>, trigger: { organizationId: string; conversationId: string; messageId: string }) {
   if (!admin) return;
@@ -29,8 +34,11 @@ async function replyWithAi(admin: ReturnType<typeof createAdminClient>, trigger:
       send: async () => ({}), // Webchat: a resposta já fica salva como enviada; não há provedor para chamar.
     });
     console.info('[Webchat][IA] resposta automática', { conversationId: trigger.conversationId, ...result });
+    // Conversa só com IA e a IA falhou: orienta o canal assíncrono em vez de deixar sem resposta.
+    if (result.status === 'error') await noHumanFallback(admin, trigger.conversationId, 'falha_ia');
   } catch (error) {
     console.error('[Webchat][IA] falha na resposta automática', { conversationId: trigger.conversationId, message: error instanceof Error ? error.message : String(error) });
+    await noHumanFallback(admin, trigger.conversationId, 'falha_ia');
   }
 }
 

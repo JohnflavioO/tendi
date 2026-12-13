@@ -221,6 +221,16 @@ describe('runAiAutoReply', () => {
     expect(db.t.ai_usage_events[0].outcome).toBe('handoff');
   });
 
+  it('conversa sem atendente: a IA recebe a regra de não prometer transferência; conversa comum não', async () => {
+    const blocked = setup();
+    blocked.db.t.conversations[0].human_allowed = false;
+    await blocked.run();
+    expect((blocked.generate.mock.calls[0]![0] as any).system).toContain('NÃO existe atendente humano');
+    const normal = setup();
+    await normal.run();
+    expect((normal.generate.mock.calls[0]![0] as any).system).not.toContain('NÃO existe atendente humano');
+  });
+
   it('recusa do modelo vira transferência com a mensagem padrão da empresa', async () => {
     const { db, run, send } = setup({ refused: true, reply: '' });
     expect(await run()).toEqual({ status: 'handoff' });

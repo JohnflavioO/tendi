@@ -1,12 +1,14 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { WEBCHAT_CORS_HEADERS, isValidWebchatPublicKey } from '@/lib/webchat';
-import { startWebchatSession, type WebchatWidget } from '@/lib/webchat-server';
+import { loadSigningSecrets, startSignedWebchatSession, startWebchatSession, type WebchatWidget } from '@/lib/webchat-server';
+import { originAllowed, verifySignedIdentity } from '@/lib/webchat-signed';
 import { checkVisitorIdentity, normalizeWebchatSettings, type VisitorIdentity } from '@/lib/webchat-config';
 
 export const dynamic = 'force-dynamic';
 
 type Context = { params: { publicKey: string } };
+type SignedWidget = WebchatWidget & { public_key: string; require_signed_identity?: boolean | null; allowed_origins?: string[] | null };
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: WEBCHAT_CORS_HEADERS });
 
@@ -15,10 +17,10 @@ export function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: WEBCHAT_CORS_HEADERS });
 }
 
-async function loadWidget(admin: ReturnType<typeof createAdminClient>, publicKey: string): Promise<WebchatWidget | null> {
+async function loadWidget(admin: ReturnType<typeof createAdminClient>, publicKey: string): Promise<SignedWidget | null> {
   if (!admin || !isValidWebchatPublicKey(publicKey)) return null;
-  const { data } = await admin.from('webchat_widgets').select('id,organization_id,is_enabled,display_name,greeting_message,color,ai_enabled,settings,avatar_url').eq('public_key', publicKey).maybeSingle();
-  return data as WebchatWidget | null;
+  const { data } = await admin.from('webchat_widgets').select('id,organization_id,is_enabled,display_name,greeting_message,color,ai_enabled,settings,avatar_url,public_key,require_signed_identity,allowed_origins').eq('public_key', publicKey).maybeSingle();
+  return data as SignedWidget | null;
 }
 
 /**
@@ -41,7 +43,9 @@ export async function GET(_request: Request, { params }: Context) {
       quickReplies: settings.quickReplies,
     },
     endMessage: settings.endMessage,
-    form: settings.form.enabled ? { title: settings.form.title, phone: settings.form.phone, email: settings.form.email } : null,
+    // Identidade assinada: o widget não mostra formulário; quem embute entrega a identidade.
+    form: widget.require_signed_identity ? null : settings.form.enabled ? { title: settings.form.title, phone: settings.form.phone, email: settings.form.email } : null,
+    signed: widget.require_signed_identity === true,
   });
 }
 
@@ -56,12 +60,36 @@ export async function POST(request: Request, { params }: Context) {
   const widget = await loadWidget(admin, params.publicKey);
   if (!widget || !widget.is_enabled) return json({ error: 'Widget não encontrado.' }, 404);
 
+  const body: unknown = await request.json().catch(() => null);
+  const input = body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
+
+  // Identidade assinada: obrigatória quando o widget exige; recusada fora das origens permitidas.
+  if (widget.require_signed_identity || input.identity !== undefined) {
+    if (!widget.require_signed_identity) return json({ error: 'Este widget não usa identidade assinada.' }, 400);
+    if (!originAllowed(request.headers.get('origin'), widget.allowed_origins ?? [])) return json({ error: 'Origem não permitida.' }, 403);
+    const secrets = await loadSigningSecrets(admin, widget.id);
+    const checked = verifySignedIdentity(input.identity, { secrets, publicKey: widget.public_key });
+    if (!checked.ok) {
+      // Só o motivo; o token nunca vai para o log.
+      console.warn('[Webchat] identidade assinada recusada', { publicKey: params.publicKey, reason: checked.reason });
+      return json({ error: 'Identidade inválida ou vencida.' }, 401);
+    }
+    try {
+      const started = await startSignedWebchatSession(admin, widget, checked.identity, new Date(), input.create !== false);
+      if (!started.ok) return json({ error: started.error }, started.status);
+      return json({ token: started.token, conversationId: started.conversationId, humanAllowed: started.humanAllowed });
+    } catch (error) {
+      console.error('[Webchat] falha ao iniciar sessão assinada', { publicKey: params.publicKey, message: error instanceof Error ? error.message : String(error) });
+      return json({ error: 'Não foi possível iniciar a conversa.' }, 500);
+    }
+  }
+
   try {
     // Formulário de identificação (nome, WhatsApp, e-mail), conforme a configuração da empresa.
     const form = normalizeWebchatSettings((widget as WebchatWidget & { settings?: unknown }).settings).form;
     let identity: VisitorIdentity | null = null;
     if (form.enabled) {
-      const checked = checkVisitorIdentity(await request.json().catch(() => null), form);
+      const checked = checkVisitorIdentity(body, form);
       if (!checked.ok) return json({ error: checked.error }, 400);
       identity = checked.identity;
     }

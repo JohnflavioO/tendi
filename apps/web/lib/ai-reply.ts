@@ -89,6 +89,16 @@ const isRecord = (value: unknown): value is Json => typeof value === 'object' &&
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
 /** Separa o marcador de transferência do texto que vai para o cliente. */
+/**
+ * Conversa sem atendente (ex.: plano sem suporte humano): a IA não promete transferência.
+ * O marcador continua valendo; o banco segura a fila e envia a orientação do canal assíncrono.
+ */
+export const NO_HUMAN_PROMPT = [
+  'IMPORTANTE: nesta conversa NÃO existe atendente humano no chat. Isto vale acima de qualquer instrução anterior sobre transferir.',
+  'Nunca diga que vai chamar, transferir ou passar para alguém da equipe, nem que um atendente vai continuar.',
+  'Quando não conseguir resolver, diga em UMA frase curta que a dúvida foi registrada e termine com o marcador ' + HANDOFF_MARKER + ' sozinho em uma linha; o sistema envia o canal de suporte certo.',
+].join('\n');
+
 export function splitHandoff(raw: string): { text: string; handoff: boolean } {
   const handoff = raw.includes(HANDOFF_MARKER);
   const cleaned = raw.split(HANDOFF_MARKER).join('').replace(/\n{3,}/g, '\n\n').trim();
@@ -229,12 +239,12 @@ export async function runAiAutoReply(db: Db, trigger: AiTrigger, deps: AiReplyDe
   // 1) Conversa com a IA ligada.
   const conversationResult = await db
     .from('conversations')
-    .select('id,organization_id,channel,ai_mode,contacts(phone_e164,full_name,external_id)')
+    .select('id,organization_id,channel,ai_mode,human_allowed,contacts(phone_e164,full_name,external_id)')
     .eq('id', conversationId)
     .eq('organization_id', organizationId)
     .maybeSingle();
   if (conversationResult.error) throw new Error(`conversations: ${conversationResult.error.message}`);
-  const conversation = conversationResult.data as { channel: string; ai_mode: string; contacts: any } | null;
+  const conversation = conversationResult.data as { channel: string; ai_mode: string; human_allowed?: boolean | null; contacts: any } | null;
   if (!conversation || !channelSupportsAi(conversation.channel)) return { status: 'skipped', reason: 'conversation_not_found' };
   if (conversation.ai_mode !== 'on') return { status: 'skipped', reason: 'ai_off' };
 
@@ -381,7 +391,8 @@ export async function runAiAutoReply(db: Db, trigger: AiTrigger, deps: AiReplyDe
     customerName: (() => { const c = Array.isArray(conversation.contacts) ? conversation.contacts[0] : conversation.contacts; return customerFirstName(c?.full_name, c?.phone_e164); })(),
     now: now(),
   });
-  const system = closureOn ? [basePrompt, closurePromptInstructions()].join('\n\n') : basePrompt;
+  const withClosure = closureOn ? [basePrompt, closurePromptInstructions()].join('\n\n') : basePrompt;
+  const system = conversation.human_allowed === false ? [withClosure, NO_HUMAN_PROMPT].join('\n\n') : withClosure;
   const history = [...recentHistory((historyResult.data ?? []) as Array<{ direction: string; message_type: string; body: string | null; created_at?: string | null; sent_at?: string | null }>, now())].reverse();
 
   // 9) Chamada ao modelo.
