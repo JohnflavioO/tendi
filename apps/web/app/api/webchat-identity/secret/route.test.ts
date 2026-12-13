@@ -22,7 +22,7 @@ vi.mock('@/lib/supabase/server', () => ({
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ from: table }) }));
 
 const { GET, POST } = await import('./route');
-const post = () => POST(new Request('http://x/api/webchat-identity/secret', { method: 'POST', body: JSON.stringify({ organizationId: ORG }) }));
+const post = async () => (await POST(new Request('http://x/api/webchat-identity/secret', { method: 'POST', body: JSON.stringify({ organizationId: ORG }) })))!;
 
 beforeEach(() => { state.enabled = false; state.upserts = 0; });
 
@@ -32,7 +32,7 @@ describe('rota do segredo de assinatura', () => {
     expect(r.status).toBe(403);
     expect((await r.json()).error).toMatch(/não liberada/);
     expect(state.upserts).toBe(0);
-    expect((await GET(new Request(`http://x/api/webchat-identity/secret?organizationId=${ORG}`))).status).toBe(403);
+    expect((await GET(new Request(`http://x/api/webchat-identity/secret?organizationId=${ORG}`)))!.status).toBe(403);
   });
 
   it('conta liberada gera o segredo uma vez, sem cache', async () => {
