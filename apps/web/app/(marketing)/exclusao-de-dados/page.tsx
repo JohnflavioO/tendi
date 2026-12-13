@@ -1,6 +1,6 @@
 import { LEGAL_PROSE } from '@/components/marketing/legal-prose';
 import Link from 'next/link';
-import { SUPPORT_EMAIL } from '@/lib/brand';
+import { COMPANY, SUPPORT_EMAIL } from '@/lib/brand';
 
 export const metadata = {
   title: 'Exclusão de dados | TendiDesk',
@@ -33,6 +33,9 @@ export default function DataDeletionPage() {
         <li>o seu telefone, e-mail ou nome de usuário no Instagram/Facebook, para localizarmos a conversa.</li>
       </ul>
       <p>Encaminhamos o pedido à empresa responsável e, quando cabível, apagamos o contato e as mensagens.</p>
+
+      <h2>Responsável pelo TendiDesk</h2>
+      <p>O {COMPANY.brand} é um produto da <strong>{COMPANY.name}</strong>, razão social {COMPANY.legalName}, CNPJ {COMPANY.cnpj}.</p>
 
       <h2>Prazo e confirmação</h2>
       <p>Confirmamos o recebimento e concluímos a exclusão em até <strong>15 dias</strong>. Podemos manter apenas o que a lei exige guardar (por exemplo, registros fiscais), pelo prazo legal, sem uso para outra finalidade.</p>

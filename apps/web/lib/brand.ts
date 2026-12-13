@@ -8,3 +8,12 @@ export const SUPPORT_EMAIL = 'suporte@tendidesk.com.br';
  * vai no código de qualquer site que usa o widget. Trocar pela variável de ambiente, se precisar.
  */
 export const SITE_WEBCHAT_KEY = process.env.NEXT_PUBLIC_SITE_WEBCHAT_KEY || 'c4ec14a7b80e47b82f7c4fab87f71a54';
+
+/** Empresa responsável pela marca (exigido pela Meta para validar o nome de exibição do WhatsApp). */
+export const COMPANY = {
+  brand: 'TendiDesk',
+  name: 'Studio On Design',
+  legalName: 'FRANCISCO JOHNNOTTON FLAVIO DE OLIVEIRA',
+  cnpj: '59.251.387/0001-00',
+};
+export const COMPANY_LINE = `${COMPANY.brand}, um produto da ${COMPANY.name} — ${COMPANY.legalName}, CNPJ ${COMPANY.cnpj}`;
