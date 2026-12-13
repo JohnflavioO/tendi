@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { newSigningSecret } from '@/lib/webchat-signed';
+import { SIGNED_IDENTITY_NOT_ENABLED, signedIdentityEnabled } from '@/lib/signed-identity-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,6 +26,9 @@ async function authorize(organizationId: string) {
   }
   const admin = createAdminClient();
   if (!admin) return { error: NextResponse.json({ error: 'Serviço indisponível.' }, { status: 503 }) };
+  if (!(await signedIdentityEnabled(admin, organizationId))) {
+    return { error: NextResponse.json({ error: SIGNED_IDENTITY_NOT_ENABLED }, { status: 403 }) };
+  }
   const { data: widget } = await admin.from('webchat_widgets').select('id').eq('organization_id', organizationId).maybeSingle();
   if (!widget) return { error: NextResponse.json({ error: 'Crie o widget antes.' }, { status: 404 }) };
   return { admin, userId: auth.user.id as string, widgetId: (widget as { id: string }).id };

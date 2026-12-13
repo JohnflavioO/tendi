@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { notifyToast } from '@/lib/toast';
 import { WebchatButtonsSettings } from '@/components/chatbots/webchat-buttons-settings';
 import { WebchatAvatarField } from '@/components/chatbots/webchat-avatar-field';
-import { WebchatIdentitySettings } from '@/components/chatbots/webchat-identity-settings';
+import { SignedIdentitySection } from '@/components/chatbots/webchat-identity-settings';
 import { buildWebchatEmbedSnippet, checkDisplayName, checkGreeting, isValidWebchatColor } from '@/lib/webchat';
 
 type Widget = { id: string; organization_id: string; public_key: string; is_enabled: boolean; display_name: string; greeting_message: string; color: string; ai_enabled: boolean; settings?: unknown; avatar_url?: string | null; require_signed_identity?: boolean | null; allowed_origins?: string[] | null };
@@ -26,6 +26,7 @@ export function WebchatSettingsCard({ organizationId, canManage }: { organizatio
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
   // Agente de IA da empresa liberado (Console) — sem ele, a opção "IA" não tem efeito.
+  const [signedEnabled, setSignedEnabled] = useState(false);
   const [agentReady, setAgentReady] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -39,6 +40,8 @@ export function WebchatSettingsCard({ organizationId, canManage }: { organizatio
         setGreeting((data as Widget).greeting_message);
         setColor((data as Widget).color);
       }
+      const { data: org } = await supabase.from('organizations').select('signed_identity_enabled').eq('id', organizationId).maybeSingle();
+      setSignedEnabled((org as { signed_identity_enabled?: boolean } | null)?.signed_identity_enabled === true);
       const { data: agent } = await supabase.from('ai_agents').select('is_enabled').eq('organization_id', organizationId).maybeSingle();
       if (active) setAgentReady(Boolean(agent?.is_enabled));
       setLoading(false);
@@ -168,7 +171,7 @@ export function WebchatSettingsCard({ organizationId, canManage }: { organizatio
 
           <WebchatButtonsSettings widgetId={widget.id} initial={widget.settings} canManage={canManage} onSaved={settings => setWidget({ ...widget, settings })} />
 
-          <WebchatIdentitySettings widgetId={widget.id} organizationId={widget.organization_id} canManage={canManage} initial={widget} />
+          <SignedIdentitySection enabled={signedEnabled} widgetId={widget.id} organizationId={widget.organization_id} canManage={canManage} initial={widget} />
 
           <div className="mt-5 rounded-xl bg-[#0B0D21] p-4">
             <div className="flex items-center justify-between"><p className="text-[11px] font-semibold text-white/70">Cole este código no site, antes de &lt;/body&gt;</p>

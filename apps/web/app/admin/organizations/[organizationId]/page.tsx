@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Ban, BadgeCheck, Copy, LifeBuoy, Loader2, MessageCircle, ShieldCheck, Bot, Trash2, UserPlus, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Ban, KeyRound, BadgeCheck, Copy, LifeBuoy, Loader2, MessageCircle, ShieldCheck, Bot, Trash2, UserPlus, Users } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { AdminShell } from '@/components/admin/admin-shell';
 import { ROLE_INFO, isRole } from '@/lib/team';
@@ -16,6 +16,7 @@ import { SUPPORT_GRANT_COLUMNS, SUPPORT_STATE_LABEL, cleanSupportCode, formatSup
 type Organization = {
   id: string; name: string; slug: string; status: string; plan_code: string | null; created_at: string; trial_ends_at: string | null;
   complimentary_since: string | null; complimentary_until: string | null; complimentary_reason: string | null; complimentary_by: string | null;
+  signed_identity_enabled?: boolean; signed_identity_enabled_at?: string | null; signed_identity_reason?: string | null;
 };
 type Plan = { code: string; name: string };
 type Member = { user_id: string; role: string; status: string; name: string; email: string };
@@ -69,6 +70,7 @@ export default function OrganizationAdminPage() {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [code, setCode] = useState('');
   const [confirmName, setConfirmName] = useState('');
+  const [signedReason, setSignedReason] = useState('');
   const [now, setNow] = useState(() => new Date());
 
   const load = useCallback(async () => {
@@ -79,7 +81,7 @@ export default function OrganizationAdminPage() {
     setUserId(auth.user.id);
 
     const [orgRes, planRes, memberRes, channelRes, agentRes, grantRes, approvalRes, onboardingRes] = await Promise.all([
-      supabase.from('organizations').select(`id,name,slug,status,plan_code,created_at,trial_ends_at,${COMPLIMENTARY_COLUMNS}`).eq('id', organizationId).maybeSingle(),
+      supabase.from('organizations').select(`id,name,slug,status,plan_code,created_at,trial_ends_at,${COMPLIMENTARY_COLUMNS},signed_identity_enabled,signed_identity_enabled_at,signed_identity_reason`).eq('id', organizationId).maybeSingle(),
       supabase.from('subscription_plans').select('code,name').order('display_order'),
       supabase.from('organization_memberships').select('user_id,role,status').eq('organization_id', organizationId),
       supabase.from('channel_connections').select('status,settings,provider_account_id').eq('organization_id', organizationId).eq('channel', 'whatsapp').maybeSingle(),
@@ -328,6 +330,18 @@ export default function OrganizationAdminPage() {
                 </>}
               </div>
             )}
+          </section>
+
+          <section className={card}>
+            <h2 className="flex items-center gap-2 td-title text-base"><KeyRound size={17} className="text-tendi-teal" />Identidade assinada no webchat</h2>
+            {organization.signed_identity_enabled ? <div className="mt-3">
+              <p className="text-sm text-slate-600">Liberada{organization.signed_identity_enabled_at ? ` em ${new Date(organization.signed_identity_enabled_at).toLocaleString('pt-BR')}` : ''}. Motivo: {organization.signed_identity_reason || '—'}.</p>
+              <button type="button" disabled={busy === 'signed'} onClick={async () => { if (window.confirm('Tirar a liberação? A identidade assinada é desligada no widget e o segredo é apagado.') && await call('signed', 'PATCH', { action: 'revoke_signed_identity' }, 'Liberação retirada.')) await load(); }} className={`${secondary} mt-3 text-rose-700`}>{busy === 'signed' && <Loader2 size={14} className="animate-spin" />}Tirar liberação</button>
+            </div> : <div className="mt-3">
+              <p className="text-sm text-slate-600">Desligada. A empresa usa o webchat comum e não vê a seção. Libere só para sites com login próprio (ex.: Shopconect).</p>
+              <input value={signedReason} onChange={event => setSignedReason(event.target.value)} placeholder="Motivo da liberação" className="mt-3 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+              <button type="button" disabled={busy === 'signed' || signedReason.trim().length < 5} onClick={async () => { if (await call('signed', 'PATCH', { action: 'grant_signed_identity', reason: signedReason }, 'Identidade assinada liberada.')) { setSignedReason(''); await load(); } }} className={`${primary} mt-3`}>{busy === 'signed' && <Loader2 size={14} className="animate-spin" />}Liberar identidade assinada</button>
+            </div>}
           </section>
 
           <section className={card}>
