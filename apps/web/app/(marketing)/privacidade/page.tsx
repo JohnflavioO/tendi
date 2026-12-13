@@ -1,6 +1,6 @@
 import { LEGAL_PROSE } from '@/components/marketing/legal-prose';
 import Link from 'next/link';
-import { SUPPORT_EMAIL } from '@/lib/brand';
+import { COMPANY, SUPPORT_EMAIL } from '@/lib/brand';
 
 export const metadata = {
   title: 'Política de Privacidade | TendiDesk',
@@ -65,6 +65,9 @@ export default function PrivacyPage() {
 
       <h2>10. Cookies</h2>
       <p>Usamos cookies essenciais para manter você conectado e para a segurança da plataforma. Não usamos cookies de publicidade.</p>
+
+      <h2>Responsável pelo TendiDesk</h2>
+      <p>O {COMPANY.brand} é um produto da <strong>{COMPANY.name}</strong>, razão social {COMPANY.legalName}, CNPJ {COMPANY.cnpj}.</p>
 
       <h2>11. Alterações e contato</h2>
       <p>Podemos atualizar esta política. A data da última atualização aparece no topo. Dúvidas sobre privacidade: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
