@@ -77,13 +77,14 @@ export function normalizeWebchatSettings(raw: unknown): WebchatSettings {
 
 /** O que o visitante vê sobre o andamento do atendimento. */
 export type WebchatState =
-  | { mode: 'ai' }
+  /** humanAllowed false: conversa só com IA (ex.: plano sem atendente); o botão de atendente some. */
+  | { mode: 'ai'; humanAllowed?: boolean }
   | { mode: 'human' }
   | { mode: 'queue'; position: number | null; inHours: boolean; message: string }
   | { mode: 'closed'; message: string };
 
 export function webchatState(input: {
-  conversation: { status: string; ai_mode: string | null; assigned_to: string | null };
+  conversation: { status: string; ai_mode: string | null; assigned_to: string | null; human_allowed?: boolean | null };
   settings: WebchatSettings;
   /** Posição na fila (1 = próximo), ou null quando não deu para calcular. */
   position: number | null;
@@ -93,7 +94,7 @@ export function webchatState(input: {
   const { conversation, settings } = input;
   if (conversation.status === 'closed') return { mode: 'closed', message: settings.endMessage };
   if (conversation.assigned_to) return { mode: 'human' };
-  if (conversation.ai_mode === 'on') return { mode: 'ai' };
+  if (conversation.ai_mode === 'on') return conversation.human_allowed === false ? { mode: 'ai', humanAllowed: false } : { mode: 'ai' };
   if (!settings.queue.enabled) return { mode: 'human' };
   const message = input.inHours
     ? settings.queue.message
