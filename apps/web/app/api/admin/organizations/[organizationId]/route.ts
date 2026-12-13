@@ -3,6 +3,7 @@ import { requireSuperAdmin } from '@/lib/admin-auth';
 import { DapiError, dapiRequest, repointDapiSessionWebhook } from '@/lib/dapi';
 import { sessionIdFor, settingsForType } from '@/lib/whatsapp-session';
 import { MEDIA_BUCKET } from '@/lib/inbox-attachments';
+import { parseGrantReason } from '@/lib/signed-identity-access';
 import { confirmsDeletion, isInternalOrganization, statusAfterReactivation } from '@/lib/company-control';
 import {
   COMPLIMENTARY_COLUMNS, grantComplimentaryPatch, hasComplimentary, isChargingSubscription, isComplimentaryActive,
@@ -62,6 +63,8 @@ async function logPlanChange(admin: Admin, entry: {
  *   { action: 'set_plan', planCode }                          troca o plano sem cobrança (fica no histórico)
  *   { action: 'grant_complimentary', planCode, until?, reason } conta cortesia: liberada sem pagamento
  *   { action: 'revoke_complimentary' }                         volta ao fluxo normal de assinatura
+ *   { action: 'grant_signed_identity', reason }               libera a identidade assinada no webchat
+ *   { action: 'revoke_signed_identity' }                       tira: desliga no widget e apaga o segredo
  *   { action: 'prepare_official_whatsapp' }                    reserva a sessão do WhatsApp oficial (API da Meta)
  * Só o Super Admin. Nenhuma dessas ações lê conversas ou contatos da empresa.
  */
@@ -73,6 +76,35 @@ export async function PATCH(request: Request, { params }: Context) {
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const action = typeof body?.action === 'string' ? body.action : '';
+
+  if (action === 'grant_signed_identity') {
+    const reason = parseGrantReason(body?.reason);
+    if (!reason) return fail(400, 'Informe o motivo da liberação (5 a 300 caracteres).');
+    const { error } = await auth.admin.from('organizations').update({
+      signed_identity_enabled: true, signed_identity_enabled_by: auth.userId,
+      signed_identity_enabled_at: new Date().toISOString(), signed_identity_reason: reason,
+    }).eq('id', organization.id);
+    if (error) return fail(500, 'Não foi possível liberar a identidade assinada.');
+    console.info('[Admin] identidade assinada liberada', { organizationId: organization.id, by: auth.userId });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (action === 'revoke_signed_identity') {
+    const { data: widgets } = await auth.admin.from('webchat_widgets').select('id').eq('organization_id', organization.id);
+    const ids = ((widgets ?? []) as Array<{ id: string }>).map(widget => widget.id);
+    if (ids.length) {
+      const off = await auth.admin.from('webchat_widgets').update({ require_signed_identity: false, allowed_origins: [] }).in('id', ids);
+      if (off.error) return fail(500, 'Não foi possível desligar a identidade no widget.');
+      await auth.admin.from('webchat_signing_secrets').delete().in('widget_id', ids);
+    }
+    const { error } = await auth.admin.from('organizations').update({
+      signed_identity_enabled: false, signed_identity_enabled_by: auth.userId,
+      signed_identity_enabled_at: new Date().toISOString(), signed_identity_reason: null,
+    }).eq('id', organization.id);
+    if (error) return fail(500, 'Não foi possível tirar a liberação.');
+    console.info('[Admin] identidade assinada revogada', { organizationId: organization.id, by: auth.userId });
+    return NextResponse.json({ ok: true });
+  }
 
   if (action === 'suspend') {
     if (isInternalOrganization(organization)) return fail(422, 'O workspace interno da plataforma não pode ser bloqueado.');
