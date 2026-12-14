@@ -8,6 +8,7 @@ import { useWorkspaceRole } from '@/lib/use-workspace-role';
 import { requestedOrganizationId, resolveCurrentOrganization, withOrganization } from '@/lib/current-organization';
 import { SupportBanner } from '@/components/support-banner';
 import { ExternalAccessBanner } from '@/components/external-access-banner';
+import { ExternalInviteNotice } from '@/components/external-invite-notice';
 import { NotificationBell } from '@/components/notification-bell';
 import { BrandLoader } from '@/components/brand-loader';
 import { OnboardingTour } from '@/components/onboarding-tour';
@@ -173,6 +174,7 @@ export function WorkspaceShell({ children, title, description, actions }: {
     <section className="flex min-w-0 flex-1 flex-col">
       <SupportBanner organizationId={organization.id} organizationName={organization.name} supportUntil={supportUntil} />
       <ExternalAccessBanner organizationName={organization.name} role={role} externalUntil={externalUntil} onExpired={leaveExpired} />
+      <ExternalInviteNotice />
       <header className="sticky top-0 z-20 border-b border-tendi-line/70 bg-white/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150">
         <div className="mx-auto flex min-h-[60px] w-full max-w-[1600px] items-center justify-between gap-3 px-4 md:min-h-[72px] md:px-8">
           <div className="flex min-w-0 items-center gap-3">
