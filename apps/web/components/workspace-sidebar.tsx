@@ -8,6 +8,7 @@ import { SidebarFooter } from '@/components/sidebar-footer';
 import { InstallAppGuide } from '@/components/install-app-guide';
 import type { Area, Role } from '@/lib/team';
 import type { PlanBadge } from '@/lib/complimentary';
+import { timeLeft } from '@/lib/external-access';
 
 export type SidebarItem = { label: string; href: string; icon: LucideIcon; area: Area; active: boolean; badge?: number };
 
@@ -17,14 +18,16 @@ const initials = (name?: string | null) => (name || 'T').split(/\s+/).filter(Boo
  * Menu lateral do workspace (usado pelo WorkspaceShell e pelo Inbox, que tem layout próprio).
  * Fundo escuro com a marca, seletor de empresa, navegação com `data-tour` para o guia de primeiros passos e rodapé da conta.
  */
-export function WorkspaceSidebar({ homeHref, organizationId, organizationName, planBadge, organizations, onSwitch, items, role, superAdmin, onSignOut, onNavigate, onClose }: {
+export function WorkspaceSidebar({ homeHref, organizationId, organizationName, planBadge, organizations, externalUntil, onSwitch, items, role, superAdmin, onSignOut, onNavigate, onClose }: {
   homeHref: string;
   organizationId?: string | null;
   organizationName?: string | null;
   /** Plano da empresa, ao lado da logo (ex.: "Pro", "Start · teste"). */
   planBadge?: PlanBadge | null;
   /** Empresas em que a pessoa trabalha; com mais de uma, o cartão vira um seletor. */
-  organizations?: Array<{ id: string; name: string }>;
+  organizations?: Array<{ id: string; name: string; externalUntil?: string | null }>;
+  /** A empresa atual é um acesso externo: até quando vale. */
+  externalUntil?: string | null;
   onSwitch?: (id: string) => void;
   items: SidebarItem[];
   role?: Role | null;
@@ -46,7 +49,7 @@ export function WorkspaceSidebar({ homeHref, organizationId, organizationName, p
   const orgCard = <div className="flex items-center gap-3 rounded-xl bg-white/[.06] p-2.5 pr-3 ring-1 ring-inset ring-white/10 transition group-hover:bg-white/[.09]">
     {logoUrl ? <img src={logoUrl} alt="Logo da empresa" className="size-9 shrink-0 rounded-lg object-cover" /> : <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-tendi-magenta to-tendi-lilac text-[12px] font-bold text-white shadow-[0_4px_12px_-4px_rgba(203,10,159,.6)]">{initials(organizationName)}</span>}
     <span className="min-w-0 flex-1">
-      <span className="block text-[10px] font-semibold uppercase tracking-[.14em] text-[#8E91C4]">Empresa</span>
+      <span className="block text-[10px] font-semibold uppercase tracking-[.14em] text-[#8E91C4]">{externalUntil ? <span className="rounded bg-tendi-magenta/25 px-1 text-[#F7A8E2]">Acesso externo · {timeLeft(externalUntil)}</span> : 'Empresa'}</span>
       <span className="block truncate text-[13.5px] font-semibold text-white">{organizationName ?? 'Carregando...'}</span>
     </span>
     {canSwitch && <ChevronsUpDown size={15} className="shrink-0 text-[#8E91C4]" />}
@@ -63,7 +66,7 @@ export function WorkspaceSidebar({ homeHref, organizationId, organizationName, p
           <span className="sr-only">Trocar de empresa</span>
           {orgCard}
           <select value={organizationId ?? ''} onChange={event => onSwitch!(event.target.value)} className="absolute inset-0 cursor-pointer opacity-0">
-            {organizations!.map(org => <option key={org.id} value={org.id}>{org.name}</option>)}
+            {organizations!.map(org => <option key={org.id} value={org.id}>{org.externalUntil ? `${org.name} · acesso externo (${timeLeft(org.externalUntil)})` : org.name}</option>)}
           </select>
         </label>
       : <div className="mb-6">{orgCard}</div>}

@@ -26,9 +26,10 @@ export async function GET(request: Request) {
         if (serviceClient) {
           await activateInvitations(serviceClient, user.id).catch(err => console.error('[Equipe] convites não ativados', err instanceof Error ? err.message : err));
         }
-        if (user.user_metadata?.needs_password) return NextResponse.redirect(new URL('/definir-senha', origin));
-        // Destino pedido pelo próprio app (ex.: redefinição de senha); só caminhos internos.
+        // Destino pedido pelo próprio app (ex.: redefinição de senha, aceite de acesso externo); só caminhos internos.
         const next = safeNext(searchParams.get('next'));
+        // Conta nova sem senha: cria a senha primeiro e depois segue para o destino pedido.
+        if (user.user_metadata?.needs_password) return NextResponse.redirect(new URL(next ? `/definir-senha?next=${encodeURIComponent(next)}` : '/definir-senha', origin));
         if (next) return NextResponse.redirect(new URL(next, origin));
 
         const { data: admin } = await supabase

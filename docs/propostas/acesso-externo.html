@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acesso externo entre workspaces</title>
+<meta name="claude:search" content="Proposta de produto do TendiDesk para acesso externo com convite e validade: uma conta de outra empresa entra num workspace por tempo limitado. Mostra telas simuladas (lista de acessos, modal de concessão, aceite, seletor de empresas, faixa no topo), a matriz de permissões por papel e as regras de banco e auditoria.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:ital,wght@1,800;1,900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F6F7FC,#121335);--card:light-dark(#fff,#1E2050);--ink:light-dark(#1E2046,#ECEDFB);--mute:light-dark(#6B6F93,#A5A8D0);--line:light-dark(#E4E6F2,#2E3170);--navy:#25275B;--pk:#CB0A9F;--pk2:light-dark(#FBE3F4,#4A1640);--ok:#19A974;--ok2:light-dark(#E3F7EE,#123D30);--no:#D64545;--no2:light-dark(#FDE8E8,#4A1C1C);--am:#B7791F;--am2:light-dark(#FDF3DE,#45361A)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}html{scroll-padding-top:72px}
+header{background:var(--navy);color:#fff;padding:48px 20px 40px}
+.w{max-width:1180px;margin:0 auto;padding:0 20px}
+header .w{padding:0}
+h1{font:italic 900 clamp(32px,5vw,50px)/1.05 Montserrat,sans-serif;margin:0 0 14px;letter-spacing:-.01em}
+header p{max-width:760px;color:#C9CBF0;margin:0 0 6px;font-size:17px}
+nav{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:6px;padding:10px 20px;max-width:1180px;margin:0 auto}
+nav a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;padding:8px 14px;border-radius:99px}
+nav a:hover{background:var(--pk2)}
+section{padding:44px 0 8px}
+h2{font:italic 900 clamp(26px,3.4vw,36px)/1.1 Montserrat,sans-serif;margin:0 0 8px;color:var(--ink)}
+.lead{color:var(--mute);max-width:760px;margin:0 0 24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:22px}
+.frame{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 18px 40px -26px rgba(20,21,58,.45)}
+.cap{padding:12px 18px;font-size:13px;font-weight:700;color:var(--mute);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}
+.cap b{color:var(--pk)}
+.pad{padding:20px}
+.notes{margin:0;padding:14px 18px 18px 36px;font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
+.notes li{margin:3px 0}
+.btn{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:12px;padding:10px 16px;font:700 14px Inter;background:var(--pk);color:#fff}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.r{background:transparent;color:var(--no);border:1px solid var(--no)}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:14px 0}
+.tabs span{font-size:13px;font-weight:700;padding:7px 12px;border-radius:99px;color:var(--mute)}
+.tabs .on{background:var(--pk2);color:var(--pk)}
+.row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px}
+.who b{display:block;font-size:15px}.who span{display:block;font-size:13px;color:var(--mute)}
+.pill{display:inline-block;font-size:12px;font-weight:800;padding:4px 10px;border-radius:99px;white-space:nowrap}
+.p-ext{background:var(--pk2);color:var(--pk)}.p-ok{background:var(--ok2);color:var(--ok)}.p-am{background:var(--am2);color:var(--am)}.p-no{background:var(--no2);color:var(--no)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.acts .btn{padding:7px 11px;font-size:13px}
+label{display:block;font-size:13px;font-weight:700;margin:14px 0 6px}
+.in{border:1px solid var(--line);border-radius:12px;padding:11px 13px;font-size:15px;color:var(--mute);background:var(--bg)}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg span{border:1px solid var(--line);border-radius:12px;padding:9px 14px;font-size:14px;font-weight:600}
+.seg .on{border-color:var(--pk);background:var(--pk2);color:var(--pk)}
+.seg .off{opacity:.45;text-decoration:line-through}
+.hint{font-size:13px;color:var(--mute);margin-top:6px}
+.box{background:var(--bg);border:1px dashed var(--line);border-radius:14px;padding:14px;font-size:14px;margin-top:16px}
+.banner{background:var(--pk);color:#fff;padding:10px 18px;font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.banner u{text-decoration:none;font-weight:800;background:rgba(255,255,255,.2);padding:2px 10px;border-radius:99px}
+.app{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:220px}
+.side{background:var(--navy);color:#fff;padding:16px}
+.sel{background:rgba(255,255,255,.1);border-radius:12px;padding:10px;font-size:14px;font-weight:700}
+.menu{margin-top:10px;background:var(--card);color:var(--ink);border-radius:12px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.menu div{padding:8px;border-radius:8px;font-size:13px;font-weight:600;display:flex;justify-content:space-between;gap:6px;align-items:center}
+.menu .cur{background:var(--pk2)}
+.main{padding:18px;color:var(--mute);font-size:14px}
+.sk{height:12px;border-radius:6px;background:var(--line);margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--card);border-radius:18px;overflow:hidden}
+th,td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:center}
+th{font-size:13px;background:var(--navy);color:#fff;font-weight:700}
+td:first-child,th:first-child{text-align:left;font-weight:600}
+th.ex{background:var(--pk)}
+.y{color:var(--ok);font-weight:800}.n{color:var(--no);font-weight:800}.v{color:var(--am);font-weight:800}
+.legend{font-size:13px;color:var(--mute);margin:10px 0 0}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+.rule{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.rule h3{margin:0 0 8px;font-size:17px}
+.rule p,.rule li{font-size:14px;color:var(--mute);margin:4px 0}
+.rule ul{margin:0;padding-left:18px}
+code{font-size:13px;background:var(--pk2);color:var(--pk);padding:1px 6px;border-radius:6px;overflow-wrap:anywhere}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 18px}
+.flow span{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;font-weight:600}
+.flow i{font-style:normal;color:var(--pk);font-weight:800}
+.q{background:var(--card);border-left:4px solid var(--pk);border-radius:12px;padding:14px 18px;margin:0 0 12px}
+.q b{display:block}.q span{color:var(--mute);font-size:14px}
+footer{padding:40px 20px 60px;color:var(--mute);font-size:13px;text-align:center}
+@media(max-width:600px){.app{grid-template-columns:1fr}.row{grid-template-columns:40px minmax(0,1fr)}.row .acts,.row>.pill{grid-column:2;justify-content:flex-start}}
+</style>
+</head>
+<body>
+<header><div class="w">
+<h1>Acesso externo por convite com validade</h1>
+<p>Uma conta TendiDesk de fora da empresa entra no workspace por tempo limitado, depois de aceitar o convite. Não ocupa assento do plano, nunca é dono e sai sozinha quando a validade vence.</p>
+<p>Proposta para aprovação antes do código: telas, permissões por papel e regras no banco.</p>
+</div></header>
+<nav><div class="scroll"><a href="#fluxo">Fluxo</a><a href="#telas">Telas</a><a href="#permissoes">Permissões</a><a href="#banco">Regras no banco</a><a href="#auditoria">Auditoria</a><a href="#decidir">Para decidir</a></div></nav>
+
+<main class="w">
+<section id="fluxo">
+<h2>O fluxo em cinco passos</h2>
+<div class="flow"><span>Dono/admin concede</span><i>→</i><span>Convite pendente (vale 7 dias)</span><i>→</i><span>Convidado aceita na própria conta</span><i>→</i><span>Acesso ativo até a validade</span><i>→</i><span>Vence ou é revogado</span></div>
+<p class="lead">Renovar não estende o acesso atual: cria uma nova concessão, que precisa de dono ou admin. O código de 8 dígitos continua só para o suporte do Super Admin e não é usado aqui.</p>
+</section>
+
+<section id="telas">
+<h2>Telas</h2>
+<p class="lead">Exemplos com dados fictícios (empresa “Clínica Sorriso”, agência “Pixel Agência”).</p>
+<div class="grid">
+
+<div class="frame">
+<div class="cap"><span>1 · Configurações → <b>Acessos externos</b></span><span>só dono e admin</span></div>
+<div class="pad">
+<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center">
+<div><b style="font-size:18px">Acessos externos</b><div class="hint">Pessoas de fora da empresa com acesso temporário. Não ocupam assento do plano.</div></div>
+<span class="btn">+ Conceder acesso</span></div>
+<div class="tabs"><span class="on">Ativos · 2</span><span>Pendentes · 1</span><span>Vencidos · 3</span><span>Revogados · 1</span></div>
+<div class="row"><div class="av" style="background:#4B4FD6">RM</div><div class="who"><b>Rafael Mendes · Pixel Agência</b><span>Administrador · vence em 6 dias (19/12, 14:20) · por Ana Lima</span></div><div class="acts"><span class="btn g">Renovar</span><span class="btn r">Revogar</span></div></div>
+<div class="row"><div class="av" style="background:#E0892B">JS</div><div class="who"><b>Julia Souza</b><span>Atendente · vence em 18 h · motivo: cobrir férias</span></div><div class="acts"><span class="btn g">Renovar</span><span class="btn r">Revogar</span></div></div>
+<div class="row"><div class="av" style="background:#8D90B8">CP</div><div class="who"><b>carlos@consultor.com</b><span>Supervisor · convite expira em 5 dias · aguardando aceite</span></div><div class="acts"><span class="btn g">Reenviar</span><span class="btn r">Cancelar</span></div></div>
+</div>
+<ul class="notes"><li>A aba “Vencidos” mostra quando venceu e quem tinha autorizado, com o botão Renovar.</li><li>Cada linha abre o histórico da concessão (auditoria).</li><li>Fica separada da lista do Time e não entra na contagem de assentos.</li></ul>
+</div>
+
+<div class="frame">
+<div class="cap"><span>2 · Modal <b>Conceder acesso externo</b></span><span>validade obrigatória</span></div>
+<div class="pad">
+<label>E-mail da conta TendiDesk</label><div class="in">rafael@pixelagencia.com</div>
+<div class="hint">Se o e-mail ainda não tiver conta, a pessoa cria uma ao aceitar.</div>
+<label>Papel</label>
+<div class="seg"><span class="on">Administrador</span><span>Supervisor</span><span>Atendente</span><span class="off">Dono</span></div>
+<div class="hint">Admin da empresa só concede Supervisor ou Atendente; Administrador externo só o dono concede.</div>
+<label>Validade do acesso</label>
+<div class="seg"><span>24 horas</span><span class="on">7 dias</span><span>30 dias</span></div>
+<div class="hint">Conta a partir do aceite. Sem opção “sem prazo”.</div>
+<label>Motivo (opcional)</label><div class="in">Configurar os chatbots da campanha de dezembro</div>
+<div class="box">Acesso externo <b>não pode</b>: convidar pessoas, conceder outro acesso externo, ver ou alterar plano e cobrança, excluir a empresa.</div>
+<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><span class="btn g">Cancelar</span><span class="btn">Enviar convite</span></div>
+</div>
+</div>
+
+<div class="frame">
+<div class="cap"><span>3 · E-mail e tela de <b>aceite</b> (conta do convidado)</span><span>sem aceite, sem acesso</span></div>
+<div class="pad">
+<b style="font-size:18px">Clínica Sorriso quer te dar acesso</b>
+<p style="color:var(--mute);font-size:14px;margin:6px 0 14px">Ana Lima (dona) convidou você como <b>Administrador externo</b> por <b>7 dias</b>.<br>Motivo: Configurar os chatbots da campanha de dezembro.</p>
+<div class="box" style="margin-top:0">Você entra com <b>a sua conta</b> (rafael@pixelagencia.com). O acesso começa quando você aceitar e termina em 7 dias. A empresa pode revogar a qualquer momento, e seus acessos ficam registrados.</div>
+<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><span class="btn">Aceitar acesso</span><span class="btn g">Recusar</span></div>
+<p class="hint">Convite válido até 20/12. Se você entrar com outro e-mail, o aceite é bloqueado.</p>
+</div>
+<ul class="notes"><li>Também aparece como aviso no app, para quem já está logado.</li><li>O aceite confere se o e-mail da sessão é o mesmo do convite.</li></ul>
+</div>
+
+<div class="frame">
+<div class="cap"><span>4 · <b>Seletor de empresas</b> e 5 · <b>faixa no topo</b></span><span>conta do convidado</span></div>
+<div class="banner"><span>Você está na <b>Clínica Sorriso</b> como acesso externo · Administrador · até 19/12, 14:20</span><u>Sair do workspace</u></div>
+<div class="app">
+<div class="side"><div class="sel">Clínica Sorriso ▾</div>
+<div class="menu"><div>Pixel Agência <span class="pill p-ok">sua</span></div><div class="cur">Clínica Sorriso <span class="pill p-ext">externo · 6d</span></div><div>Loja Pimenta <span class="pill p-ext">externo · 18h</span></div></div></div>
+<div class="main">Workspace da Clínica Sorriso<div class="sk" style="width:70%"></div><div class="sk" style="width:90%"></div><div class="sk" style="width:55%"></div></div>
+</div>
+<ul class="notes"><li>A faixa fica fixa, não pode ser fechada e vira âmbar nas últimas 24 h.</li><li>Quando vence, o workspace some do seletor e a pessoa volta para a própria empresa.</li><li>A equipe da empresa também vê um selo “externo” ao lado do nome em conversas e atribuições.</li></ul>
+</div>
+
+</div>
+</section>
+
+<section id="permissoes">
+<h2>Permissões por papel</h2>
+<p class="lead">O acesso externo herda as áreas do papel escolhido, menos tudo que mexe em pessoas, dinheiro ou na própria empresa.</p>
+<div class="scroll"><table>
+<thead><tr><th>Ação</th><th>Dono</th><th>Admin (membro)</th><th class="ex">Admin externo</th><th class="ex">Supervisor externo</th><th class="ex">Atendente externo</th></tr></thead>
+<tbody id="perm"></tbody></table></div>
+<p class="legend"><span class="y">✓</span> pode · <span class="v">ver</span> só leitura · <span class="n">✕</span> bloqueado na tela e no banco</p>
+</section>
+
+<section id="banco">
+<h2>Regras no banco</h2>
+<p class="lead">As permissões são checadas pelo RLS com as mesmas funções dos membros, sem atalhos no app.</p>
+<div class="rules">
+<div class="rule"><h3>Tabela própria, fora dos membros</h3><p><code>external_access_grants</code>: empresa, e-mail convidado, conta que aceitou, papel (<code>admin|manager|agent</code>, nunca <code>owner</code>), motivo, status (pendente, ativo, vencido, revogado), convite expira em 7 dias, início e fim do acesso, quem concedeu, quem revogou.</p><p>Fora de <code>organization_memberships</code>, então não conta assento.</p></div>
+<div class="rule"><h3>Mesma checagem dos membros</h3><p><code>private.has_org_role</code> passa a aceitar também uma concessão ativa: aceita, não revogada e com <code>access_expires_at &gt; now()</code>. O vencimento vale na hora, sem esperar rotina.</p></div>
+<div class="rule"><h3>Ações só de membro</h3><p>Nova função <code>private.has_member_role</code>, que ignora acessos externos. Usada em: convites e mudanças no Time, concessões externas, plano e cobrança, exclusão da empresa.</p></div>
+<div class="rule"><h3>Quem concede</h3><ul><li>Dono: admin, supervisor ou atendente externo.</li><li>Admin membro: supervisor ou atendente externo.</li><li>Validade: 24 h, 7 ou 30 dias, conferida no banco.</li></ul></div>
+<div class="rule"><h3>Aceite</h3><p>Função <code>security definer</code> que confere o e-mail da sessão, o status pendente e o prazo de 7 dias. Define início = agora e fim = agora + validade.</p></div>
+<div class="rule"><h3>Revogar e renovar</h3><p>Revogar grava data e autor e corta na hora. Renovar cria uma nova concessão, que precisa de aceite de novo. A anterior fica no histórico.</p></div>
+</div>
+</section>
+
+<section id="auditoria">
+<h2>Auditoria</h2>
+<p class="lead">Tabela <code>external_access_events</code>, só inserção, visível para dono e admin no histórico de cada concessão.</p>
+<div class="flow"><span>concedido</span><span>convite reenviado</span><span>aceito</span><span>recusado</span><span>convite expirado</span><span>acesso vencido</span><span>revogado</span><span>entrou no workspace</span></div>
+<p class="lead">“Entrou no workspace” é gravado quando a pessoa abre a empresa no seletor, no máximo uma vez a cada 30 minutos, com data, hora e IP. Cada evento guarda quem fez, a concessão e o papel naquele momento.</p>
+</section>
+
+<section id="decidir">
+<h2>Para decidir antes do código</h2>
+<div class="q"><b>Admin externo pode conectar ou desconectar canais (WhatsApp, Instagram)?</b><span>Proposta: pode configurar chatbots e IA, mas conectar ou desconectar número fica só com membros.</span></div>
+<div class="q"><b>Convite para e-mail sem conta TendiDesk</b><span>Proposta: a pessoa cria a conta grátis no aceite, sem criar empresa própria.</span></div>
+<div class="q"><b>Limite de acessos externos por plano</b><span>Proposta: sem limite agora, só contamos para relatórios.</span></div>
+</section>
+</main>
+<footer>TendiDesk · proposta de produto · dados das telas são fictícios</footer>
+<script>
+{
+const P=[
+['Inbox, contatos, agenda e CRM','y','y','y','y','y'],
+['Relatórios','y','y','y','y','n'],
+['Chatbots, setores e funil','y','y','y','y','n'],
+['Configurações da empresa','y','y','y','v','n'],
+['Agente de IA','y','y','y','n','n'],
+['Conectar ou desconectar canais','y','y','?','n','n'],
+['Ver a equipe','y','y','v','v','n'],
+['Convidar, mudar papel ou remover membros','y','y','n','n','n'],
+['Conceder acesso externo','y','y','n','n','n'],
+['Ver ou alterar plano e cobrança','y','y','n','n','n'],
+['Excluir a empresa','y','n','n','n','n'],
+['Gerar código de suporte','y','y','n','n','n']];
+const L={y:'<span class="y">✓</span>',n:'<span class="n">✕</span>',v:'<span class="v">ver</span>','?':'<span class="v">a decidir</span>'};
+document.getElementById('perm').innerHTML=P.map(r=>'<tr><td>'+r[0]+'</td>'+r.slice(1).map(c=>'<td>'+L[c]+'</td>').join('')+'</tr>').join('');
+}
+</script>
+</body>
+</html>

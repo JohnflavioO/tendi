@@ -7,6 +7,7 @@
  */
 
 import { isFresh, readWorkspace } from './workspace-cache';
+import { activeExternalSessions, type ExternalSession } from './external-access';
 
 type Db = { from: (table: string) => any };
 
@@ -63,27 +64,30 @@ export function rememberOrganization(userId: string, organizationId: string, sto
   try { store?.setItem(LAST_ORG_KEY, JSON.stringify({ userId, organizationId })); } catch { /* sem localStorage: segue sem lembrar */ }
 }
 
-export type CurrentOrganization<T> = { organization: T | null; accessible: T[]; support: SupportSession[] };
+export type CurrentOrganization<T> = { organization: T | null; accessible: T[]; support: SupportSession[]; external: ExternalSession[] };
 
 /**
  * Empresa da tela e lista das empresas em que a pessoa pode trabalhar.
  * `columns` são as colunas de organizations que a tela precisa (sempre inclua "id").
  */
 export async function resolveCurrentOrganization<T extends { id: string }>(db: Db, userId: string, columns: string, requestedId?: string | null): Promise<CurrentOrganization<T>> {
-  const [orgs, members, support] = await Promise.all([
+  const [orgs, members, support, external] = await Promise.all([
     db.from('organizations').select(columns).order('name'),
     memberOrganizationIds(db, userId),
     activeSupportSessions(db, userId),
+    activeExternalSessions(db, userId),
   ]);
   if (orgs.error) throw new Error(orgs.error.message);
   const visible = (orgs.data ?? []) as T[];
-  const accessibleIds = new Set([...members, ...support.map(session => session.organizationId)]);
+  const accessibleIds = new Set([...members, ...support.map(session => session.organizationId), ...external.map(session => session.organizationId)]);
   const organization = pickOrganization(visible, accessibleIds, requestedId, rememberedOrganizationId(userId));
   if (organization && accessibleIds.has(organization.id)) rememberOrganization(userId, organization.id);
   return {
     organization,
     accessible: visible.filter(org => accessibleIds.has(org.id)),
     support,
+    // Só os acessos externos em empresas em que a pessoa não é membro.
+    external: external.filter(session => !members.has(session.organizationId)),
   };
 }
 

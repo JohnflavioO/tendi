@@ -11,10 +11,13 @@ export type WorkspaceOrg = { id: string; name: string; status?: string | null; p
 export type WorkspaceSnapshot = {
   userId: string;
   organization: WorkspaceOrg | null;
-  organizations: Array<{ id: string; name: string }>;
+  /** externalUntil: a pessoa entra nessa empresa com acesso externo, válido até essa data (ISO). */
+  organizations: Array<{ id: string; name: string; externalUntil?: string | null }>;
   role: Role | null;
   superAdmin: boolean;
   supportUntil: string | null;
+  /** Acesso externo na empresa atual: até quando vale. null para membros. */
+  externalUntil?: string | null;
   /** Quando o papel acima foi confirmado no banco (sem isso, role null não significa "sem acesso"). */
   roleCheckedAt?: number;
   savedAt: number;

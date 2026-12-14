@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { externalRoleWithPermission } from '@/lib/external-access';
 import { createTemplateCampaign } from '@/lib/template-campaigns-server';
 export const dynamic='force-dynamic';
 const MANAGER_ROLES=['owner','admin','manager'];
@@ -13,7 +14,9 @@ export async function POST(request:Request){
   const organizationId=typeof input.organizationId==='string'?input.organizationId:'';
   if(!organizationId) return NextResponse.json({error:'Empresa não informada.'},{status:400});
   const {data:membership}=await supabase.from('organization_memberships').select('role,status').eq('organization_id',organizationId).eq('user_id',auth.user.id).maybeSingle();
-  if(!membership||membership.status!=='active'||!MANAGER_ROLES.includes(membership.role)) return NextResponse.json({error:'Só o dono, administrador ou supervisor pode criar campanhas.'},{status:403});
+  // Acesso externo só com liberação expressa do dono para campanhas (registrada na auditoria).
+  const campaignRole=membership?.status==='active'?membership.role:await externalRoleWithPermission(supabase,organizationId,'campaigns');
+  if(!campaignRole||!MANAGER_ROLES.includes(campaignRole)) return NextResponse.json({error:'Só o dono, administrador ou supervisor pode criar campanhas.'},{status:403});
   const admin=createAdminClient();
   if(!admin) return NextResponse.json({error:'Servidor sem credenciais do banco.'},{status:503});
   const mappings=input.variableMappings&&typeof input.variableMappings==='object'&&!Array.isArray(input.variableMappings)?input.variableMappings as Record<string,string>:{};

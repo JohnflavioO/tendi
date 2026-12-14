@@ -12,6 +12,8 @@ import { AccountCard } from '@/components/settings/account-card';
 import { ImageUpload } from '@/components/settings/image-upload';
 import { SignatureSettingsCard } from '@/components/settings/signature-settings';
 import { SupportAccessCard } from '@/components/settings/support-access';
+import { ExternalAccessCard } from '@/components/settings/external-access';
+import { canManageExternalAccess } from '@/lib/external-access';
 import { ClosureSettingsCard } from '@/components/settings/closure-settings';
 import { useWorkspaceRole } from '@/lib/use-workspace-role';
 import { canAccess, ROLE_INFO } from '@/lib/team';
@@ -38,7 +40,8 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
-  const { role, superAdmin } = useWorkspaceRole(org?.id);
+  const { role, superAdmin, externalUntil } = useWorkspaceRole(org?.id);
+  const external = Boolean(externalUntil);
   const canEditCompany = canAccess(role, 'assinatura') || (superAdmin && !role);
 
   async function load() {
@@ -101,7 +104,7 @@ export default function SettingsPage() {
         <div className="mb-4"><AiUsageNotice organizationId={org?.id} /></div>
         <div className="flex flex-wrap items-center gap-2">
           {canEditCompany && <button disabled={saving || !name.trim() || name.trim() === org?.name} onClick={() => void saveName()} className="td-btn td-btn-teal  disabled:opacity-50"><Save size={14} />Salvar nome</button>}
-          {canAccess(role, 'assinatura') && <Link href={withOrganization('/assinatura', org?.id)} className="td-btn td-btn-secondary"><CreditCard size={14} />Plano e assinatura</Link>}
+          {canAccess(role, 'assinatura') && !external && <Link href={withOrganization('/assinatura', org?.id)} className="td-btn td-btn-secondary"><CreditCard size={14} />Plano e assinatura</Link>}
         </div>
       </section>
 
@@ -112,14 +115,15 @@ export default function SettingsPage() {
       </section>
 
       {org?.id && <SignatureSettingsCard organizationId={org.id} />}
-      {org?.id && <SupportAccessCard organizationId={org.id} />}
+      {org?.id && !external && <SupportAccessCard organizationId={org.id} />}
+      {org?.id && role && canManageExternalAccess(role, external) && <ExternalAccessCard organizationId={org.id} actorRole={role} />}
       {org?.id && <ClosureSettingsCard organizationId={org.id} canEdit={canEditCompany} />}
 
       <section className={`${card} xl:col-span-2`}>
         <div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 shrink-0 text-tendi-teal" size={20} /><div>
           <h2 className="td-title">Segurança e permissões</h2>
           <p className="mt-1 text-xs leading-5 text-slate-500">Cada pessoa da equipe tem seu próprio login e um papel que define o que ela vê: <b>Admin principal</b> e <b>Administrador</b> cuidam de tudo, inclusive assinatura e Agente de IA; <b>Supervisor</b> gerencia conexões, equipe e relatórios; <b>Atendente</b> fica com Inbox, Agenda, CRM e Contatos. Essas regras também são aplicadas no banco de dados, não só na tela.</p>
-          <p className="mt-2 text-xs text-slate-500">Seu papel: <b className="text-tendi-indigo">{role ? ROLE_INFO[role].label : superAdmin ? 'Super Admin' : '—'}</b>{canAccess(role, 'equipe') && <Link href={withOrganization('/equipe', org?.id)} className="ml-3 inline-flex items-center gap-1 font-semibold text-tendi-teal hover:underline">Gerenciar equipe<ArrowRight size={12} /></Link>}</p>
+          <p className="mt-2 text-xs text-slate-500">Seu papel: <b className="text-tendi-indigo">{role ? ROLE_INFO[role].label : superAdmin ? 'Super Admin' : '—'}</b>{canAccess(role, 'equipe') && !external && <Link href={withOrganization('/equipe', org?.id)} className="ml-3 inline-flex items-center gap-1 font-semibold text-tendi-teal hover:underline">Gerenciar equipe<ArrowRight size={12} /></Link>}</p>
         </div></div>
       </section>
     </div>}

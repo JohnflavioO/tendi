@@ -25,17 +25,18 @@ import { MobileTabBar } from '@/components/mobile-tab-bar';
 import { WORKSPACE_NAV } from '@/components/workspace-shell';
 import { useWorkspaceRole } from '@/lib/use-workspace-role';
 import { clearWorkspace, isFresh, readWorkspace, writeWorkspace } from '@/lib/workspace-cache';
-import { canAccess } from '@/lib/team';
+import { canAccessArea } from '@/lib/team';
 import { provisionPendingWorkspace } from '@/lib/ensure-workspace';
 import { rememberOrganization, requestedOrganizationId, resolveCurrentOrganization, withOrganization } from '@/lib/current-organization';
 import { SupportBanner } from '@/components/support-banner';
+import { ExternalAccessBanner } from '@/components/external-access-banner';
 import { channelSupportsAi } from '@/lib/ai-agent';
 import { mergeMessages, previewText, refreshMessages, statusLabel } from '@/lib/inbox-utils';
 import { channelLabel } from '@/lib/channels';
 import { playNotificationSound } from '@/lib/notification-sound';
 import { planBadge, type PlanBadge } from '@/lib/complimentary';
 
-type Org = { id: string; name: string };
+type Org = { id: string; name: string; externalUntil?: string | null };
 type Contact = { id: string; full_name: string; phone_e164: string | null; email: string | null; tags: string[]; opt_in: boolean };
 type Team = { id: string; name: string; color: string };
 type Conversation = { id: string; organization_id: string; contact_id: string; team_id: string | null; assigned_to: string | null; channel: string; status: string; unread_count: number; last_message_at: string | null; ai_mode?: 'off' | 'on' | 'handoff' | null; contacts: Contact | null; teams: Team | null };
@@ -117,8 +118,11 @@ export default function InboxPage() {
   const [conversationMenuOpen, setConversationMenuOpen] = useState(false);
   const [tabVisible, setTabVisible] = useState(true);
   const [viewerImageId, setViewerImageId] = useState('');
-  const { role, superAdmin, supportUntil } = useWorkspaceRole(organizationId);
-  const nav = WORKSPACE_NAV.filter(item => role === undefined ? item.area === 'inbox' : canAccess(role, item.area)).map(item => [item.label, item.icon, withOrganization(item.href, organizationId), item.area] as const);
+  const { role, superAdmin, supportUntil, externalUntil } = useWorkspaceRole(organizationId);
+  const external = Boolean(externalUntil);
+  useEffect(() => { if (external && organizationId) void supabase.rpc('log_external_access_entry', { p_organization_id: organizationId }); }, [external, organizationId, supabase]);
+  const leaveExpired = useCallback(() => { clearWorkspace(); window.location.replace('/inbox'); }, []);
+  const nav = WORKSPACE_NAV.filter(item => role === undefined ? item.area === 'inbox' : canAccessArea(role, false, item.area, external)).map(item => [item.label, item.icon, withOrganization(item.href, organizationId), item.area] as const);
   const [agent, setAgent] = useState<{ name: string; is_enabled: boolean } | null>(null);
   const [aiSaving, setAiSaving] = useState(false);
   // Encerramento com classificação (opção da empresa em Configurações) e a janela aberta.
@@ -175,7 +179,12 @@ export default function InboxPage() {
     // pelo cliente. O Super Admin enxerga o cadastro de todas, mas não entra nos atendimentos delas.
     const requestedId = requestedOrganizationId();
     let preferredId = '';
-    const workOrganizations = async (): Promise<Org[]> => { const resolved = await resolveCurrentOrganization<Org>(supabase, auth.user.id, 'id,name', requestedId); preferredId = resolved.organization?.id ?? ''; return resolved.accessible; };
+    const workOrganizations = async (): Promise<Org[]> => {
+      const resolved = await resolveCurrentOrganization<Org>(supabase, auth.user.id, 'id,name', requestedId);
+      preferredId = resolved.organization?.id ?? '';
+      const externalUntil = new Map(resolved.external.map(session => [session.organizationId, session.expiresAt]));
+      return resolved.accessible.map(org => ({ ...org, externalUntil: externalUntil.get(org.id) ?? null }));
+    };
     let list = await workOrganizations();
     const requestedWithoutAccess = Boolean(requestedId) && !list.some(org => org.id === requestedId);
     if (!list.length || requestedWithoutAccess) {
@@ -184,6 +193,11 @@ export default function InboxPage() {
       if (platformAdmin && (requestedWithoutAccess || !list.length)) { window.location.replace(requestedWithoutAccess ? `/admin/organizations/${requestedId}` : '/admin'); return; }
       // Conta confirmada sem empresa: conclui a criação do workspace iniciada no cadastro.
       if (!list.length && await provisionPendingWorkspace(supabase, auth.user)) list = await workOrganizations();
+      // Conta criada por um convite de acesso externo (sem empresa própria): leva para aceitar.
+      if (!list.length) {
+        const { data: pendingInvite } = await supabase.rpc('has_pending_external_invite');
+        if (pendingInvite === true) { window.location.replace('/convites-externos'); return; }
+      }
     }
     setOrganizations(list);
     const requestedOrganization = requestedId && list.some(org => org.id === requestedId) ? requestedId : '';
@@ -373,6 +387,7 @@ export default function InboxPage() {
     organizationName={supportOrganization?.name}
     planBadge={badge}
     organizations={organizations}
+    externalUntil={externalUntil}
     onSwitch={setOrganizationId}
     items={nav.map(([label, icon, href, area]) => ({ label, icon, href, area, active: area === 'inbox', badge: area === 'inbox' ? unreadCount : undefined }))}
     role={role}
@@ -383,6 +398,7 @@ export default function InboxPage() {
 
   return <div className="flex h-[100dvh] flex-col bg-white pt-[env(safe-area-inset-top)] lg:min-h-[620px]">
     {supportOrganization && <SupportBanner organizationId={supportOrganization.id} organizationName={supportOrganization.name} supportUntil={supportUntil}/>}
+    {supportOrganization && <ExternalAccessBanner organizationName={supportOrganization.name} role={role} externalUntil={externalUntil} onExpired={leaveExpired}/>}
     {menuOpen && <div className="fixed inset-0 z-40 flex lg:hidden"><button aria-label="Fechar menu" className="absolute inset-0 bg-tendi-night/50 backdrop-blur-[2px]" onClick={()=>setMenuOpen(false)}/><div className="relative z-10 flex h-full animate-pop shadow-pop">{sidebar(true)}</div></div>}
     <main className="flex min-h-0 min-w-0 flex-1 overflow-hidden bg-tendi-haze text-slate-800">
     <div className="hidden lg:flex">{sidebar(false)}</div>

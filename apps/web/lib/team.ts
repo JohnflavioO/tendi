@@ -50,8 +50,15 @@ export function canAccess(role: Role | null | undefined, area: Area): boolean {
  */
 export const SUPER_ADMIN_AREAS: readonly Area[] = ['chatbots', 'integracoes', 'configuracoes', 'equipe', 'assinatura', 'ia'];
 
+/**
+ * Áreas só de membros, fechadas para quem entra com acesso externo (lib/external-access.ts):
+ * Time, assinatura e integrações. O banco e as rotas do servidor bloqueiam o mesmo.
+ */
+export const MEMBER_ONLY_AREAS: readonly Area[] = ['equipe', 'assinatura', 'integracoes'];
+
 /** Acesso a uma área: pelo papel na empresa ou, para o Super Admin, só nas áreas de configuração. */
-export function canAccessArea(role: Role | null | undefined, superAdmin: boolean, area: Area): boolean {
+export function canAccessArea(role: Role | null | undefined, superAdmin: boolean, area: Area, external = false): boolean {
+  if (external && MEMBER_ONLY_AREAS.includes(area)) return false;
   return canAccess(role, area) || (superAdmin && SUPER_ADMIN_AREAS.includes(area));
 }
 

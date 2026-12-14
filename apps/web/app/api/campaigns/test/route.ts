@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { dapiRequest } from '@/lib/dapi';
+import { externalRoleWithPermission } from '@/lib/external-access';
 import { buildMetaTemplateComponents, type SyncedWhatsAppTemplate } from '@/lib/whatsapp-templates';
 export const dynamic='force-dynamic';
 const MANAGER_ROLES=['owner','admin','manager'];
@@ -13,7 +14,9 @@ export async function POST(request:Request){
   const to=typeof input.to==='string'?input.to.replace(/\D/g,''):'';
   if(!organizationId||!templateId||!/^\d{10,15}$/.test(to)) return NextResponse.json({error:'Informe a empresa, o modelo e um número de teste com DDI e DDD.'},{status:400});
   const {data:membership}=await supabase.from('organization_memberships').select('role,status').eq('organization_id',organizationId).eq('user_id',auth.user.id).maybeSingle();
-  if(!membership||membership.status!=='active'||!MANAGER_ROLES.includes(membership.role)) return NextResponse.json({error:'Sem permissão para enviar teste.'},{status:403});
+  // Acesso externo só com liberação expressa do dono para campanhas (registrada na auditoria).
+  const campaignRole=membership?.status==='active'?membership.role:await externalRoleWithPermission(supabase,organizationId,'campaigns');
+  if(!campaignRole||!MANAGER_ROLES.includes(campaignRole)) return NextResponse.json({error:'Sem permissão para enviar teste.'},{status:403});
   const admin=createAdminClient(); if(!admin) return NextResponse.json({error:'Servidor sem credenciais do banco.'},{status:503});
   const [templateResult,connectionResult]=await Promise.all([
     admin.from('whatsapp_message_templates').select('*').eq('id',templateId).eq('organization_id',organizationId).eq('status','APPROVED').is('deleted_at',null).maybeSingle(),

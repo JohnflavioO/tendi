@@ -7,6 +7,7 @@ import { currentOrganizationId } from '@/lib/current-organization';
 import { WorkspaceShell } from '@/components/workspace-shell';
 import { Card, Metric } from '@/components/ui';
 import { REPORT_PERIODS, periodStart, reportCsv, summarizeReport, type ReportPeriod, type ReportRows } from '@/lib/reports';
+import { useWorkspaceRole } from '@/lib/use-workspace-role';
 import { CLOSURE_REASONS, CLOSURE_REASON_LABEL, isClosureReason, summarizeClosures } from '@/lib/closure';
 
 type Closure = { id: string; reason: string; rating: number | null; customer_rating: number | null; comment: string | null; closed_by_type: string; closed_by_name: string; created_at: string };
@@ -20,6 +21,9 @@ export default function ReportsPage() {
   const [error, setError] = useState('');
   // Encerramentos classificados (opção de Configurações). null = indisponível ou ainda sem nenhum.
   const [closures, setClosures] = useState<Closure[] | null>(null);
+  const [organizationId, setOrganizationId] = useState<string | null>(null);
+  // Acesso externo não exporta dados da empresa.
+  const { externalUntil } = useWorkspaceRole(organizationId);
 
   useEffect(() => {
     async function load() {
@@ -27,6 +31,7 @@ export default function ReportsPage() {
       // Mesma empresa e mesma base (com as mesmas permissões) do Inbox, Contatos e CRM.
       const id = await currentOrganizationId(supabase);
       if (!id) { setLoading(false); return; }
+      setOrganizationId(id);
       const [contacts, conversations, opportunities] = await Promise.all([
         supabase.from('contacts').select('id,created_at').eq('organization_id', id),
         supabase.from('conversations').select('id,status,channel,created_at').eq('organization_id', id),
@@ -66,7 +71,7 @@ export default function ReportsPage() {
     <select id="report-period" value={period} onChange={e => setPeriod(e.target.value as ReportPeriod)} className="td-input h-9 w-auto py-0 text-[13px]">
       {REPORT_PERIODS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
     </select>
-    <button type="button" onClick={exportCsv} disabled={!stats} className="td-btn td-btn-secondary td-btn-sm"><Download size={14} /> Exportar CSV</button>
+    {!externalUntil && <button type="button" onClick={exportCsv} disabled={!stats} className="td-btn td-btn-secondary td-btn-sm"><Download size={14} /> Exportar CSV</button>}
   </div>;
 
   const scope = period === 'all' ? '' : ' no período';
