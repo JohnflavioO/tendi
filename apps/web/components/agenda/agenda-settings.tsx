@@ -322,7 +322,7 @@ export function AgendaSettings({ organization, professionals, services, hours, c
           })}
         </div>
       </nav>
-      {!canManage && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">Somente dono, administrador ou supervisor altera a configuração da agenda.</p>}
+      {!canManage && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">Somente dono, administrador ou gerente altera a configuração da agenda.</p>}
       {message && <p role={message.ok ? 'status' : 'alert'} className={`rounded-xl px-4 py-3 text-sm ${message.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`}>{message.text}</p>}
 
       {activeTab === 'agenda-business' && (

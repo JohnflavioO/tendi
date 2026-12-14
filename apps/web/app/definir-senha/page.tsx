@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { KeyRound, Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { safeNext } from '@/lib/auth-redirect';
 
 /** Primeiro acesso de quem foi convidado para uma equipe: cria a senha e entra no Inbox. */
 export default function SetPasswordPage() {
@@ -43,7 +44,9 @@ export default function SetPasswordPage() {
       window.location.assign(admin ? '/admin' : '/inbox');
       return;
     }
-    window.location.assign('/inbox?welcome=1');
+    // Veio de um link com destino (ex.: aceite de acesso externo, conta sem empresa própria): segue para lá.
+    const next = safeNext(new URLSearchParams(window.location.search).get('next'));
+    window.location.assign(next ?? '/inbox?welcome=1');
   }
 
   const field = 'mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-[#004751] focus:ring-2 focus:ring-[#004751]/10';

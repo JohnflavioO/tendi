@@ -9,7 +9,7 @@ export const isUuid = (value: unknown): value is string => typeof value === 'str
 
 type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
 
-/** Identifica quem chama as rotas /api/team e exige pelo menos acesso à área Equipe (supervisor ou acima). */
+/** Identifica quem chama as rotas /api/team e exige pelo menos acesso à área Equipe (gerente ou acima). */
 export async function teamContext(organizationId: unknown): Promise<{ ok: true; actor: Actor; admin: Admin; organizationId: string } | { ok: false; response: NextResponse }> {
   const supabase = (await createClient()) as any;
   const { data: auth } = await supabase.auth.getUser();

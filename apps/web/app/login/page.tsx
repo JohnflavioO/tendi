@@ -7,6 +7,7 @@ import { ArrowRight, Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useTrialDays } from '@/lib/use-trial-days';
 import { provisionPendingWorkspace } from '@/lib/ensure-workspace';
+import { safeNext } from '@/lib/auth-redirect';
 import { trialDaysLabel } from '@/lib/trial';
 
 const OFFICIAL_SITE = 'https://tendidesk.com.br';
@@ -46,7 +47,9 @@ export default function LoginPage() {
           console.error('Falha ao criar o workspace no login:', provisionError);
         }
       }
-      router.replace(admin ? '/admin' : '/inbox');
+      // Destino pedido (ex.: aceite de convite de acesso externo com o token do link); só caminhos internos.
+      const next = safeNext(new URLSearchParams(window.location.search).get('next'));
+      router.replace(next ?? (admin ? '/admin' : '/inbox'));
       router.refresh();
     } catch (err) {
       setError(loginErrorMessage(err));

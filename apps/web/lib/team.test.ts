@@ -95,7 +95,7 @@ describe('operações da equipe', () => {
     const { db, inviteUser, auth } = setup();
     const result = await inviteMember(db as any, owner, { organizationId: ORG, email: 'Nova@X.com', fullName: 'Nova Pessoa', role: 'manager' }, auth);
     expect(result.status).toBe(200);
-    expect(inviteUser).toHaveBeenCalledWith('nova@x.com', 'Nova Pessoa', { organizationName: 'Clínica Sorriso', inviterName: 'Dona', roleLabel: 'Supervisor' });
+    expect(inviteUser).toHaveBeenCalledWith('nova@x.com', 'Nova Pessoa', { organizationName: 'Clínica Sorriso', inviterName: 'Dona', roleLabel: 'Gerente' });
     expect(db.t.organization_memberships.at(-1)).toMatchObject({ user_id: 'u-new', role: 'manager', status: 'invited', invited_by: 'u-owner' });
   });
 
@@ -127,7 +127,7 @@ describe('operações da equipe', () => {
     expect((await inviteMember(db as any, owner, { organizationId: ORG, email: 'm@x.com', fullName: 'M', role: 'agent', teamId: 'outro' }, auth)).status).toBe(400);
   });
 
-  it('mudar papel: admin promove atendente a supervisor, mas não mexe em outro admin nem em si', async () => {
+  it('mudar papel: admin promove atendente a gerente, mas não mexe em outro admin nem em si', async () => {
     const { db } = setup();
     expect((await changeRole(db as any, admin, { organizationId: ORG, userId: 'u-agent', role: 'manager' })).status).toBe(200);
     expect(db.t.organization_memberships.find(m => m.user_id === 'u-agent')!.role).toBe('manager');

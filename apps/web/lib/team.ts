@@ -2,8 +2,8 @@
  * Papéis da equipe no workspace e o que cada um pode fazer. Funções puras (servidor e páginas).
  *
  *  Dono (owner)          tudo, inclusive assinatura e administradores
- *  Administrador (admin) equipe (supervisores e atendentes), WhatsApp, configurações
- *  Supervisor (manager)  setores, funil do CRM, relatórios; vê a equipe
+ *  Administrador (admin) equipe (gerentes e atendentes), WhatsApp, configurações
+ *  Gerente (manager)     setores, funil do CRM, relatórios; vê a equipe
  *  Atendente (agent)     Inbox, contatos e CRM
  *
  * O Super Admin da plataforma é tratado como dono em qualquer empresa.
@@ -16,7 +16,7 @@ export const isRole = (value: unknown): value is Role => typeof value === 'strin
 export const ROLE_INFO: Record<Role, { label: string; description: string }> = {
   owner: { label: 'Admin', description: 'Acesso total, assinatura e administradores.' },
   admin: { label: 'Administrador', description: 'Gerencia a equipe, o WhatsApp e as configurações.' },
-  manager: { label: 'Supervisor', description: 'Acompanha a equipe, organiza setores, funil e relatórios.' },
+  manager: { label: 'Gerente', description: 'Acompanha a equipe, organiza setores, funil e relatórios.' },
   agent: { label: 'Atendente', description: 'Atende no Inbox e cuida de contatos e oportunidades.' },
 };
 
@@ -50,8 +50,15 @@ export function canAccess(role: Role | null | undefined, area: Area): boolean {
  */
 export const SUPER_ADMIN_AREAS: readonly Area[] = ['chatbots', 'integracoes', 'configuracoes', 'equipe', 'assinatura', 'ia'];
 
+/**
+ * Áreas só de membros, fechadas para quem entra com acesso externo (lib/external-access.ts):
+ * Time, assinatura e integrações. O banco e as rotas do servidor bloqueiam o mesmo.
+ */
+export const MEMBER_ONLY_AREAS: readonly Area[] = ['equipe', 'assinatura', 'integracoes'];
+
 /** Acesso a uma área: pelo papel na empresa ou, para o Super Admin, só nas áreas de configuração. */
-export function canAccessArea(role: Role | null | undefined, superAdmin: boolean, area: Area): boolean {
+export function canAccessArea(role: Role | null | undefined, superAdmin: boolean, area: Area, external = false): boolean {
+  if (external && MEMBER_ONLY_AREAS.includes(area)) return false;
   return canAccess(role, area) || (superAdmin && SUPER_ADMIN_AREAS.includes(area));
 }
 

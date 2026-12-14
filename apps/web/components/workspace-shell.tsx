@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useWorkspaceRole } from '@/lib/use-workspace-role';
 import { requestedOrganizationId, resolveCurrentOrganization, withOrganization } from '@/lib/current-organization';
 import { SupportBanner } from '@/components/support-banner';
+import { ExternalAccessBanner } from '@/components/external-access-banner';
 import { NotificationBell } from '@/components/notification-bell';
 import { BrandLoader } from '@/components/brand-loader';
 import { OnboardingTour } from '@/components/onboarding-tour';
@@ -51,7 +52,7 @@ export function WorkspaceShell({ children, title, description, actions }: {
   // Troca de tela pelo menu: a empresa já está na memória da aba e a tela aparece na hora.
   const [initial] = useState(() => peekWorkspace(requestedOrganizationId()));
   const [organization, setOrganization] = useState<Org | null>(initial?.organization ?? null);
-  const [organizations, setOrganizations] = useState<Array<{ id: string; name: string }>>(initial?.organizations ?? []);
+  const [organizations, setOrganizations] = useState<Array<{ id: string; name: string; externalUntil?: string | null }>>(initial?.organizations ?? []);
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loading, setLoading] = useState(!initial?.organization);
@@ -77,17 +78,25 @@ export function WorkspaceShell({ children, title, description, actions }: {
       const current = await resolveCurrentOrganization<Org>(supabase, userId, `id,name,plan_code,${ACCESS_COLUMNS}`, requested).catch(() => null);
       if (!active) return;
       if (current?.organization) setOrganization(current.organization);
-      if (current?.accessible) setOrganizations(current.accessible.map(org => ({ id: org.id, name: org.name })));
+      const externalUntil = new Map((current?.external ?? []).map(session => [session.organizationId, session.expiresAt]));
+      const list = (current?.accessible ?? []).map(org => ({ id: org.id, name: org.name, externalUntil: externalUntil.get(org.id) ?? null }));
+      if (current?.accessible) setOrganizations(list);
       setLoading(false);
+      // Sem empresa: se houver convite de acesso externo pendente, leva para aceitar.
+      if (current && !current.organization) {
+        const { data: pendingInvite } = await supabase.rpc('has_pending_external_invite');
+        if (active && pendingInvite === true) window.location.replace('/convites-externos');
+      }
       if (current?.organization) {
         const keepRole = sameUser && sameUser.organization?.id === current.organization.id;
         writeWorkspace({
           userId,
           organization: current.organization,
-          organizations: (current.accessible ?? []).map(org => ({ id: org.id, name: org.name })),
+          organizations: list,
           role: keepRole ? sameUser!.role : null,
           superAdmin: keepRole ? sameUser!.superAdmin : false,
           supportUntil: keepRole ? sameUser!.supportUntil : null,
+          externalUntil: keepRole ? sameUser!.externalUntil ?? null : null,
           roleCheckedAt: keepRole ? sameUser!.roleCheckedAt : undefined,
         });
       }
@@ -112,11 +121,16 @@ export function WorkspaceShell({ children, title, description, actions }: {
     return () => { document.body.style.overflow = previous; };
   }, [mobileOpen]);
 
-  const { role, superAdmin, supportUntil } = useWorkspaceRole(organization?.id);
+  const { role, superAdmin, supportUntil, externalUntil } = useWorkspaceRole(organization?.id);
+  const external = Boolean(externalUntil);
+  // Acesso externo: registra a entrada no workspace (o banco grava no máximo uma a cada 30 minutos).
+  useEffect(() => { if (external && organization?.id) void supabase.rpc('log_external_access_entry', { p_organization_id: organization.id }); }, [external, organization?.id, supabase]);
+  // Validade acabou com a tela aberta: volta para a própria empresa (o banco já bloqueia os dados).
+  const leaveExpired = useCallback(() => { clearWorkspace(); window.location.replace('/inbox'); }, []);
   // Página fora do papel da pessoa (ex.: atendente abrindo /configuracoes pelo link): volta para o Inbox.
   // Super Admin sem vínculo com a empresa não abre áreas de atendimento: volta para o Console.
   const area = areaForPath(pathname);
-  const blocked = role !== undefined && area !== null && !canAccessArea(role, superAdmin, area);
+  const blocked = role !== undefined && area !== null && !canAccessArea(role, superAdmin, area, external);
   const consoleOnly = superAdmin && !role;
   useEffect(() => { if (blocked) window.location.replace(consoleOnly ? '/admin' : withOrganization('/inbox', organization?.id)); }, [blocked, consoleOnly, organization?.id]);
 
@@ -127,10 +141,10 @@ export function WorkspaceShell({ children, title, description, actions }: {
   }
 
   if (loading || blocked) return <main className="grid min-h-screen place-items-center bg-tendi-haze text-tendi-indigo"><BrandLoader label="Carregando workspace..." size={56} /></main>;
-  if (!organization) return <FullPageNotice icon={Building2} title="Workspace não encontrado" description="Sua conta não possui uma empresa ativa vinculada." />;
+  if (!organization) return <FullPageNotice icon={Building2} title="Workspace não encontrado" description="Sua conta não possui uma empresa ativa vinculada. Se você recebeu um convite de acesso externo, veja em /convites-externos." />;
 
   const items = WORKSPACE_NAV
-    .filter(item => role === undefined ? false : canAccessArea(role, superAdmin, item.area))
+    .filter(item => role === undefined ? false : canAccessArea(role, superAdmin, item.area, external))
     .map(item => ({ ...item, href: withOrganization(item.href, organization.id), active: pathname === item.href || (item.href !== '/inbox' && pathname.startsWith(item.href + '/')) || areaForPath(pathname) === item.area }));
   const sidebar = (mobile: boolean) => <WorkspaceSidebar
     homeHref={consoleOnly ? '/admin' : withOrganization('/inbox', organization.id)}
@@ -138,6 +152,7 @@ export function WorkspaceShell({ children, title, description, actions }: {
     organizationName={organization.name}
     planBadge={planBadge(organization)}
     organizations={organizations}
+    externalUntil={externalUntil}
     onSwitch={id => window.location.assign(withOrganization(pathname, id))}
     items={items}
     role={role}
@@ -157,6 +172,7 @@ export function WorkspaceShell({ children, title, description, actions }: {
     </div>}
     <section className="flex min-w-0 flex-1 flex-col">
       <SupportBanner organizationId={organization.id} organizationName={organization.name} supportUntil={supportUntil} />
+      <ExternalAccessBanner organizationName={organization.name} role={role} externalUntil={externalUntil} onExpired={leaveExpired} />
       <header className="sticky top-0 z-20 border-b border-tendi-line/70 bg-white/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150">
         <div className="mx-auto flex min-h-[60px] w-full max-w-[1600px] items-center justify-between gap-3 px-4 md:min-h-[72px] md:px-8">
           <div className="flex min-w-0 items-center gap-3">

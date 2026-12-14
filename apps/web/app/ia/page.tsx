@@ -12,6 +12,7 @@ import { BusinessEditor, EMPTY_PROFILE, type BusinessData } from '@/components/a
 import { AI_REPLY_CHANNELS, AI_TONES, agentAiChannels, buildSystemPrompt, type AiChannel, type AiTone } from '@/lib/ai-agent';
 import { CHANNEL_INFO } from '@/lib/channels';
 import { ChannelBadge } from '@/components/inbox/channel-badge';
+import { externalRoleWithPermission } from '@/lib/external-access';
 import { notifyToast } from '@/lib/toast';
 
 type Org = { id: string; name: string; plan_code: string };
@@ -55,7 +56,14 @@ export default function WorkspaceAiPage() {
   const [saving, setSaving] = useState(false);
   const [savedChannels, setSavedChannels] = useState<AiChannel[]>([...AI_REPLY_CHANNELS]);
 
-  const { role, superAdmin } = useWorkspaceRole(org?.id);
+  const { role, superAdmin, externalUntil } = useWorkspaceRole(org?.id);
+  // Acesso externo só edita o prompt e a base de conhecimento com liberação expressa do dono (o banco confere o mesmo).
+  const [aiTrainingAllowed, setAiTrainingAllowed] = useState(true);
+  useEffect(() => {
+    if (!externalUntil || !org?.id) { setAiTrainingAllowed(true); return; }
+    void externalRoleWithPermission(createClient() as any, org.id, 'ai_training').then(r => setAiTrainingAllowed(Boolean(r)));
+  }, [externalUntil, org?.id]);
+  const aiReadOnly = Boolean(externalUntil) && !aiTrainingAllowed;
   const allowed = role === undefined ? undefined : canAccess(role, 'ia') || superAdmin;
 
   useEffect(() => {
@@ -168,6 +176,8 @@ export default function WorkspaceAiPage() {
 
   return <WorkspaceShell title="Agente de IA" description="Configure como a IA atende pelo WhatsApp, Webchat e Instagram deste workspace">
     <div className="space-y-5">
+      {aiReadOnly && <p className="rounded-xl bg-tendi-mist p-3 text-xs text-tendi-indigo" data-testid="ai-readonly">Com acesso externo você vê a configuração do Agente de IA, mas só edita o prompt e a base de conhecimento se o dono liberar neste acesso.</p>}
+      <fieldset disabled={aiReadOnly} className="contents">
       {!planIncludesAi && <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800"><TriangleAlert size={16} className="mt-0.5 shrink-0" />O plano atual não inclui inteligência artificial. <a href={`/assinatura?organization=${org.id}`} className="ml-1 font-semibold underline">Veja os planos</a>.</p>}
 
       <section className={cardClass}>
@@ -223,6 +233,7 @@ export default function WorkspaceAiPage() {
       </section>
 
       <BusinessEditor organizationId={org.id} onChange={handleBusinessChange} />
+      </fieldset>
 
       <details className={cardClass}>
         <summary className="cursor-pointer td-title">Prévia do que a IA recebe</summary>
