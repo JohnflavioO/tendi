@@ -75,6 +75,8 @@ export async function sendGrantInvite(supabase: any, origin: string, grantId: st
     return { ok: true };
   } catch (err) {
     console.error('[Acesso externo] e-mail não enviado', err instanceof Error ? err.message : err);
-    return { ok: false, message: 'Convite criado, mas o e-mail não foi enviado. A pessoa ainda pode aceitar em /convites-externos.' };
+    const reason = err instanceof Error ? err.message : String(err ?? '');
+    const hint = /rate limit|seconds|security purposes/i.test(reason) ? 'O provedor de e-mail limitou envios seguidos para este endereço; espere alguns minutos e use Reenviar.' : `Motivo: ${reason || 'desconhecido'}.`;
+    return { ok: false, message: `Convite criado, mas o e-mail não foi enviado. ${hint} A pessoa também vê o convite no aviso do painel ao entrar.` };
   }
 }
