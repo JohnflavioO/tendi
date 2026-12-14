@@ -34,6 +34,8 @@ export default function ExternalInvitePage() {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth?.user) { window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`); return; }
       setEmail(auth.user.email ?? '');
+      // Dados do convite gravados na conta só para o texto do e-mail: limpa para não aparecerem em outro login.
+      if (auth.user.user_metadata?.external_invite_org) void supabase.auth.updateUser({ data: { external_invite_org: null, external_invite_by: null, external_invite_role: null, external_invite_duration: null } });
       if (!value) { setInvite(null); return; }
       const { data, error: rpcError } = await supabase.rpc('external_invite_by_token', { p_token: value });
       if (rpcError) setError(rpcError.message);
