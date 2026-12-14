@@ -1,7 +1,6 @@
 import { createClient as createSupabaseClient, type SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { ROLE_INFO } from '@/lib/team';
-import { durationLabel } from '@/lib/external-access';
+import { durationLabel, externalRoleLabel } from '@/lib/external-access';
 
 /**
  * E-mail do convite de acesso externo (somente no servidor). Usa os e-mails do Supabase Auth:
@@ -38,6 +37,15 @@ export async function sendExternalInvite(admin: SupabaseClient<any, any, any>, o
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) throw new Error('Supabase não configurado no servidor.');
+  // Conta que já existe: o modelo "Magic Link" do Supabase só enxerga os dados da conta (.Data). Grava ali os
+  // dados do convite para o e-mail dizer quem convida, o papel e a validade; a tela do convite limpa depois.
+  const { data: generated } = await admin.auth.admin.generateLink({ type: 'magiclink', email: input.email });
+  const existing = generated?.user;
+  if (existing) {
+    await admin.auth.admin.updateUserById(existing.id, { user_metadata: { ...(existing.user_metadata ?? {}),
+      external_invite_org: input.organizationName, external_invite_by: input.inviterName,
+      external_invite_role: input.roleLabel, external_invite_duration: input.durationLabel } });
+  }
   const anon = createSupabaseClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
   const { error: linkError } = await anon.auth.signInWithOtp({ email: input.email, options: { shouldCreateUser: false, emailRedirectTo: redirectTo } });
   if (linkError) throw linkError;
@@ -61,7 +69,7 @@ export async function sendGrantInvite(supabase: any, origin: string, grantId: st
       email: grant.grantee_email,
       organizationName: String(org?.name ?? 'Uma empresa'),
       inviterName: String(inviter?.full_name || inviter?.email?.split('@')[0] || 'A equipe').trim(),
-      roleLabel: ROLE_INFO[grant.role as keyof typeof ROLE_INFO]?.label ?? grant.role,
+      roleLabel: externalRoleLabel(grant.role),
       durationLabel: durationLabel(grant.duration_hours),
     });
     return { ok: true };

@@ -30,6 +30,7 @@ import { provisionPendingWorkspace } from '@/lib/ensure-workspace';
 import { rememberOrganization, requestedOrganizationId, resolveCurrentOrganization, withOrganization } from '@/lib/current-organization';
 import { SupportBanner } from '@/components/support-banner';
 import { ExternalAccessBanner } from '@/components/external-access-banner';
+import { ExternalInviteNotice } from '@/components/external-invite-notice';
 import { channelSupportsAi } from '@/lib/ai-agent';
 import { mergeMessages, previewText, refreshMessages, statusLabel } from '@/lib/inbox-utils';
 import { channelLabel } from '@/lib/channels';
@@ -399,6 +400,7 @@ export default function InboxPage() {
   return <div className="flex h-[100dvh] flex-col bg-white pt-[env(safe-area-inset-top)] lg:min-h-[620px]">
     {supportOrganization && <SupportBanner organizationId={supportOrganization.id} organizationName={supportOrganization.name} supportUntil={supportUntil}/>}
     {supportOrganization && <ExternalAccessBanner organizationName={supportOrganization.name} role={role} externalUntil={externalUntil} onExpired={leaveExpired}/>}
+    <ExternalInviteNotice/>
     {menuOpen && <div className="fixed inset-0 z-40 flex lg:hidden"><button aria-label="Fechar menu" className="absolute inset-0 bg-tendi-night/50 backdrop-blur-[2px]" onClick={()=>setMenuOpen(false)}/><div className="relative z-10 flex h-full animate-pop shadow-pop">{sidebar(true)}</div></div>}
     <main className="flex min-h-0 min-w-0 flex-1 overflow-hidden bg-tendi-haze text-slate-800">
     <div className="hidden lg:flex">{sidebar(false)}</div>
