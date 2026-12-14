@@ -32,7 +32,7 @@ export default function ExternalInvitePage() {
       const value = new URLSearchParams(window.location.search).get('token') ?? '';
       setToken(value);
       const { data: auth } = await supabase.auth.getUser();
-      if (!auth?.user) { window.location.assign('/login'); return; }
+      if (!auth?.user) { window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`); return; }
       setEmail(auth.user.email ?? '');
       if (!value) { setInvite(null); return; }
       const { data, error: rpcError } = await supabase.rpc('external_invite_by_token', { p_token: value });
@@ -61,8 +61,8 @@ export default function ExternalInvitePage() {
   async function switchAccount() {
     clearWorkspace();
     await supabase.auth.signOut();
-    // Depois de entrar com a conta certa, abra de novo o link do e-mail.
-    window.location.assign('/login');
+    // Depois de entrar com a conta certa, volta para este mesmo convite (mesmo token).
+    window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
   }
 
   return <main className="grid min-h-screen place-items-center bg-tendi-haze p-4">

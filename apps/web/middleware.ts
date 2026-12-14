@@ -62,6 +62,8 @@ export async function middleware(request: NextRequest) {
   if (!data.user && !isLogin && !isRegister && !isAuthRoute && !isRecovery) {
     const redirect = request.nextUrl.clone();
     redirect.pathname = '/login';
+    // Link do convite de acesso externo: depois do login volta para o mesmo convite (com o token).
+    if (request.nextUrl.pathname === '/convites-externos') redirect.search = `?next=${encodeURIComponent(request.nextUrl.pathname + request.nextUrl.search)}`;
     return NextResponse.redirect(redirect);
   }
   if (data.user && (isLogin || isRegister)) {

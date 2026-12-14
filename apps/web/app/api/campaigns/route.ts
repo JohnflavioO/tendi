@@ -16,7 +16,7 @@ export async function POST(request:Request){
   const {data:membership}=await supabase.from('organization_memberships').select('role,status').eq('organization_id',organizationId).eq('user_id',auth.user.id).maybeSingle();
   // Acesso externo só com liberação expressa do dono para campanhas (registrada na auditoria).
   const campaignRole=membership?.status==='active'?membership.role:await externalRoleWithPermission(supabase,organizationId,'campaigns');
-  if(!campaignRole||!MANAGER_ROLES.includes(campaignRole)) return NextResponse.json({error:'Só o dono, administrador ou supervisor pode criar campanhas.'},{status:403});
+  if(!campaignRole||!MANAGER_ROLES.includes(campaignRole)) return NextResponse.json({error:'Só o dono, administrador ou gerente pode criar campanhas.'},{status:403});
   const admin=createAdminClient();
   if(!admin) return NextResponse.json({error:'Servidor sem credenciais do banco.'},{status:503});
   const mappings=input.variableMappings&&typeof input.variableMappings==='object'&&!Array.isArray(input.variableMappings)?input.variableMappings as Record<string,string>:{};

@@ -47,7 +47,7 @@ export default function HomePage() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const { role } = useWorkspaceRole(organization?.id);
-  // ai_usage_events: o banco só libera a leitura para supervisor ou acima.
+  // ai_usage_events: o banco só libera a leitura para gerente ou acima.
   const canSeeAi = canAccess(role, 'relatorios');
   const timeZone = organization?.timezone || DEFAULT_TIME_ZONE;
 

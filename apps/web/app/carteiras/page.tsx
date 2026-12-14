@@ -85,7 +85,7 @@ export default function PortfolioPage() {
       </section>
       <section className="td-card p-5">
         <h2 className="td-title flex items-center gap-2"><ArrowRightLeft size={18}/> Transferir carteira</h2>
-        <p className="mt-1 text-xs text-slate-500">Somente supervisores e administradores autorizados. A transferência inclui conversas e oportunidades vinculadas ao contato.</p>
+        <p className="mt-1 text-xs text-slate-500">Somente gerentes e administradores autorizados. A transferência inclui conversas e oportunidades vinculadas ao contato.</p>
         <form onSubmit={transfer} className="mt-4 grid gap-3 md:grid-cols-2">
           <label className="text-xs font-semibold text-slate-600">Contato<select required value={contactId} onChange={e=>setContactId(e.target.value)} className="td-input mt-1"><option value="">Selecione um contato</option>{data.contacts.map(c=><option key={c.id} value={c.id}>{c.full_name} — {memberNames.get(c.owner_id ?? '') ?? 'Sem responsável'}</option>)}</select></label>
           <label className="text-xs font-semibold text-slate-600">Novo responsável<select required value={toUserId} onChange={e=>setToUserId(e.target.value)} className="td-input mt-1"><option value="">Selecione um membro ativo</option>{data.members.map(m=><option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>

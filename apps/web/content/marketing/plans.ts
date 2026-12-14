@@ -29,7 +29,7 @@ export function planFeatures(plan: PublicPlan): string[] {
     'Inbox do WhatsApp compartilhado',
     'CRM com funil de vendas',
     'Agendar com lembrete automático (WhatsApp e push)',
-    'Papéis e permissões: dono, administrador, supervisor e atendente',
+    'Papéis e permissões: dono, administrador, gerente e atendente',
     ...(plan.maxTeams ? [`Até ${int(plan.maxTeams)} setores`] : []),
     ...(plan.code === 'tendi_pro' ? [instagramAutomation] : []),
     ...(plan.boleto ? ['2ª via de boleto automática pela IA (Asaas, Pagar.me ou Vindi)'] : []),

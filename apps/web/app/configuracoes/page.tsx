@@ -122,7 +122,7 @@ export default function SettingsPage() {
       <section className={`${card} xl:col-span-2`}>
         <div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 shrink-0 text-tendi-teal" size={20} /><div>
           <h2 className="td-title">Segurança e permissões</h2>
-          <p className="mt-1 text-xs leading-5 text-slate-500">Cada pessoa da equipe tem seu próprio login e um papel que define o que ela vê: <b>Admin principal</b> e <b>Administrador</b> cuidam de tudo, inclusive assinatura e Agente de IA; <b>Supervisor</b> gerencia conexões, equipe e relatórios; <b>Atendente</b> fica com Inbox, Agenda, CRM e Contatos. Essas regras também são aplicadas no banco de dados, não só na tela.</p>
+          <p className="mt-1 text-xs leading-5 text-slate-500">Cada pessoa da equipe tem seu próprio login e um papel que define o que ela vê: <b>Admin principal</b> e <b>Administrador</b> cuidam de tudo, inclusive assinatura e Agente de IA; <b>Gerente</b> gerencia conexões, equipe e relatórios; <b>Atendente</b> fica com Inbox, Agenda, CRM e Contatos. Essas regras também são aplicadas no banco de dados, não só na tela.</p>
           <p className="mt-2 text-xs text-slate-500">Seu papel: <b className="text-tendi-indigo">{role ? ROLE_INFO[role].label : superAdmin ? 'Super Admin' : '—'}</b>{canAccess(role, 'equipe') && !external && <Link href={withOrganization('/equipe', org?.id)} className="ml-3 inline-flex items-center gap-1 font-semibold text-tendi-teal hover:underline">Gerenciar equipe<ArrowRight size={12} /></Link>}</p>
         </div></div>
       </section>
