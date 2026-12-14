@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { ChevronsUpDown, X, type LucideIcon } from 'lucide-react';
+import { Check, ChevronsUpDown, X, type LucideIcon } from 'lucide-react';
 import { SidebarFooter } from '@/components/sidebar-footer';
 import { InstallAppGuide } from '@/components/install-app-guide';
 import type { Area, Role } from '@/lib/team';
@@ -46,6 +46,16 @@ export function WorkspaceSidebar({ homeHref, organizationId, organizationName, p
     return () => { active = false; };
   }, [organizationId]);
   const canSwitch = Boolean(onSwitch && organizations && organizations.length > 1);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const switcherRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!switcherOpen) return;
+    const closeOnOutside = (event: MouseEvent) => { if (!switcherRef.current?.contains(event.target as Node)) setSwitcherOpen(false); };
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setSwitcherOpen(false); };
+    document.addEventListener('mousedown', closeOnOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => { document.removeEventListener('mousedown', closeOnOutside); document.removeEventListener('keydown', closeOnEscape); };
+  }, [switcherOpen]);
   const orgCard = <div className="flex items-center gap-3 rounded-xl bg-white/[.06] p-2.5 pr-3 ring-1 ring-inset ring-white/10 transition group-hover:bg-white/[.09]">
     {logoUrl ? <img src={logoUrl} alt="Logo da empresa" className="size-9 shrink-0 rounded-lg object-cover" /> : <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-tendi-magenta to-tendi-lilac text-[12px] font-bold text-white shadow-[0_4px_12px_-4px_rgba(203,10,159,.6)]">{initials(organizationName)}</span>}
     <span className="min-w-0 flex-1">
@@ -62,13 +72,25 @@ export function WorkspaceSidebar({ homeHref, organizationId, organizationName, p
     </div>
 
     {canSwitch
-      ? <label className="group relative mb-6 block cursor-pointer">
-          <span className="sr-only">Trocar de empresa</span>
-          {orgCard}
-          <select value={organizationId ?? ''} onChange={event => onSwitch!(event.target.value)} className="absolute inset-0 cursor-pointer opacity-0">
-            {organizations!.map(org => <option key={org.id} value={org.id}>{org.externalUntil ? `${org.name} · acesso externo (${timeLeft(org.externalUntil)})` : org.name}</option>)}
-          </select>
-        </label>
+      ? <div ref={switcherRef} className="group relative mb-6">
+          <button type="button" aria-haspopup="listbox" aria-expanded={switcherOpen} onClick={() => setSwitcherOpen(open => !open)} className="block w-full cursor-pointer text-left">
+            {orgCard}
+          </button>
+          {switcherOpen && <ul role="listbox" aria-label="Trocar de empresa" className="absolute inset-x-0 top-[calc(100%+6px)] z-20 max-h-72 overflow-y-auto rounded-xl bg-[#1E2056] p-1.5 shadow-[0_12px_32px_-8px_rgba(0,0,0,.55)] ring-1 ring-inset ring-white/10">
+              {organizations!.map(org => {
+                const selected = org.id === organizationId;
+                return <li key={org.id} role="option" aria-selected={selected}>
+                  <button type="button" onClick={() => { setSwitcherOpen(false); if (!selected) onSwitch!(org.id); }} className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition ${selected ? 'bg-white/10 text-white' : 'text-[#D4D5F0] hover:bg-white/[.08] hover:text-white'}`}>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{org.name}</span>
+                      {org.externalUntil && <span className="block truncate text-[11px] font-medium text-[#F7A8E2]">Acesso externo · {timeLeft(org.externalUntil)}</span>}
+                    </span>
+                    {selected && <Check size={14} className="shrink-0 text-tendi-magenta" />}
+                  </button>
+                </li>;
+              })}
+            </ul>}
+        </div>
       : <div className="mb-6">{orgCard}</div>}
 
     <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-[#7275B0]">Menu</p>
