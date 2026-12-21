@@ -139,7 +139,7 @@ export default function SubscriptionPage() {
       <h1 className="mt-2 text-[28px] font-semibold tracking-tight text-tendi-navy sm:text-[32px]">{hasSubscription ? 'Sua assinatura' : blocked ? 'Escolha um plano para continuar' : 'Plano e assinatura'}</h1>
       {orgs.length > 1 && <label className="mt-4 block max-w-xs text-xs font-semibold text-slate-500">Workspace<select value={orgId} onChange={e => { setOrgId(e.target.value); window.history.replaceState(null, '', withOrganization('/assinatura', e.target.value)); void loadSubscription(e.target.value); }} className="td-input mt-1">{orgs.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
 
-      {!hasSubscription && org && <section aria-label="Seu plano agora" className="mt-6 td-card p-5 sm:p-6">
+      {!hasSubscription && org && !(blocked && !confirming) && <section aria-label="Seu plano agora" className="mt-6 td-card p-5 sm:p-6">
         <p className="td-eyebrow">Seu plano agora</p>
         <div className="mt-2 grid gap-3 sm:grid-cols-3">
           <Info label="Plano" value={currentPlan?.name ?? 'Plano TendiDesk'} />
@@ -153,7 +153,31 @@ export default function SubscriptionPage() {
 
       {confirming && !hasSubscription && <div role="status" className="mt-6 flex items-center gap-3 rounded-2xl border border-tendi-indigo/10 bg-white p-5 shadow-card"><Loader2 className="animate-spin text-tendi-teal" size={22} /><div><p className="font-semibold text-tendi-navy">Confirmando seu pagamento…</p><p className="text-sm text-slate-500">A Pagar.me avisa o TendiDesk em alguns segundos. Pode deixar esta página aberta.</p></div></div>}
 
-      {!hasSubscription && !confirming && blocked && <div className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-5"><Lock className="mt-0.5 shrink-0 text-amber-600" size={20} /><div><p className="font-semibold text-amber-900">{org?.status === 'suspended' ? 'O acesso deste workspace está pausado' : isComplimentaryExpired(org) ? 'Sua conta cortesia terminou' : 'Seu teste gratuito terminou'}</p><p className="mt-1 text-sm text-amber-800">Suas conversas, contatos e configurações continuam guardados. Assine um plano para voltar a usar o TendiDesk na hora.</p></div></div>}
+      {!hasSubscription && !confirming && blocked && <section aria-label="Acesso encerrado" className="relative mt-6 overflow-hidden rounded-3xl border border-tendi-line/70 bg-white shadow-card">
+        <div aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-tendi-indigo via-tendi-magenta to-amber-400" />
+        <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-tendi-magenta/5 blur-2xl" />
+        <div className="relative grid gap-6 p-6 sm:p-8 md:grid-cols-[1fr_auto] md:items-center">
+          <div className="flex items-start gap-4">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-amber-50 ring-1 ring-amber-200"><Lock className="text-amber-600" size={22} /></span>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-amber-700">{org?.status === 'suspended' ? 'Acesso pausado' : isComplimentaryExpired(org) ? 'Cortesia encerrada' : 'Teste gratuito encerrado'}</p>
+              <h2 className="mt-1 text-xl font-semibold tracking-tight text-tendi-navy sm:text-2xl">{org?.status === 'suspended' ? 'O acesso deste workspace está pausado' : isComplimentaryExpired(org) ? 'Sua conta cortesia terminou' : 'Seu teste gratuito terminou'}</h2>
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-600">Tudo o que você construiu continua guardado. Escolha um plano abaixo e o acesso ao TendiDesk volta na hora, do jeito que você deixou.</p>
+            </div>
+          </div>
+          <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-tendi-haze/70 p-4 text-sm md:min-w-[260px] md:grid-cols-1">
+            <div><dt className="text-[11px] text-slate-400">Plano do teste</dt><dd className="mt-0.5 font-semibold text-tendi-navy">{currentPlan?.name ?? 'Plano TendiDesk'}</dd></div>
+            <div><dt className="text-[11px] text-slate-400">Encerrou em</dt><dd className="mt-0.5 font-semibold text-tendi-navy">{isComplimentaryExpired(org) ? date(org?.complimentary_until ?? null) : date(org?.trial_ends_at ?? null)}</dd></div>
+          </dl>
+        </div>
+        <ul className="relative grid gap-px border-t border-tendi-line/70 bg-tendi-line/70 sm:grid-cols-3">
+          {[
+            { icon: ShieldCheck, title: 'Dados preservados', text: 'Conversas, contatos e histórico intactos.' },
+            { icon: CheckCircle2, title: 'Volta na hora', text: 'Acesso liberado assim que o pagamento confirma.' },
+            { icon: CreditCard, title: 'Sem cobrança surpresa', text: 'Nada foi cobrado até agora.' },
+          ].map(({ icon: Icon, title, text }) => <li key={title} className="flex items-start gap-3 bg-white px-6 py-4"><Icon size={18} className="mt-0.5 shrink-0 text-tendi-teal" /><div><p className="text-sm font-semibold text-tendi-navy">{title}</p><p className="text-xs text-slate-500">{text}</p></div></li>)}
+        </ul>
+      </section>}
       {!hasSubscription && complimentary && <div className="mt-6 flex items-start gap-3 rounded-2xl border border-[#E9D5F5] bg-[#FBF5FE] p-5"><Gift className="mt-0.5 shrink-0 text-tendi-magenta" size={20} /><div><p className="font-semibold text-tendi-navy">Conta cortesia</p><p className="mt-1 text-sm text-slate-600">A equipe TendiDesk liberou este workspace sem cobrança{complimentaryDays === null ? '.' : complimentaryDays === 0 ? ', até hoje.' : `, por mais ${complimentaryDays} ${complimentaryDays === 1 ? 'dia' : 'dias'}.`} Você não precisa assinar agora.</p></div></div>}
       {!hasSubscription && !complimentary && !blocked && daysLeft !== null && <div className="mt-6 flex items-center gap-3 td-card p-5"><Clock3 className="text-amber-600" size={20} /><p className="text-sm text-slate-600">{daysLeft === 0 ? 'Seu teste termina hoje.' : `Faltam ${trialDaysLabel(daysLeft)} de teste gratuito.`} Assine agora e não perca o acesso.</p></div>}
 
