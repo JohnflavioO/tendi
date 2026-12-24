@@ -3,11 +3,27 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Menu, X, ArrowRight, CircleUserRound } from 'lucide-react';
+import { Menu, X, ArrowRight } from 'lucide-react';
 import { navigation, siteContent } from '@/content/marketing/site';
 import { createClient } from '@/lib/supabase/client';
 
-type SignedInAccess = { href: '/admin' | '/inbox' };
+type SignedInAccess = { href: '/admin' | '/inbox'; initials: string };
+
+/** Iniciais do nome (primeiro e último); sem nome, a primeira letra do e-mail. */
+function initialsOf(name: unknown, email?: string) {
+  const parts = typeof name === 'string' ? name.trim().split(/\s+/).filter(Boolean) : [];
+  const letters = parts.length > 1 ? [parts[0], parts[parts.length - 1]] : [parts[0] ?? email ?? 'T'];
+  return letters.map(part => Array.from(part)[0] ?? '').join('').toLocaleUpperCase('pt-BR');
+}
+
+function AccountAvatar({ initials }: { initials: string }) {
+  return (
+    <span aria-hidden="true" className="relative grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#CB0A9F] to-[#7C3FA8] text-[11px] font-bold tracking-wide text-white ring-2 ring-white/25">
+      {initials}
+      <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-emerald-400 ring-2 ring-[#25275B]" />
+    </span>
+  );
+}
 
 export function MarketingHeader() {
   const isHome = usePathname() === '/';
@@ -57,7 +73,7 @@ export function MarketingHeader() {
       }
 
       if (active) {
-        setAccess({ href });
+        setAccess({ href, initials: initialsOf(session.user.user_metadata?.full_name, session.user.email) });
         setAuthChecked(true);
       }
     };
@@ -83,9 +99,10 @@ export function MarketingHeader() {
   }, [isHome]);
 
   const loginAction = access ? (
-    <Link href={access.href} className="inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-[#004751] transition hover:bg-[#EAF4F3]">
-      <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-50" /><span className="relative inline-flex size-2 rounded-full bg-emerald-500" /></span>
-      Logado · Acessar painel
+    <Link href={access.href} className="lp-pop group inline-flex h-11 items-center gap-2.5 whitespace-nowrap rounded-full bg-[#25275B] pl-1.5 pr-4 text-sm font-semibold text-white shadow-[0_6px_18px_-8px_rgba(37,39,91,.7)] transition hover:bg-[#1B1D4A] hover:shadow-[0_10px_24px_-8px_rgba(37,39,91,.8)]">
+      <AccountAvatar initials={access.initials} />
+      Abrir painel
+      <ArrowRight size={15} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5" />
     </Link>
   ) : (
     <Link href="/login" className="rounded-xl px-4 py-3 text-sm font-semibold text-[#2F316B] transition hover:bg-slate-100">
@@ -98,7 +115,7 @@ export function MarketingHeader() {
       data-home={isHome}
       className={`peer inset-x-0 top-0 z-50 transition-colors ${isHome ? 'sticky h-[4.5rem] md:h-[5.5rem]' : 'fixed h-14 border-b md:h-16'} ${!isHome && (scrolled || open) ? 'border-slate-200 bg-white/95 shadow-sm backdrop-blur-xl' : 'border-transparent ' + (isHome ? 'bg-[#15142E]' : 'bg-white/85 backdrop-blur-sm')}`}
     >
-      <div className={`mx-auto flex h-full items-center justify-between gap-3 ${isHome ? `absolute inset-x-3 top-2 h-[calc(100%_-_1rem)] max-w-[1360px] rounded-2xl border border-white/70 bg-white px-4 shadow-[0_7px_24px_rgba(13,12,33,.15)] sm:inset-x-6 lg:px-7 motion-safe:transition-[transform,box-shadow] motion-safe:duration-300 ${scrolled ? 'motion-safe:-translate-y-0.5 shadow-lg' : ''}` : 'max-w-[1200px] px-5 md:px-6'}`}>
+      <div className={`mx-auto flex h-full items-center justify-between gap-3 ${isHome ? `lp-drop absolute inset-x-3 top-2 h-[calc(100%_-_1rem)] max-w-[1360px] rounded-2xl border border-white/70 bg-white px-4 shadow-[0_7px_24px_rgba(13,12,33,.15)] sm:inset-x-6 lg:px-7 motion-safe:transition-[transform,box-shadow] motion-safe:duration-300 ${scrolled ? 'motion-safe:-translate-y-0.5 shadow-lg' : ''}` : 'max-w-[1200px] px-5 md:px-6'}`}>
         <Link href="/" aria-label="TendiDesk, início" className="inline-flex shrink-0 items-center">
           <img src="/brand/tendidesk-logo.png" alt="TendiDesk" width="1291" height="640" className={`block w-auto object-contain ${isHome ? 'h-[3.25rem] md:h-[3.75rem]' : 'h-11 md:h-12'}`} />
         </Link>
@@ -112,7 +129,7 @@ export function MarketingHeader() {
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
-          {authChecked ? loginAction : <span aria-hidden="true" className="h-10 w-28 animate-pulse rounded-xl bg-slate-100" />}
+          {authChecked ? loginAction : <span aria-hidden="true" className="h-11 w-36 animate-pulse rounded-full bg-slate-100" />}
           {!access && <Link href="/register" className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#004751] px-5 text-sm font-semibold text-white transition hover:bg-[#003943]">{siteContent.primaryCta}<ArrowRight size={15} /></Link>}
         </div>
 
@@ -129,8 +146,8 @@ export function MarketingHeader() {
             ))}
             {authChecked ? (
               access ? (
-                <Link href={access.href} onClick={() => setOpen(false)} className="mt-1 flex items-center gap-2 rounded-lg bg-[#EAF4F3] px-3 py-3 text-sm font-bold text-[#004751]">
-                  <CircleUserRound size={17} /> Logado · Acessar painel
+                <Link href={access.href} onClick={() => setOpen(false)} className="mt-2 flex items-center gap-3 rounded-xl bg-[#25275B] px-3 py-2.5 text-sm font-semibold text-white">
+                  <AccountAvatar initials={access.initials} /> Abrir painel <ArrowRight size={16} aria-hidden="true" className="ml-auto" />
                 </Link>
               ) : (
                 <Link href="/login" onClick={() => setOpen(false)} className="rounded-lg px-3 py-3 text-sm font-semibold text-slate-700">Entrar</Link>

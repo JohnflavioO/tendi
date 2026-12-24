@@ -97,9 +97,9 @@ function BoletoAutomationPreview() {
 function HeroProductScene() {
   return (
     <figure className="relative isolate min-w-0 pt-[clamp(13.5rem,66vw,22rem)] sm:mx-auto sm:w-full sm:max-w-[38rem] lg:pt-[clamp(17rem,27vw,23rem)]">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-[6%] top-[7%] aspect-square rounded-full border border-[#D5BBF0]/20" />
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-[13%] top-[14%] aspect-square rounded-full border border-[#D5BBF0]/15 bg-[radial-gradient(circle_at_50%_42%,#8C6BAC_0%,#4F386E_44%,transparent_72%)]" />
-      <div className="pointer-events-none absolute inset-x-[7%] -top-2 h-[94%] sm:inset-x-[10%] sm:-top-5 [mask-image:linear-gradient(to_bottom,black_78%,transparent)]">
+      <div aria-hidden="true" style={{ animationDelay: '250ms' }} className="lp-ring pointer-events-none absolute inset-x-[6%] top-[7%] aspect-square rounded-full border border-[#D5BBF0]/20" />
+      <div aria-hidden="true" style={{ animationDelay: '120ms' }} className="lp-ring pointer-events-none absolute inset-x-[13%] top-[14%] aspect-square rounded-full border border-[#D5BBF0]/15 bg-[radial-gradient(circle_at_50%_42%,#8C6BAC_0%,#4F386E_44%,transparent_72%)]" />
+      <div style={{ animationDelay: '150ms' }} className="lp-portrait pointer-events-none absolute inset-x-[7%] -top-2 h-[94%] sm:inset-x-[10%] sm:-top-5 [mask-image:linear-gradient(to_bottom,black_78%,transparent)]">
         <Image
           src="/brand/landing-hero-retrato.webp"
           alt=""
@@ -109,21 +109,21 @@ function HeroProductScene() {
           className="object-contain object-top"
         />
       </div>
-      <div className="relative max-w-[20rem] overflow-hidden rounded-2xl border border-[#F0DFEF] bg-[#FFFCFE] text-[#25275B] shadow-[0_24px_70px_-20px_rgba(0,0,0,.65)] sm:ml-1 lg:-ml-3">
+      <div style={{ animationDelay: '650ms' }} className="lp-rise relative max-w-[20rem] overflow-hidden rounded-2xl border border-[#F0DFEF] bg-[#FFFCFE] text-[#25275B] shadow-[0_24px_70px_-20px_rgba(0,0,0,.65)] sm:ml-1 lg:-ml-3">
         <div className="flex items-center gap-2 border-b border-[#EDEAF2] px-4 py-3 sm:px-5">
           <ChannelBadge channel="whatsapp" className="size-6" />
           <span className="text-sm font-bold">WhatsApp</span>
           <span className="ml-auto text-xs text-slate-600">Exemplo ilustrativo</span>
         </div>
         <div className="space-y-2 px-4 py-3 text-sm leading-5 sm:px-5 sm:py-4">
-          <p className="w-fit rounded-lg bg-[#F2EFF7] px-3 py-2">Vocês atendem aos sábados?</p>
-          <p className="ml-auto w-fit rounded-lg bg-[#E6F4EF] px-3 py-2 text-[#174F49]">
+          <p style={{ animationDelay: '1000ms' }} className="lp-pop w-fit rounded-lg bg-[#F2EFF7] px-3 py-2">Vocês atendem aos sábados?</p>
+          <p style={{ animationDelay: '1450ms' }} className="lp-pop ml-auto w-fit rounded-lg bg-[#E6F4EF] px-3 py-2 text-[#174F49]">
             <span className="mb-0.5 block text-xs font-semibold">Agente de IA</span>
             Sim! Aos sábados, das 9h às 14h.
           </p>
         </div>
       </div>
-      <figcaption className="relative ml-auto mt-3 flex w-fit max-w-full items-center gap-3 rounded-xl border border-[#C8E0D9] bg-[#E3F3EE] px-3.5 py-3 text-[#174F49] shadow-xl sm:mr-1 sm:-mt-4">
+      <figcaption style={{ animationDelay: '1900ms' }} className="lp-pop relative ml-auto mt-3 flex w-fit max-w-full items-center gap-3 rounded-xl border border-[#C8E0D9] bg-[#E3F3EE] px-3.5 py-3 text-[#174F49] shadow-xl sm:mr-1 sm:-mt-4">
         <CalendarCheck aria-hidden="true" size={22} className="shrink-0" />
         <div>
           <p className="text-sm font-bold">Horário confirmado</p>
@@ -163,21 +163,23 @@ function WhatsappConnectionModes() {
   return (
     <section id="integracoes" aria-labelledby="integracoes-title" className="scroll-mt-24 border-b border-[#DADBCF] bg-white py-16 md:py-20">
       <div className="mx-auto max-w-[1200px] px-5 md:px-6">
-        <p className="text-sm font-semibold text-[#8B1A73]">Integrações</p>
-        <h2 id="integracoes-title" className="mt-4 text-3xl font-bold leading-tight text-[#25275B] md:text-4xl">O que conecta com o TendiDesk</h2>
+        <Reveal>
+          <p className="text-sm font-semibold text-[#8B1A73]">Integrações</p>
+          <h2 id="integracoes-title" className="mt-4 text-3xl font-bold leading-tight text-[#25275B] md:text-4xl">O que conecta com o TendiDesk</h2>
+        </Reveal>
         <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {INTEGRATIONS.map(item => (
-            <li key={item.name} className="rounded-2xl border border-[#E8E5F0] bg-[#FCFBFE] p-5">
+          {INTEGRATIONS.map((item, index) => (
+            <Reveal as="li" key={item.name} delayMs={(index % 3) * 90} className="rounded-2xl border border-[#E8E5F0] bg-[#FCFBFE] p-5">
               <p className="flex flex-wrap items-center gap-2 font-bold text-[#25275B]">{item.name}{item.plan && <span className="rounded-md bg-[#F5E9F5] px-1.5 py-0.5 text-[11px] font-semibold text-[#93236F]">{item.plan}</span>}</p>
               <p className="mt-1.5 text-sm leading-6 text-slate-600">{item.what}</p>
-            </li>
+            </Reveal>
           ))}
         </ul>
         <h3 className="mt-14 text-2xl font-bold text-[#25275B]">Dois jeitos de conectar o WhatsApp</h3>
         <p className="mt-2 max-w-2xl text-base leading-7 text-slate-600">As conversas chegam no mesmo Inbox nos dois casos. A diferença está em como o número se liga ao TendiDesk.</p>
         <div className="mt-6 grid gap-5 md:grid-cols-2">
-          {CONNECTION_MODES.map(mode => (
-            <article key={mode.title} className="rounded-2xl border border-[#E3DFE9] p-6">
+          {CONNECTION_MODES.map((mode, index) => (
+            <Reveal as="article" key={mode.title} delayMs={index * 120} className="rounded-2xl border border-[#E3DFE9] p-6">
               <p className="text-xl font-bold text-[#25275B]">{mode.title}</p>
               <p className="text-sm font-semibold text-[#004751]">{mode.subtitle}</p>
               <p className="mt-3 text-sm leading-6 text-slate-600">{mode.how}</p>
@@ -185,7 +187,7 @@ function WhatsappConnectionModes() {
               <ul className="mt-2 space-y-2 text-sm text-slate-700">{mode.pros.map(item => <li key={item} className="flex gap-2"><CheckCircle2 size={17} aria-hidden="true" className="mt-0.5 shrink-0 text-emerald-600" />{item}</li>)}</ul>
               <p className="mt-5 text-xs font-bold uppercase tracking-wider text-slate-400">Limites</p>
               <ul className="mt-2 space-y-2 text-sm text-slate-700">{mode.cons.map(item => <li key={item} className="flex gap-2"><span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-amber-500" />{item}</li>)}</ul>
-            </article>
+            </Reveal>
           ))}
         </div>
       </div>
@@ -211,16 +213,16 @@ export default async function MarketingHome() {
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_83%_54%,#3E2B59_0%,transparent_58%)]" />
         <div className="mx-auto grid max-w-[1440px] items-center gap-10 px-5 pb-8 pt-10 sm:px-10 sm:pb-12 sm:pt-14 lg:grid-cols-[.95fr_1.05fr] lg:gap-14 lg:py-12 xl:px-14">
           <div className="min-w-0">
-            <p className="flex items-center gap-3 text-sm font-semibold text-[#F0BCD9]">
-              <span aria-hidden="true" className="h-px w-7 bg-current" /> Atendimento omnichannel
+            <p style={{ animationDelay: '150ms' }} className="lp-rise flex items-center gap-3 text-sm font-semibold text-[#F0BCD9]">
+              <span aria-hidden="true" style={{ animationDelay: '450ms' }} className="lp-line h-px w-7 bg-current" /> Atendimento omnichannel
             </p>
             <h1 id="landing-title" className="mt-4 max-w-[17ch] text-[clamp(2.6rem,5.2vw,5rem)] font-bold leading-[1.02] tracking-[-.06em]">
-              Da primeira mensagem <span className="block text-[#F0BCD9]">à hora marcada.</span>
+              <span style={{ animationDelay: '230ms' }} className="lp-rise block">Da primeira mensagem </span><span style={{ animationDelay: '340ms' }} className="lp-rise block text-[#F0BCD9]">à hora marcada.</span>
             </h1>
-            <p className="mt-5 max-w-[44ch] text-base leading-relaxed text-[#E0DCEA] sm:text-lg">
+            <p style={{ animationDelay: '450ms' }} className="lp-rise mt-5 max-w-[44ch] text-base leading-relaxed text-[#E0DCEA] sm:text-lg">
               WhatsApp, Instagram e chat numa caixa de entrada. A IA responde às dúvidas, e sua equipe marca horários e envia lembretes com o Agendar.
             </p>
-            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <div style={{ animationDelay: '560ms' }} className="lp-rise mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
               <Link href="/register" className="inline-flex min-h-12 items-center gap-3 rounded-lg bg-[#F0BCD9] px-4 py-2 text-sm font-bold text-[#252046] transition-colors hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
                 {siteContent.primaryCta}
                 <span className="rounded-md bg-[#252046]/10 p-1.5"><ArrowRight size={17} aria-hidden="true" /></span>
@@ -229,10 +231,10 @@ export default async function MarketingHome() {
                 Veja como funciona
               </a>
             </div>
-            <p className="mt-4 text-sm text-[#D8D2E4]">
+            <p style={{ animationDelay: '660ms' }} className="lp-rise mt-4 text-sm text-[#D8D2E4]">
               {trialLabel} grátis · sem cartão · a partir de {Number.isFinite(startMonthly) ? brl(startMonthly) : 'R$ 189'}/mês{Number.isFinite(startAnnual) && startAnnual < startMonthly ? <> (ou {brl(Math.round(startAnnual * 100) / 100)}/mês no plano anual)</> : null}
             </p>
-            <p className="mt-6 max-w-md border-t border-white/15 pt-4 text-sm text-[#D8D2E4]">
+            <p style={{ animationDelay: '760ms' }} className="lp-rise mt-6 max-w-md border-t border-white/15 pt-4 text-sm text-[#D8D2E4]">
               Para barbearias, clínicas, salões e outros negócios de serviços.
             </p>
           </div>
@@ -247,8 +249,8 @@ export default async function MarketingHome() {
             <p className="mt-1 text-sm leading-5 text-[#5D586B]">Todos na mesma caixa de entrada.</p>
           </div>
           <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
-            {CHANNEL_ORDER.map(channel => (
-              <li key={channel} className="flex min-w-0 items-center gap-2 rounded-xl border border-[#E3DFE9] bg-white px-2.5 py-3 text-sm font-semibold text-[#25275B] shadow-[0_2px_4px_rgba(37,39,91,.04)] sm:gap-3 sm:px-3 xl:px-4">
+            {CHANNEL_ORDER.map((channel, index) => (
+              <li key={channel} style={{ animationDelay: `${800 + index * 90}ms` }} className="lp-rise flex min-w-0 items-center gap-2 rounded-xl border border-[#E3DFE9] bg-white px-2.5 py-3 text-sm font-semibold text-[#25275B] shadow-[0_2px_4px_rgba(37,39,91,.04)] sm:gap-3 sm:px-3 xl:px-4">
                 <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#F4F1F8] sm:size-10">
                   <ChannelBadge channel={channel} className="size-6" />
                 </span>
@@ -263,23 +265,23 @@ export default async function MarketingHome() {
 
       <section id="recursos" className="scroll-mt-24 bg-[#F8F7F1] py-16 md:py-24">
         <div className="mx-auto grid max-w-[1280px] items-start gap-8 px-5 sm:px-8 lg:grid-cols-[.75fr_1.25fr] lg:gap-20">
-          <div>
+          <Reveal>
             <h2 className="max-w-[14ch] text-4xl font-bold leading-[1.08] tracking-[-.045em] text-[#25275B] md:text-5xl">
               O que sua equipe pode fazer no TendiDesk
             </h2>
             <a href="#planos" className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-[#004751] underline underline-offset-4">
               Comparar planos<ArrowRight size={16} aria-hidden="true" />
             </a>
-          </div>
+          </Reveal>
           <dl className="border-t border-[#DADBCF]">
             {features.map(feature => (
-              <div key={feature.id} className="grid gap-2 border-b border-[#DADBCF] py-5 sm:grid-cols-[.85fr_1.15fr] sm:gap-6 sm:py-6">
+              <Reveal key={feature.id} className="grid gap-2 border-b border-[#DADBCF] py-5 sm:grid-cols-[.85fr_1.15fr] sm:gap-6 sm:py-6">
                 <dt className="text-lg font-bold leading-snug text-[#25275B]">{feature.title}</dt>
                 <dd>
                   <p className="text-sm leading-6 text-slate-700">{feature.description}</p>
                   <p className="mt-2 text-xs leading-5 text-slate-600">{feature.detail}</p>
                 </dd>
-              </div>
+              </Reveal>
             ))}
           </dl>
         </div>
@@ -292,7 +294,7 @@ export default async function MarketingHome() {
             <h2 id="novidades-title" className="mt-2 text-3xl font-bold tracking-tight text-[#25275B] md:text-4xl">Novidades no TendiDesk</h2>
           </div>
 
-          <div className="mt-7 grid gap-4 md:grid-cols-2 md:gap-5">
+          <Reveal className="mt-7 grid gap-4 md:grid-cols-2 md:gap-5">
             <article className="grid min-w-0 grid-cols-[minmax(0,1fr)_112px] items-center gap-3 rounded-2xl border border-[#E8E5F0] bg-[#FCFBFE] p-4 sm:grid-cols-[minmax(0,1fr)_148px] sm:gap-5 sm:p-5">
               <div className="min-w-0">
                 <h3 className="text-lg font-bold text-[#25275B]">Meu dia</h3>
@@ -330,7 +332,7 @@ export default async function MarketingHome() {
                 <p className="mt-1 text-[10px] font-semibold text-[#004751]">5/5</p>
               </div>
             </article>
-          </div>
+          </Reveal>
 
           <div className="mt-6 text-center">
             <Link href="/register" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#25275B] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#181A43] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#25275B]">
@@ -346,12 +348,12 @@ export default async function MarketingHome() {
         <div className="mx-auto max-w-[1280px] px-5 sm:px-8">
           <h2 className="text-4xl font-bold tracking-tight md:text-5xl">Como começar</h2>
           <ol className="mt-9 grid gap-6 md:grid-cols-3 md:gap-10">
-            {steps.map(step => (
-              <li key={step.number} className="border-t border-white/35 pt-5">
+            {steps.map((step, index) => (
+              <Reveal as="li" key={step.number} delayMs={index * 120} className="border-t border-white/35 pt-5">
                 <span aria-hidden="true" className="text-sm font-semibold text-[#ADE1D7]">{step.number}</span>
                 <h3 className="mt-3 text-xl font-bold">{step.title}</h3>
                 <p className="mt-2 max-w-sm text-sm leading-6 text-white/85">{step.description}</p>
-              </li>
+              </Reveal>
             ))}
           </ol>
         </div>
@@ -387,7 +389,7 @@ export default async function MarketingHome() {
 
       <section id="instagram" aria-labelledby="instagram-title" className="scroll-mt-24 border-t border-[#E8E5F0] bg-[#F8F6FC] px-5 py-16 sm:px-8 md:py-24">
         <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-2 lg:gap-16">
-          <div>
+          <Reveal>
             <p className="flex items-center gap-2 text-sm font-bold text-[#A50076]"><Instagram size={19} aria-hidden="true" /> Automação do Instagram · A partir do Pro</p>
             <h2 id="instagram-title" className="mt-4 max-w-lg text-3xl font-extrabold leading-tight tracking-tight text-[#25275B] sm:text-4xl">Do comentário ao Direct, automaticamente</h2>
             <p className="mt-4 max-w-lg text-base leading-7 text-slate-700">Escolha uma palavra-chave para o post. Quando alguém comenta essa palavra, o TendiDesk pode responder publicamente e enviar uma mensagem privada com os detalhes.</p>
@@ -398,8 +400,8 @@ export default async function MarketingHome() {
             <a href="#planos" className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#25275B] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#181A43] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#25275B]">
               Conhecer o plano Pro <ArrowRight size={16} aria-hidden="true" />
             </a>
-          </div>
-          <div className="rounded-3xl border border-[#E8DFF0] bg-[#EEE8F6] p-4 sm:p-7">
+          </Reveal>
+          <Reveal delayMs={150} className="rounded-3xl border border-[#E8DFF0] bg-[#EEE8F6] p-4 sm:p-7">
             <p className="mb-4 text-sm font-bold text-[#25275B]">Exemplo ilustrativo em um post</p>
             <ol className="space-y-3 border-l-2 border-[#C5AECF] pl-3 sm:pl-5">
               {[
@@ -416,7 +418,7 @@ export default async function MarketingHome() {
                 </li>
               ))}
             </ol>
-          </div>
+          </Reveal>
         </div>
       </section>
 
@@ -439,8 +441,8 @@ export default async function MarketingHome() {
 
       <section id="planos" className="scroll-mt-24 bg-[#F8F7F1] py-16 md:py-24">
         <div className="mx-auto max-w-[1200px] px-5 md:px-6">
-          <div className="mx-auto max-w-2xl text-center"><h2 className="text-4xl font-bold tracking-tight text-[#25275B] md:text-5xl">Planos TendiDesk</h2><p className="mt-4 text-base leading-7 text-slate-600">Comece com {trialLabel} de teste grátis, sem cartão. Depois, escolha o plano mensal ou anual que acompanha o tamanho da sua equipe.</p></div>
-          <Pricing plans={plans} trialLabel={trialLabel} businessAiReplies={businessAiReplies} />
+          <Reveal className="mx-auto max-w-2xl text-center"><h2 className="text-4xl font-bold tracking-tight text-[#25275B] md:text-5xl">Planos TendiDesk</h2><p className="mt-4 text-base leading-7 text-slate-600">Comece com {trialLabel} de teste grátis, sem cartão. Depois, escolha o plano mensal ou anual que acompanha o tamanho da sua equipe.</p></Reveal>
+          <Reveal><Pricing plans={plans} trialLabel={trialLabel} businessAiReplies={businessAiReplies} /></Reveal>
         </div>
       </section>
 
@@ -449,7 +451,7 @@ export default async function MarketingHome() {
       </section>
 
       <section className="bg-[#25275B] py-16 text-white md:py-20">
-        <div className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-8 px-5 md:flex-row md:items-center md:px-6"><div><h2 className="max-w-2xl text-3xl font-bold tracking-tight md:text-4xl">Experimente com sua equipe.</h2><p className="mt-4 text-sm text-white/70">Experimente o TendiDesk por {trialLabel}, sem cadastrar cartão.</p></div><Link href="/register" className="inline-flex h-12 shrink-0 items-center gap-2 rounded-xl bg-white px-6 text-sm font-bold text-[#2F316B] transition hover:-translate-y-0.5 hover:bg-slate-100">Começar teste grátis<ArrowRight size={17} /></Link></div>
+        <Reveal className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-8 px-5 md:flex-row md:items-center md:px-6"><div><h2 className="max-w-2xl text-3xl font-bold tracking-tight md:text-4xl">Experimente com sua equipe.</h2><p className="mt-4 text-sm text-white/70">Experimente o TendiDesk por {trialLabel}, sem cadastrar cartão.</p></div><Link href="/register" className="inline-flex h-12 shrink-0 items-center gap-2 rounded-xl bg-white px-6 text-sm font-bold text-[#2F316B] transition hover:-translate-y-0.5 hover:bg-slate-100">Começar teste grátis<ArrowRight size={17} /></Link></Reveal>
       </section>
     </>
   );

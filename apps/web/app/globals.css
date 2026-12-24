@@ -102,6 +102,24 @@ input[type="checkbox"], input[type="radio"] { accent-color: #2F316B; }
 .animate-fade-up { animation: tendi-fade-up .35s ease-out both; }
 .animate-pop { animation: tendi-pop .16s ease-out both; }
 
+/* Landing: entrada encadeada do topo (cabeçalho, texto, foto e cartões). Toca uma vez ao carregar.
+   "backwards" devolve o transform ao elemento no fim, sem travar hover nem o recuo do cabeçalho. */
+@keyframes lp-rise { from { opacity: 0; transform: translateY(26px); } }
+@keyframes lp-drop { from { opacity: 0; transform: translateY(-22px); } }
+@keyframes lp-portrait { from { opacity: 0; transform: translateY(30px) scale(.96); } }
+@keyframes lp-ring { from { opacity: 0; transform: scale(.82); } }
+@keyframes lp-pop { from { opacity: 0; transform: translateY(14px) scale(.92); } }
+@keyframes lp-line { from { transform: scaleX(0); } }
+.lp-rise { animation: lp-rise .8s cubic-bezier(.2,.8,.2,1) backwards; }
+.lp-drop { animation: lp-drop .6s cubic-bezier(.2,.8,.2,1) backwards; }
+.lp-portrait { animation: lp-portrait 1s cubic-bezier(.2,.8,.2,1) backwards; }
+.lp-ring { animation: lp-ring 1.2s cubic-bezier(.2,.8,.2,1) backwards; }
+.lp-pop { animation: lp-pop .55s cubic-bezier(.3,1.35,.5,1) backwards; }
+.lp-line { transform-origin: left; animation: lp-line .6s cubic-bezier(.2,.8,.2,1) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .lp-rise, .lp-drop, .lp-portrait, .lp-ring, .lp-pop, .lp-line { animation: none; }
+}
+
 /* Player de áudio do Inbox: segue a cor do balão (currentColor), claro ou escuro. */
 .tendi-audio-range { background: linear-gradient(to right, #CB0A9F var(--progress, 0%), color-mix(in srgb, currentColor 22%, transparent) var(--progress, 0%)); }
 .tendi-audio-range::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; border-radius: 9999px; background: #CB0A9F; border: 2px solid white; box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
